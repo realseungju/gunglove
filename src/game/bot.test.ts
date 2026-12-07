@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { simulateStrategy, type BotStrategy } from './bot';
+
+describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
+  it('prints 200-run 5-round balance table across 4 strategies', () => {
+    const strategies: BotStrategy[] = [
+      'cross_slip_cheese',
+      'jab_combo',
+      'infighter',
+      'smart_reader',
+    ];
+    const reports = strategies.map((s) => simulateStrategy(s, 200, 100));
+
+    console.log('\n=== 5-ROUND ARENA AUTOPLAY REPORT (200 runs each) ===');
+    for (const r of reports) {
+      const rounds = r.roundWinRates
+        .map((w, idx) => `R${idx + 1}:${String(w).padStart(5)}%`)
+        .join(' ');
+      console.log(
+        `${r.strategy.padEnd(18)} | Clear:${String(r.clearRate).padStart(5)}% | ${rounds} | AvgTurns:${r.avgTurns}`,
+      );
+    }
+
+    for (const r of reports) {
+      expect(r.avgTurns).toBeGreaterThan(0);
+      expect(r.avgTurns).toBeLessThan(120);
+    }
+  });
+});

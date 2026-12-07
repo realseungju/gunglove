@@ -1,0 +1,1501 @@
+import { sfx } from '../audio/sfx';
+import { RING_TILES } from '../game/moves';
+import type { BeatEvent, FighterState, MoveId, Side } from '../game/types';
+import { drawFighterSprite, type FighterPose, type FighterSpriteId } from './sprites';
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  size: number;
+  gravity: number;
+  bounce: number;
+  kind: 'shell' | 'spark' | 'smoke' | 'shard';
+  heroShell?: boolean;
+}
+
+interface FloorShell {
+  x: number;
+  y: number;
+  w: number;
+  color: string;
+}
+
+interface BeamEffect {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  coreColor: string;
+  width: number;
+  life: number;
+  maxLife: number;
+  delay: number;
+}
+
+interface ShockRing {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface Afterimage {
+  spriteId: FighterSpriteId;
+  pose: FighterPose;
+  x: number;
+  y: number;
+  facingLeft: boolean;
+  life: number;
+  maxLife: number;
+}
+
+interface FloatingText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  scale: number;
+  vy: number;
+}
+
+interface LaserSight {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  life: number;
+  color: string;
+}
+
+interface CameraFlash {
+  x: number;
+  y: number;
+  life: number;
+}
+
+interface ReloadGlint {
+  x: number;
+  y: number;
+  life: number;
+  maxLife: number;
+}
+
+interface CutInBanner {
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface RangePreview {
+  minRange: number;
+  maxRange: number;
+  advanceBefore: number;
+  accent: string;
+}
+
+export class RingCanvas {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private width = 396;
+  private height = 228;
+
+  private playerVisualPos = 1;
+  private enemyVisualPos = 5;
+  private playerAirY = 0;
+  private enemyAirY = 0;
+  private playerVelY = 0;
+  private enemyVelY = 0;
+  private playerRot = 0;
+  private enemyRot = 0;
+  private playerRotVel = 0;
+  private enemyRotVel = 0;
+  private playerBouncesLeft = 0;
+  private enemyBouncesLeft = 0;
+  private playerPose: FighterPose = 'idle_a';
+  private enemyPose: FighterPose = 'idle_a';
+  private playerFlash = 0;
+  private enemyFlash = 0;
+  private poseTimer = 0;
+  private koSide: Side | null = null;
+  private koMatSlammed = false;
+  private koMove: MoveId | null = null;
+
+  private playerState: FighterState | null = null;
+  private enemyState: FighterState | null = null;
+  private preview: RangePreview | null = null;
+
+  // Cinematic Juice & Slow-Mo State
+  private hitstop = 0;
+  private slowMoTimer = 0;
+  private slowMoScale = 1;
+  private impactFrameTimer = 0;
+  private speedLinesTimer = 0;
+  private speedLinesHorizontal = false;
+  private crosshairLockTimer = 0;
+  private camZoom = 1;
+  private camZoomTarget = 1;
+  private camFocusX = 198;
+  private camFocusY = 140;
+  private shake = 0;
+  private camKickX = 0;
+  private camKickY = 0;
+  private impactFlash = 0;
+  private dramaticDim = 0;
+  private ropeWobble = 0;
+  private time = 0;
+
+  private particles: Particle[] = [];
+  private floorShells: FloorShell[] = [];
+  private beams: BeamEffect[] = [];
+  private rings: ShockRing[] = [];
+  private ghosts: Afterimage[] = [];
+  private popups: FloatingText[] = [];
+  private laser: LaserSight | null = null;
+  private crowdFlashes: CameraFlash[] = [];
+  private glints: ReloadGlint[] = [];
+  private banner: CutInBanner | null = null;
+
+  private rafId = 0;
+  private lastTs = 0;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2D context unavailable');
+    this.ctx = ctx;
+    this.resize();
+    this.startLoop();
+  }
+
+  public resize(): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(this.width * dpr);
+    this.canvas.height = Math.round(this.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.imageSmoothingEnabled = false;
+  }
+
+  public clearRoundFloor(): void {
+    this.floorShells = [];
+    this.particles = [];
+    this.beams = [];
+    this.rings = [];
+    this.ghosts = [];
+    this.banner = null;
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1;
+    this.camZoom = 1;
+    this.camZoomTarget = 1;
+  }
+
+  public syncFighters(player: FighterState, enemy: FighterState, snap = false): void {
+    this.playerState = { ...player };
+    this.enemyState = { ...enemy };
+    if (player.hp > 0 && enemy.hp > 0) {
+      this.koSide = null;
+      this.koMove = null;
+      this.koMatSlammed = false;
+      this.playerRot = 0;
+      this.enemyRot = 0;
+      this.playerRotVel = 0;
+      this.enemyRotVel = 0;
+    }
+    if (snap) {
+      this.playerVisualPos = player.pos;
+      this.enemyVisualPos = enemy.pos;
+      this.playerAirY = 0;
+      this.enemyAirY = 0;
+      this.playerVelY = 0;
+      this.enemyVelY = 0;
+      this.playerRot = 0;
+      this.enemyRot = 0;
+      this.playerPose = 'idle_a';
+      this.enemyPose = 'idle_a';
+      this.koSide = null;
+      this.koMove = null;
+    }
+  }
+
+  public setRangePreview(preview: RangePreview | null): void {
+    this.preview = preview;
+  }
+
+  public playWindup(actor: Side, move: MoveId, targetMarked = false): void {
+    const isPlayer = actor === 'player';
+    if (isPlayer) this.playerPose = 'windup';
+    else this.enemyPose = 'windup';
+    this.poseTimer = 0.24;
+
+    const actorState = isPlayer ? this.playerState : this.enemyState;
+    const targetState = isPlayer ? this.enemyState : this.playerState;
+    if (!actorState) return;
+    const ax = this.tileCenterX(actorState.pos);
+    const chestY = this.floorY() - 36;
+    const dir = isPlayer ? 1 : -1;
+
+    if (move === 'cross') {
+      this.laser = {
+        x1: ax + dir * 20,
+        y1: chestY,
+        x2: isPlayer ? this.width - 16 : 16,
+        y2: chestY,
+        life: 0.19,
+        color: targetMarked ? '#f5b82e' : '#ef4444',
+      };
+      if (targetMarked && targetState) {
+        this.crosshairLockTimer = 0.24;
+        this.punchZoom(this.tileCenterX(targetState.pos), chestY, 1.09);
+        this.spawnPopup(this.tileCenterX(targetState.pos), chestY - 34, 'LOCK!', '#f5b82e', 1.15);
+      }
+    } else if (move === 'upper') {
+      this.spawnDust(ax, this.floorY(), -dir, 6);
+    }
+  }
+
+  public playBeatEvent(ev: BeatEvent, playerAfter: FighterState, enemyAfter: FighterState): void {
+    this.laser = null;
+    const actorIsPlayer = ev.actor === 'player';
+    const prevActorX = this.tileCenterX(ev.actorPosBefore);
+    const prevTargetX = this.tileCenterX(ev.targetPosBefore);
+
+    if (ev.actorPosBefore !== ev.actorPosAfter && this.playerState && this.enemyState) {
+      const spriteId = actorIsPlayer ? this.playerState.spriteId : this.enemyState.spriteId;
+      this.spawnGhost(
+        spriteId,
+        ev.move === 'upper' ? 'upper' : ev.move === 'cross' ? 'cross' : 'idle_a',
+        prevActorX,
+        this.floorY() + 2,
+        !actorIsPlayer,
+      );
+      this.spawnDust(prevActorX, this.floorY(), actorIsPlayer ? -1 : 1, 6);
+    }
+
+    this.playerState = { ...playerAfter };
+    this.enemyState = { ...enemyAfter };
+
+    const actorX = this.tileCenterX(ev.actorPosAfter);
+    const targetX = this.tileCenterX(ev.targetPosAfter);
+    const chestY = this.floorY() - 36;
+    const dir = actorIsPlayer ? 1 : -1;
+
+    this.poseTimer = 0.44;
+
+    if (ev.type === 'iaido_charge') {
+      if (actorIsPlayer) this.playerPose = 'guard';
+      else this.enemyPose = 'guard';
+      this.spawnRing(actorX, chestY, 34, '#f43f5e');
+      this.spawnParticles(actorX, chestY, 0, 8, '#fda4af', 'spark');
+      this.spawnPopup(actorX, chestY - 30, `발도 기 ${ev.iaidoChargeAfter ?? 1}/3`, '#f43f5e', 1.1);
+      return;
+    }
+
+    if (ev.type === 'iaido_broken') {
+      this.spawnParticles(actorX, chestY, 0, 10, '#f43f5e', 'shard');
+      this.spawnPopup(actorX, chestY - 32, '발도 해제! 헛동작', '#f87171', 1.15);
+      return;
+    }
+
+    if (ev.type === 'phase_shift') {
+      this.hitstop = 0.1;
+      this.shake = 12;
+      this.dramaticDim = 0.5;
+      this.impactFlash = 0.16;
+      this.punchZoom(actorX, chestY, 1.14);
+      this.spawnRing(actorX, chestY, 64, '#f5b82e');
+      this.spawnParticles(actorX, chestY, 0, 22, '#f5b82e', 'spark');
+      this.spawnCrowdFlashes(6);
+      this.spawnBanner('PHASE 2: 각성!!', '#f5b82e');
+      return;
+    }
+
+    if (ev.type === 'slip_ready') {
+      if (actorIsPlayer) this.playerPose = 'slip';
+      else this.enemyPose = 'slip';
+      this.spawnGhost(
+        actorIsPlayer ? playerAfter.spriteId : enemyAfter.spriteId,
+        'idle_a',
+        actorX,
+        this.floorY() + 2,
+        !actorIsPlayer,
+      );
+      this.spawnPopup(actorX, chestY - 26, '위빙 대기', '#4ade80', 0.95);
+      return;
+    }
+
+    if (ev.type === 'slip_whiff') {
+      this.spawnPopup(actorX, chestY - 30, '헛위빙! 빈틈', '#f87171', 1.1);
+      this.spawnDust(actorX, this.floorY(), -dir, 4);
+      return;
+    }
+
+    if (ev.type === 'guard_up') {
+      if (actorIsPlayer) this.playerPose = 'guard';
+      else this.enemyPose = 'guard';
+      this.spawnRing(actorX + dir * 14, chestY, 26, '#94a3b8');
+      this.spawnPopup(actorX, chestY - 26, '철벽 가드', '#cbd5e1', 0.95);
+      return;
+    }
+
+    if (ev.type === 'move_step') {
+      this.spawnDust(prevActorX, this.floorY(), ev.move === 'step_in' ? -dir : dir, 6);
+      this.spawnPopup(
+        actorX,
+        chestY - 24,
+        ev.move === 'step_in' ? '스텝인 +1탄' : '백스텝 +1탄',
+        '#60a5fa',
+        0.9,
+      );
+      return;
+    }
+
+    if (ev.type === 'no_ammo') {
+      this.spawnPopup(actorX, chestY - 28, '찰칵! 탄 없음', '#f87171', 1.05);
+      return;
+    }
+
+    // 4 SIGNATURE K.O. FINISHERS!
+    if (ev.type === 'ko') {
+      this.triggerKoFinisher(ev, targetX, chestY, dir);
+      return;
+    }
+
+    // Attack pose & muzzle/weapon VFX
+    const attackPose: FighterPose =
+      ev.move === 'upper' || ev.move === 'iaido_cleave'
+        ? 'upper'
+        : ev.move === 'cross' || ev.move === 'iaido_slash' || ev.move === 'spear_thrust'
+          ? 'cross'
+          : ev.move === 'hook' || ev.move === 'dialectic_flurry' || ev.move === 'magnum_rush'
+            ? 'hook'
+            : 'jab';
+    if (actorIsPlayer) this.playerPose = attackPose;
+    else this.enemyPose = attackPose;
+
+    const muzzleTile = ev.actorPosBefore + (ev.move === 'upper' || ev.move === 'magnum_rush' ? dir : 0);
+    const muzzleX = this.tileCenterX(muzzleTile) + dir * 24;
+    const muzzleY = ev.move === 'upper' || ev.move === 'iaido_cleave' ? chestY - 12 : chestY;
+
+    // Bullet-Time Slip: bullet/blade whizzes right above the ducking head!
+    const targetHitX =
+      ev.type === 'attack_whiff' || ev.type === 'attack_dodged'
+        ? muzzleX + dir * (ev.move === 'cross' || ev.move === 'iaido_slash' ? 270 : 120)
+        : prevTargetX;
+    const targetHitY = ev.type === 'attack_dodged' ? chestY - 22 : chestY;
+
+    this.spawnGunVfx(ev.move, muzzleX, muzzleY, targetHitX, targetHitY, dir);
+    const isGunMove =
+      ev.move === 'jab' ||
+      ev.move === 'cross' ||
+      ev.move === 'upper' ||
+      ev.move === 'hook' ||
+      ev.move === 'magnum_rush';
+    if (isGunMove) {
+      this.spawnParticles(
+        muzzleX - dir * 10,
+        muzzleY - 4,
+        -dir,
+        ev.move === 'upper' || ev.move === 'magnum_rush' ? 6 : 3,
+        '#f5b82e',
+        'shell',
+      );
+      this.spawnParticles(muzzleX + dir * 4, muzzleY, dir, 4, '#cbd5e1', 'smoke');
+    } else {
+      this.spawnParticles(muzzleX + dir * 6, muzzleY, dir, 6, '#e2e8f0', 'spark');
+    }
+
+    if (ev.move === 'cross' || ev.move === 'upper') {
+      this.camKickX = -dir * 6;
+    }
+
+    if (ev.type === 'attack_whiff') {
+      this.spawnPopup(actorX, chestY - 32, 'WHIFF! 헛격발', '#94a3b8', 1.15);
+      return;
+    }
+
+    // MICRO-CLIMAX 1: Bullet-Time Slip Dodge!
+    if (ev.type === 'attack_dodged') {
+      const dodgerSprite = actorIsPlayer ? enemyAfter.spriteId : playerAfter.spriteId;
+      if (actorIsPlayer) this.enemyPose = 'slip';
+      else this.playerPose = 'slip';
+      // 3-layer ghost trail!
+      [-6, -3, 0].forEach((ox) => {
+        this.spawnGhost(dodgerSprite, 'idle_a', targetX + ox, this.floorY() + 2, actorIsPlayer);
+      });
+      this.hitstop = 0.055;
+      this.slowMoTimer = 0.28;
+      this.slowMoScale = 0.28;
+      this.dramaticDim = 0.35;
+      this.punchZoom(targetX, chestY, 1.09);
+      this.glints.push({ x: targetX + (actorIsPlayer ? -12 : 12), y: chestY + 6, life: 0.34, maxLife: 0.34 });
+      this.spawnRing(targetX, chestY - 8, 38, '#4ade80');
+      this.spawnBanner('BULLET SLIP! +2탄', '#4ade80');
+      this.spawnPopup(targetX, chestY - 38, 'SLIP! 카운터 장전!', '#4ade80', 1.25);
+      return;
+    }
+
+    // HIT / WALL SLAM / GUARD BREAK!
+    const isMega = ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break';
+    const isHeavy = ev.damage >= 4 || isMega;
+    if (actorIsPlayer) {
+      this.enemyPose = 'hit';
+      this.enemyFlash = 0.22;
+      if (ev.move === 'upper' || ev.type === 'wall_slam') this.enemyVelY = -140;
+    } else {
+      this.playerPose = 'hit';
+      this.playerFlash = 0.22;
+      if (ev.move === 'upper' || ev.type === 'wall_slam') this.playerVelY = -140;
+    }
+
+    this.hitstop = ev.type === 'wall_slam' ? 0.13 : isMega ? 0.11 : isHeavy ? 0.07 : 0.045;
+    this.shake = ev.type === 'wall_slam' ? 13 : isMega ? 10 : isHeavy ? 6 : 3.5;
+    this.camKickX = dir * (isMega ? 12 : isHeavy ? 8 : 4);
+    this.camKickY = ev.move === 'upper' ? -6 : 2;
+
+    if (isMega) {
+      // Manga 1-frame impact flash + radial speed lines + punch zoom!
+      this.impactFrameTimer = 0.055;
+      this.speedLinesTimer = 0.24;
+      this.speedLinesHorizontal = ev.move === 'cross';
+      this.impactFlash = 0.12;
+      this.dramaticDim = 0.38;
+      this.punchZoom(targetX, chestY, 1.1);
+      this.spawnCrowdFlashes(4);
+
+      if (ev.type === 'wall_slam') this.spawnBanner('WALL SLAM!!', '#f97316');
+      else if (ev.type === 'guard_break') this.spawnBanner('GUARD BREAK!', '#c084fc');
+      else if (ev.bonusTags.some((t) => t.includes('COUNTER'))) this.spawnBanner('COUNTER SHOT!!', '#4ade80');
+      else if (ev.bonusTags.some((t) => t.includes('원-투'))) this.spawnBanner('1-2 SNIPE!!', '#38bdf8');
+    }
+
+    if (ev.type === 'wall_slam') {
+      this.ropeWobble = 1.2;
+      const wallX = ev.targetPosAfter === 0 ? 18 : this.width - 18;
+      this.spawnRing(wallX, chestY, 56, '#f97316');
+      this.spawnParticles(wallX, chestY, -dir, 16, '#f5b82e', 'spark');
+    }
+
+    if (ev.type === 'guard_break') {
+      this.spawnParticles(targetX, chestY, dir, 14, '#c084fc', 'shard');
+      this.spawnRing(targetX, chestY, 46, '#c084fc');
+    }
+
+    this.spawnRing(targetX, chestY, isMega ? 44 : 24, ev.damage >= 6 ? '#f5b82e' : '#f87171');
+    this.spawnParticles(targetX, chestY, dir, Math.min(18, ev.damage * 2 + 4), '#fbbf24', 'spark');
+
+    this.spawnPopup(
+      targetX,
+      chestY - 26,
+      `-${ev.damage}`,
+      ev.damage >= 6 ? '#f5b82e' : '#ff4d4f',
+      ev.damage >= 6 ? 1.7 : 1.25,
+    );
+
+    ev.bonusTags.slice(0, 2).forEach((tag, i) => {
+      const col =
+        tag.includes('벽꿍') || tag.includes('COUNTER') || tag.includes('원-투')
+          ? '#f5b82e'
+          : tag.includes('가드 파괴')
+            ? '#c084fc'
+            : '#38bdf8';
+      this.spawnPopup(targetX, chestY - 50 - i * 17, tag, col, 0.95);
+    });
+  }
+
+  private triggerKoFinisher(ev: BeatEvent, targetX: number, chestY: number, dir: number): void {
+    this.koSide = ev.target;
+    this.koMove = ev.move;
+    this.koMatSlammed = false;
+
+    const targetIsEnemy = ev.target === 'enemy';
+    if (targetIsEnemy) this.enemyPose = 'ko';
+    else this.playerPose = 'ko';
+
+    this.hitstop = 0.16;
+    this.impactFrameTimer = 0.085;
+    this.impactFlash = 0.2;
+    this.dramaticDim = 0.58;
+    this.spawnCrowdFlashes(9);
+
+    if (ev.move === 'upper') {
+      // FINISHER 1: SHOTGUN SKY LAUNCH SLOW-MOTION!
+      this.slowMoTimer = 1.5;
+      this.slowMoScale = 0.24;
+      this.speedLinesTimer = 0.5;
+      this.speedLinesHorizontal = false;
+      this.shake = 16;
+      this.punchZoom(targetX, chestY - 35, 1.15);
+      if (targetIsEnemy) {
+        this.enemyVelY = -360;
+        this.enemyRotVel = 7.4;
+        this.enemyBouncesLeft = 2;
+      } else {
+        this.playerVelY = -360;
+        this.playerRotVel = -7.4;
+        this.playerBouncesLeft = 2;
+      }
+      this.spawnRing(targetX, chestY, 72, '#f97316');
+      this.spawnParticles(targetX, chestY, dir, 24, '#f97316', 'spark');
+      this.spawnParticles(targetX, chestY, -dir, 8, '#f5b82e', 'shell');
+      this.spawnBanner('SHOTGUN SKY K.O.!!', '#f97316');
+    } else if (ev.move === 'cross') {
+      // FINISHER 2: SNIPER ZOOM-IN & ROPE SLAM!
+      this.slowMoTimer = 1.2;
+      this.slowMoScale = 0.22;
+      this.speedLinesTimer = 0.55;
+      this.speedLinesHorizontal = true;
+      this.ropeWobble = 1.5;
+      this.shake = 15;
+      this.punchZoom(targetX, chestY, 1.18);
+      if (targetIsEnemy) {
+        this.enemyState!.pos = 6;
+        this.enemyVelY = -120;
+        this.enemyRotVel = 2.6;
+        this.enemyBouncesLeft = 1;
+      } else {
+        this.playerState!.pos = 0;
+        this.playerVelY = -120;
+        this.playerRotVel = -2.6;
+        this.playerBouncesLeft = 1;
+      }
+      this.beams.push({
+        x1: targetIsEnemy ? 16 : this.width - 16,
+        y1: chestY,
+        x2: targetIsEnemy ? this.width - 16 : 16,
+        y2: chestY,
+        color: '#38bdf8',
+        coreColor: '#ffffff',
+        width: 14,
+        life: 0.45,
+        maxLife: 0.45,
+        delay: 0,
+      });
+      this.spawnRing(targetX, chestY, 68, '#38bdf8');
+      this.spawnParticles(targetX, chestY, dir, 22, '#38bdf8', 'spark');
+      this.spawnBanner('SNIPER PIERCE K.O.!!', '#38bdf8');
+    } else if (ev.move === 'hook') {
+      // FINISHER 3: SMG 3-TAP ESCALATING ZOOM!
+      this.slowMoTimer = 1.1;
+      this.slowMoScale = 0.26;
+      this.speedLinesTimer = 0.42;
+      this.speedLinesHorizontal = false;
+      this.shake = 13;
+      this.punchZoom(targetX, chestY, 1.16);
+      if (targetIsEnemy) {
+        this.enemyVelY = -180;
+        this.enemyRotVel = 4.2;
+        this.enemyBouncesLeft = 1;
+      } else {
+        this.playerVelY = -180;
+        this.playerRotVel = -4.2;
+        this.playerBouncesLeft = 1;
+      }
+      this.spawnParticles(targetX, chestY, dir, 20, '#c084fc', 'shard');
+      this.spawnRing(targetX, chestY, 60, '#c084fc');
+      this.spawnBanner('BARRAGE K.O.!!', '#c084fc');
+    } else {
+      // FINISHER 4: COOL JAB ONE-PUNCH SNAP + SLOW-MO HERO SHELL!
+      this.slowMoTimer = 1.1;
+      this.slowMoScale = 0.25;
+      this.shake = 9;
+      this.punchZoom(targetX, chestY, 1.12);
+      if (targetIsEnemy) {
+        this.enemyVelY = -95;
+        this.enemyRotVel = 2.0;
+        this.enemyBouncesLeft = 1;
+      } else {
+        this.playerVelY = -95;
+        this.playerRotVel = -2.0;
+        this.playerBouncesLeft = 1;
+      }
+      // Hero spinning brass shell arcing cleanly in slow motion!
+      this.particles.push({
+        x: this.tileCenterX(ev.actorPosAfter),
+        y: chestY - 12,
+        vx: -dir * 42,
+        vy: -135,
+        life: 1.6,
+        maxLife: 1.6,
+        color: '#fef08a',
+        size: 6,
+        gravity: 260,
+        bounce: 0.65,
+        kind: 'shell',
+        heroShell: true,
+      });
+      this.spawnBanner('CLEAN SNAP K.O.!!', '#f5b82e');
+    }
+
+    this.spawnPopup(this.width / 2, 74, 'K.O.!!', '#f5b82e', 2.0);
+  }
+
+  private punchZoom(focusX: number, focusY: number, zoom: number): void {
+    this.camFocusX = focusX;
+    this.camFocusY = focusY;
+    this.camZoomTarget = zoom;
+  }
+
+  private spawnBanner(text: string, color: string): void {
+    this.banner = { text, color, life: 0.72, maxLife: 0.72 };
+  }
+
+  private spawnGunVfx(
+    move: MoveId,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    dir: number,
+  ): void {
+    if (move === 'iaido_slash') {
+      // Wide silver-white katana horizontal flash!
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: '#f43f5e',
+        coreColor: '#ffffff',
+        width: 11,
+        life: 0.3,
+        maxLife: 0.3,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, 38, '#fda4af');
+    } else if (move === 'iaido_cleave') {
+      // Vertical sky-splitting blade cleave!
+      this.beams.push({
+        x1: x2,
+        y1: y2 + 34,
+        x2: x2 + dir * 8,
+        y2: y2 - 58,
+        color: '#f43f5e',
+        coreColor: '#ffffff',
+        width: 12,
+        life: 0.32,
+        maxLife: 0.32,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2 - 10, 44, '#f43f5e');
+    } else if (move === 'spear_thrust') {
+      // Gleaming bronze spear lance!
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: '#f59e0b',
+        coreColor: '#fef3c7',
+        width: 7,
+        life: 0.24,
+        maxLife: 0.24,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, 26, '#fbbf24');
+    } else if (move === 'palm_strike' || move === 'dialectic_flurry') {
+      // Bare-hand zen shockwave ripple!
+      this.spawnRing(x2, y2, 34, '#2dd4bf');
+      this.spawnRing(x2, y2, 20, '#fde047');
+    } else if (move === 'magnum_rush') {
+      // Twin golden magnum blast!
+      [-7, 7].forEach((off) => {
+        this.beams.push({
+          x1,
+          y1: y1 + off,
+          x2,
+          y2: y2 + off,
+          color: '#f5b82e',
+          coreColor: '#ffffff',
+          width: 7,
+          life: 0.28,
+          maxLife: 0.28,
+          delay: 0,
+        });
+      });
+      this.spawnRing(x2, y2, 40, '#f5b82e');
+    } else if (move === 'cross') {
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: '#38bdf8',
+        coreColor: '#ffffff',
+        width: 9,
+        life: 0.3,
+        maxLife: 0.3,
+        delay: 0,
+      });
+      this.spawnRing(x1 + dir * 12, y1, 24, '#38bdf8');
+      this.spawnRing((x1 + x2) / 2, y1, 22, '#e0f2fe');
+    } else if (move === 'upper') {
+      for (let i = -3; i <= 3; i++) {
+        this.beams.push({
+          x1,
+          y1: y1 + 2,
+          x2: x2 + (Math.random() - 0.5) * 10,
+          y2: y2 + i * 9 - 8,
+          color: '#f97316',
+          coreColor: '#fef08a',
+          width: 3.8,
+          life: 0.24,
+          maxLife: 0.24,
+          delay: 0,
+        });
+      }
+      this.spawnRing(x1 + dir * 6, y1, 30, '#fb923c');
+    } else if (move === 'hook') {
+      [-5, 0, 5].forEach((offY, idx) => {
+        this.beams.push({
+          x1,
+          y1: y1 + offY,
+          x2,
+          y2: y2 + offY * 1.4,
+          color: '#a78bfa',
+          coreColor: '#ffffff',
+          width: 3.2,
+          life: 0.15,
+          maxLife: 0.15,
+          delay: idx * 0.05,
+        });
+      });
+    } else {
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: '#f5b82e',
+        coreColor: '#ffffff',
+        width: 4.2,
+        life: 0.17,
+        maxLife: 0.17,
+        delay: 0,
+      });
+    }
+  }
+
+  private spawnParticles(
+    x: number,
+    y: number,
+    dir: number,
+    count: number,
+    color: string,
+    kind: Particle['kind'],
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const speed = kind === 'smoke' ? 18 + Math.random() * 28 : 48 + Math.random() * 135;
+      this.particles.push({
+        x,
+        y,
+        vx: dir * speed + (Math.random() - 0.5) * 70,
+        vy: kind === 'smoke' ? -25 - Math.random() * 30 : -65 - Math.random() * 120,
+        life: kind === 'smoke' ? 0.35 + Math.random() * 0.2 : 0.55 + Math.random() * 0.4,
+        maxLife: 0.85,
+        color,
+        size: kind === 'smoke' ? 5 : kind === 'shard' ? 4 : 3,
+        gravity: kind === 'smoke' ? -20 : 340,
+        bounce: kind === 'shell' ? 0.55 : 0.25,
+        kind,
+      });
+    }
+  }
+
+  private spawnDust(x: number, y: number, dir: number, count: number): void {
+    this.spawnParticles(x, y - 2, dir, count, '#a699a8', 'smoke');
+  }
+
+  private spawnRing(x: number, y: number, maxR: number, color: string): void {
+    this.rings.push({ x, y, r: 4, maxR, color, life: 0.24, maxLife: 0.24 });
+  }
+
+  private spawnGhost(
+    spriteId: FighterSpriteId,
+    pose: FighterPose,
+    x: number,
+    y: number,
+    facingLeft: boolean,
+  ): void {
+    this.ghosts.push({
+      spriteId,
+      pose,
+      x,
+      y,
+      facingLeft,
+      life: 0.26,
+      maxLife: 0.26,
+    });
+  }
+
+  private spawnCrowdFlashes(count: number): void {
+    for (let i = 0; i < count; i++) {
+      this.crowdFlashes.push({
+        x: 24 + Math.random() * (this.width - 48),
+        y: 22 + Math.random() * 62,
+        life: 0.14 + Math.random() * 0.18,
+      });
+    }
+  }
+
+  private spawnPopup(x: number, y: number, text: string, color: string, scale: number): void {
+    const clampedX = Math.max(66, Math.min(this.width - 66, x));
+    this.popups.push({ x: clampedX, y, text, color, life: 1.05, maxLife: 1.05, scale, vy: -26 });
+  }
+
+  private tileWidth(): number {
+    return (this.width - 44) / RING_TILES;
+  }
+
+  private tileCenterX(tile: number): number {
+    return 22 + tile * this.tileWidth() + this.tileWidth() / 2;
+  }
+
+  private floorY(): number {
+    return this.height - 42;
+  }
+
+  private startLoop(): void {
+    const tick = (ts: number) => {
+      const rawDt = Math.min(0.05, this.lastTs ? (ts - this.lastTs) / 1000 : 0.016);
+      this.lastTs = ts;
+      this.update(rawDt);
+      this.render();
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  public destroy(): void {
+    cancelAnimationFrame(this.rafId);
+  }
+
+  private update(rawDt: number): void {
+    this.time += rawDt;
+
+    // Real-time visual timers (always progress smoothly)
+    if (this.impactFrameTimer > 0) this.impactFrameTimer = Math.max(0, this.impactFrameTimer - rawDt);
+    if (this.speedLinesTimer > 0) this.speedLinesTimer = Math.max(0, this.speedLinesTimer - rawDt);
+    if (this.crosshairLockTimer > 0) this.crosshairLockTimer = Math.max(0, this.crosshairLockTimer - rawDt);
+    if (this.impactFlash > 0) this.impactFlash = Math.max(0, this.impactFlash - rawDt);
+    if (this.dramaticDim > 0) this.dramaticDim = Math.max(0, this.dramaticDim - rawDt * 0.85);
+    if (this.ropeWobble > 0) this.ropeWobble = Math.max(0, this.ropeWobble - rawDt * 2.1);
+
+    if (this.banner) {
+      this.banner.life -= rawDt;
+      if (this.banner.life <= 0) this.banner = null;
+    }
+
+    // Camera zoom elastic recovery
+    this.camZoom += (this.camZoomTarget - this.camZoom) * Math.min(1, rawDt * 12);
+    if (this.slowMoTimer <= 0 && this.crosshairLockTimer <= 0) {
+      this.camZoomTarget += (1 - this.camZoomTarget) * Math.min(1, rawDt * 5);
+    }
+
+    this.camKickX *= Math.pow(0.001, rawDt);
+    this.camKickY *= Math.pow(0.001, rawDt);
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - rawDt * 34);
+
+    for (const cf of this.crowdFlashes) cf.life -= rawDt;
+    this.crowdFlashes = this.crowdFlashes.filter((cf) => cf.life > 0);
+    for (const g of this.glints) g.life -= rawDt;
+    this.glints = this.glints.filter((g) => g.life > 0);
+
+    // Hitstop freezes simulation completely for punch impact weight!
+    if (this.hitstop > 0) {
+      this.hitstop = Math.max(0, this.hitstop - rawDt);
+      return;
+    }
+
+    // Slow-motion time scale!
+    if (this.slowMoTimer > 0) {
+      this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
+      if (this.slowMoTimer === 0) this.slowMoScale = 1;
+    }
+    const dt = rawDt * (this.slowMoTimer > 0 ? this.slowMoScale : 1);
+
+    if (this.laser) {
+      this.laser.life -= rawDt;
+      if (this.laser.life <= 0) this.laser = null;
+    }
+
+    if (this.playerState) {
+      this.playerVisualPos += (this.playerState.pos - this.playerVisualPos) * Math.min(1, dt * 18);
+    }
+    if (this.enemyState) {
+      this.enemyVisualPos += (this.enemyState.pos - this.enemyVisualPos) * Math.min(1, dt * 18);
+    }
+
+    // Airborne launch + rotation + mat slam bounce physics!
+    const stepAir = (side: Side) => {
+      const isP = side === 'player';
+      let airY = isP ? this.playerAirY : this.enemyAirY;
+      let velY = isP ? this.playerVelY : this.enemyVelY;
+      let rot = isP ? this.playerRot : this.enemyRot;
+      let rotVel = isP ? this.playerRotVel : this.enemyRotVel;
+      let bounces = isP ? this.playerBouncesLeft : this.enemyBouncesLeft;
+
+      if (airY < 0 || velY !== 0) {
+        airY += velY * dt;
+        velY += 580 * dt;
+        rot += rotVel * dt;
+
+        if (airY >= 0) {
+          airY = 0;
+          if (bounces > 0 && Math.abs(velY) > 70) {
+            const x = this.tileCenterX(isP ? this.playerVisualPos : this.enemyVisualPos);
+            if (this.koSide === side && !this.koMatSlammed) {
+              this.koMatSlammed = true;
+              this.shake = 12;
+              this.ropeWobble = 1.0;
+              this.spawnDust(x, this.floorY(), 0, 12);
+              this.spawnRing(x, this.floorY(), 48, '#f5b82e');
+              if (this.koMove === 'upper') {
+                sfx.playMatSlam();
+              }
+            } else {
+              this.spawnDust(x, this.floorY(), 0, 5);
+            }
+            velY = -Math.abs(velY) * 0.42;
+            rotVel *= 0.45;
+            bounces -= 1;
+          } else {
+            velY = 0;
+            rotVel = 0;
+            if (this.koSide === side) {
+              rot = isP ? -Math.PI / 2.2 : Math.PI / 2.2;
+            } else {
+              rot = 0;
+            }
+          }
+        }
+      }
+
+      if (isP) {
+        this.playerAirY = airY;
+        this.playerVelY = velY;
+        this.playerRot = rot;
+        this.playerRotVel = rotVel;
+        this.playerBouncesLeft = bounces;
+      } else {
+        this.enemyAirY = airY;
+        this.enemyVelY = velY;
+        this.enemyRot = rot;
+        this.enemyRotVel = rotVel;
+        this.enemyBouncesLeft = bounces;
+      }
+    };
+    stepAir('player');
+    stepAir('enemy');
+
+    if (this.poseTimer > 0) {
+      this.poseTimer -= dt;
+      if (this.poseTimer <= 0) {
+        if (this.koSide !== 'player') this.playerPose = 'idle_a';
+        if (this.koSide !== 'enemy') this.enemyPose = 'idle_a';
+      }
+    }
+    if (this.playerFlash > 0) this.playerFlash -= rawDt;
+    if (this.enemyFlash > 0) this.enemyFlash -= rawDt;
+
+    for (const p of this.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += p.gravity * dt;
+      if (p.kind !== 'smoke' && p.y > this.floorY() + 14) {
+        p.y = this.floorY() + 14;
+        p.vy *= -p.bounce;
+        p.vx *= 0.72;
+      }
+      p.life -= dt;
+      // Settle spent brass casings permanently onto the ring canvas for this round!
+      if (p.life <= 0 && p.kind === 'shell') {
+        const clampedX = Math.max(24, Math.min(this.width - 24, p.x));
+        this.floorShells.push({
+          x: clampedX,
+          y: this.floorY() + 16 + Math.random() * 5,
+          w: p.heroShell ? 5 : 4,
+          color: p.color,
+        });
+        if (this.floorShells.length > 65) this.floorShells.shift();
+      }
+    }
+    this.particles = this.particles.filter((p) => p.life > 0);
+
+    for (const b of this.beams) {
+      if (b.delay > 0) b.delay -= dt;
+      else b.life -= dt;
+    }
+    this.beams = this.beams.filter((b) => b.life > 0);
+
+    for (const r of this.rings) {
+      r.life -= dt;
+      const t = 1 - r.life / r.maxLife;
+      r.r = 4 + (r.maxR - 4) * t;
+    }
+    this.rings = this.rings.filter((r) => r.life > 0);
+
+    for (const g of this.ghosts) g.life -= dt;
+    this.ghosts = this.ghosts.filter((g) => g.life > 0);
+
+    for (const pop of this.popups) {
+      pop.y += pop.vy * rawDt;
+      pop.vy *= 0.94;
+      pop.life -= rawDt;
+    }
+    this.popups = this.popups.filter((pop) => pop.life > 0);
+  }
+
+  private render(): void {
+    const ctx = this.ctx;
+    ctx.save();
+
+    // Camera zoom centered on focus point + directional punch + micro-shake
+    let ox = this.camKickX;
+    let oy = this.camKickY;
+    if (this.shake > 0.2) {
+      ox += (Math.random() - 0.5) * this.shake;
+      oy += (Math.random() - 0.5) * this.shake;
+    }
+    if (this.camZoom > 1.002) {
+      ctx.translate(this.camFocusX, this.camFocusY);
+      ctx.scale(this.camZoom, this.camZoom);
+      ctx.translate(-this.camFocusX, -this.camFocusY);
+    }
+    ctx.translate(Math.round(ox), Math.round(oy));
+
+    const fy = this.floorY();
+
+    // 1. Gritty Underground Fight Night Arena Backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, this.height);
+    bg.addColorStop(0, '#140c14');
+    bg.addColorStop(0.58, '#211520');
+    bg.addColorStop(1, '#120d14');
+    ctx.fillStyle = bg;
+    ctx.fillRect(-30, -30, this.width + 60, this.height + 60);
+
+    // Overhead hanging lamps + volumetric cones
+    [110, this.width - 110].forEach((lx, i) => {
+      ctx.fillStyle = '#3f343c';
+      ctx.fillRect(lx - 14, 0, 28, 7);
+      ctx.fillStyle = i === 0 ? '#fde68a' : '#fed7aa';
+      ctx.fillRect(lx - 10, 6, 20, 3);
+      ctx.fillStyle = i === 0 ? 'rgba(245, 184, 46, 0.06)' : 'rgba(239, 68, 68, 0.05)';
+      ctx.beginPath();
+      ctx.moveTo(lx - 10, 9);
+      ctx.lineTo(lx - 90, fy);
+      ctx.lineTo(lx + 90, fy);
+      ctx.lineTo(lx + 10, 9);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Cheering crowd silhouettes
+    ctx.fillStyle = '#170f18';
+    for (let i = 0; i < 26; i++) {
+      const cx = 4 + i * 16;
+      const bob = Math.sin(this.time * 3.1 + i * 1.4) > 0.3 ? 2 : 0;
+      ctx.fillRect(cx, 66 - bob, 12, 34 + bob);
+      ctx.fillRect(cx + 2, 60 - bob, 8, 6);
+    }
+    ctx.fillStyle = '#0f0a11';
+    for (let i = 0; i < 22; i++) {
+      const cx = 10 + i * 18;
+      const bob = Math.sin(this.time * 4.2 + i * 2.1) > 0.45 ? 3 : 0;
+      ctx.fillRect(cx, 82 - bob, 14, 30 + bob);
+      ctx.fillRect(cx + 3, 75 - bob, 8, 7);
+    }
+
+    // Crowd camera flashes
+    for (const cf of this.crowdFlashes) {
+      ctx.fillStyle = `rgba(255, 250, 230, ${Math.min(1, cf.life * 6)})`;
+      ctx.fillRect(cf.x - 5, cf.y - 1, 11, 3);
+      ctx.fillRect(cf.x - 1, cf.y - 5, 3, 11);
+    }
+
+    if (this.dramaticDim > 0) {
+      ctx.fillStyle = `rgba(8, 4, 10, ${this.dramaticDim * 0.68})`;
+      ctx.fillRect(-30, -30, this.width + 60, this.height + 60);
+    }
+
+    // Ring posts & ropes
+    const postLeft = 16;
+    const postRight = this.width - 16;
+    ctx.fillStyle = '#292229';
+    ctx.fillRect(postLeft - 6, fy - 88, 9, 98);
+    ctx.fillRect(postRight - 3, fy - 88, 9, 98);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(postLeft - 5, fy - 82, 7, 56);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(postRight - 2, fy - 82, 7, 56);
+
+    const ropeColors = ['#d92d20', '#f4ecd8', '#1d4ed8'];
+    [fy - 70, fy - 48, fy - 26].forEach((ry, idx) => {
+      const wob =
+        this.ropeWobble > 0 ? Math.sin(this.time * 58 + idx * 2) * 5 * this.ropeWobble : 0;
+      ctx.strokeStyle = ropeColors[idx];
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(postLeft + 2, ry);
+      ctx.quadraticCurveTo(this.width / 2, ry + wob, postRight - 2, ry);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+
+    // 2. Ring Canvas Mat & 7 Tiles
+    ctx.fillStyle = '#2a222b';
+    ctx.fillRect(14, fy, this.width - 28, 28);
+    ctx.fillStyle = '#d92d20';
+    ctx.fillRect(14, fy + 26, this.width - 28, 4);
+    ctx.fillStyle = '#140e16';
+    ctx.fillRect(14, fy + 30, this.width - 28, 12);
+
+    const tw = this.tileWidth();
+    for (let t = 0; t < RING_TILES; t++) {
+      const x = 22 + t * tw;
+      const isCorner = t === 0 || t === RING_TILES - 1;
+      ctx.fillStyle = isCorner ? '#3b1c22' : t % 2 === 0 ? '#362e38' : '#2c252f';
+      ctx.fillRect(x + 1, fy + 2, tw - 2, 22);
+      ctx.fillStyle = isCorner ? '#5b242c' : '#4a3f4d';
+      ctx.fillRect(x + 1, fy + 2, tw - 2, 2);
+
+      if (this.preview && this.playerState) {
+        const origin = Math.min(
+          this.enemyState ? this.enemyState.pos - 1 : 6,
+          this.playerState.pos + this.preview.advanceBefore,
+        );
+        const d = t - origin;
+        if (d >= this.preview.minRange && d <= this.preview.maxRange) {
+          ctx.fillStyle = this.preview.accent;
+          ctx.globalAlpha = 0.34;
+          ctx.fillRect(x + 2, fy + 3, tw - 4, 20);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = this.preview.accent;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 2, fy + 3, tw - 4, 20);
+        }
+      }
+
+      ctx.fillStyle = isCorner ? '#fca5a5' : '#8c858b';
+      ctx.font = 'bold 9px "Galmuri11", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(isCorner ? '벽꿍' : `${t + 1}`, x + tw / 2, fy + 17);
+    }
+
+    // Persistent brass shell casings littering the boxing mat!
+    for (const s of this.floorShells) {
+      ctx.fillStyle = '#120d14';
+      ctx.fillRect(Math.round(s.x), Math.round(s.y) + 1, s.w, 2);
+      ctx.fillStyle = s.color;
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), s.w, 2);
+    }
+
+    // Distance pill
+    if (this.playerState && this.enemyState) {
+      const dist = Math.abs(this.enemyState.pos - this.playerState.pos);
+      const midX = (this.tileCenterX(this.playerVisualPos) + this.tileCenterX(this.enemyVisualPos)) / 2;
+      ctx.fillStyle = '#140e16';
+      ctx.fillRect(midX - 26, fy + 27, 52, 13);
+      ctx.strokeStyle = '#f5b82e';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(midX - 26, fy + 27, 52, 13);
+      ctx.fillStyle = '#f4ecd8';
+      ctx.font = 'bold 9px "Galmuri11", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`거리 ${dist}칸`, midX, fy + 36);
+    }
+
+    // 3. Sniper laser sight
+    if (this.laser) {
+      ctx.save();
+      ctx.strokeStyle = this.laser.color;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([6, 3]);
+      ctx.beginPath();
+      ctx.moveTo(this.laser.x1, this.laser.y1);
+      ctx.lineTo(this.laser.x2, this.laser.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Afterimage Ghosts
+    for (const g of this.ghosts) {
+      const a = Math.max(0, (g.life / g.maxLife) * 0.45);
+      drawFighterSprite(ctx, g.spriteId, g.pose, g.x, g.y, 3, g.facingLeft, false, a);
+    }
+
+    // 5. Fighters + Rotating Sniper Crosshair on Marked Targets!
+    const idleFrame: FighterPose = Math.floor(this.time * 4.5) % 2 === 0 ? 'idle_a' : 'idle_b';
+    const enemyIdleFrame: FighterPose =
+      Math.floor(this.time * 4.5 + 1) % 2 === 0 ? 'idle_a' : 'idle_b';
+
+    if (this.playerState) {
+      const px = this.tileCenterX(this.playerVisualPos);
+      const py = fy + 4 + this.playerAirY;
+      const pose = this.playerPose === 'idle_a' ? idleFrame : this.playerPose;
+      drawFighterSprite(
+        ctx,
+        this.playerState.spriteId,
+        pose,
+        px,
+        py,
+        3,
+        false,
+        this.playerFlash > 0,
+        1,
+        this.playerRot,
+        fy + 4,
+      );
+      if (this.playerState.markStacks > 0) this.drawCrosshair(ctx, px, py - 34);
+      this.drawStatusBadges(ctx, this.playerState, px, Math.min(py, fy + 4) - 78);
+    }
+
+    if (this.enemyState) {
+      const ex = this.tileCenterX(this.enemyVisualPos);
+      const ey = fy + 4 + this.enemyAirY;
+      const pose = this.enemyPose === 'idle_a' ? enemyIdleFrame : this.enemyPose;
+
+      // Samurai glowing crimson charge embers proportional to iaidoCharge (1..3)!
+      if (this.enemyState.iaidoCharge > 0) {
+        for (let i = 0; i < this.enemyState.iaidoCharge * 3; i++) {
+          const a = this.time * 4.5 + (i / (this.enemyState.iaidoCharge * 3)) * Math.PI * 2;
+          const rx = ex + Math.cos(a) * (18 + this.enemyState.iaidoCharge * 3);
+          const ry = ey - 32 + Math.sin(a) * 14;
+          ctx.fillStyle = this.enemyState.iaidoCharge >= 3 ? '#fef08a' : '#f43f5e';
+          ctx.fillRect(Math.round(rx), Math.round(ry), 4, 4);
+        }
+      }
+
+      drawFighterSprite(
+        ctx,
+        this.enemyState.spriteId,
+        pose,
+        ex,
+        ey,
+        3,
+        true,
+        this.enemyFlash > 0,
+        1,
+        this.enemyRot,
+        fy + 4,
+      );
+      if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34);
+      this.drawStatusBadges(ctx, this.enemyState, ex, Math.min(ey, fy + 4) - 78);
+    }
+
+    // 6. Shockwave Rings
+    for (const r of this.rings) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, r.life / r.maxLife);
+      ctx.strokeStyle = r.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Gun Beams & Muzzle Stars
+    for (const b of this.beams) {
+      if (b.delay > 0) continue;
+      const alpha = Math.max(0, b.life / b.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.width;
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.strokeStyle = b.coreColor;
+      ctx.lineWidth = Math.max(1.5, b.width * 0.42);
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(b.x1 - 7, b.y1 - 2, 14, 4);
+      ctx.fillRect(b.x1 - 2, b.y1 - 7, 4, 14);
+      ctx.restore();
+    }
+
+    // 8. Bullet-Time Reload Glint Stars
+    for (const gl of this.glints) {
+      const t = gl.life / gl.maxLife;
+      const r = Math.round(14 * Math.sin(t * Math.PI));
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(gl.x - r, gl.y - 1, r * 2, 3);
+      ctx.fillRect(gl.x - 1, gl.y - r, 3, r * 2);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(gl.x - 3, gl.y - 3, 6, 6);
+      ctx.restore();
+    }
+
+    // 9. Flying Particles & Hero Brass Shells
+    for (const p of this.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, p.life / (p.maxLife * 0.4));
+      ctx.fillStyle = p.color;
+      if (p.kind === 'shell') {
+        const w = p.heroShell ? 7 : 4;
+        const h = p.heroShell ? 3 : 2;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), w, h);
+      } else {
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      }
+      ctx.restore();
+    }
+
+    ctx.restore(); // End world camera transform (screen-space FX below!)
+
+    // 10. Comic Speed Lines (Radial or Horizontal Sniper Streak)
+    if (this.speedLinesTimer > 0) {
+      this.drawSpeedLines(ctx);
+    }
+
+    // 11. 1-Frame High-Contrast Manga Impact Frame!
+    if (this.impactFrameTimer > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'difference';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    } else if (this.impactFlash > 0) {
+      ctx.fillStyle = `rgba(255, 245, 220, ${this.impactFlash * 2.0})`;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    // 12. Arcade Cut-in Banner (COUNTER!, 1-2 SNIPE!, SHOTGUN SKY K.O.!)
+    if (this.banner) {
+      const t = 1 - this.banner.life / this.banner.maxLife;
+      const slideIn = Math.min(1, t * 7);
+      const fadeOut = Math.min(1, this.banner.life * 4);
+      ctx.save();
+      ctx.globalAlpha = fadeOut;
+      const by = 18;
+      const bw = 230 * slideIn;
+      const bx = (this.width - bw) / 2;
+      ctx.fillStyle = '#09060a';
+      ctx.fillRect(bx - 3, by - 3, bw + 6, 24);
+      ctx.fillStyle = this.banner.color;
+      ctx.fillRect(bx, by, bw, 18);
+      if (slideIn > 0.7) {
+        ctx.fillStyle = '#09060a';
+        ctx.font = '900 12px "Galmuri11", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.banner.text, this.width / 2, by + 13);
+      }
+      ctx.restore();
+    }
+
+    // 13. Floating Combat Popups
+    for (const pop of this.popups) {
+      const alpha = Math.min(1, pop.life / (pop.maxLife * 0.4));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `900 ${Math.round(13 * pop.scale)}px "Galmuri11", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#120d14';
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+  }
+
+  private drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    const locked = this.crosshairLockTimer > 0;
+    const r = locked ? 10 : 14 + Math.sin(this.time * 8) * 1.5;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(locked ? 0 : this.time * 2.5);
+    ctx.strokeStyle = locked ? '#ef4444' : '#f5b82e';
+    ctx.lineWidth = locked ? 2.5 : 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+    // 4 reticle ticks
+    [
+      [-r - 4, 0, -r + 3, 0],
+      [r - 3, 0, r + 4, 0],
+      [0, -r - 4, 0, -r + 3],
+      [0, r - 3, 0, r + 4],
+    ].forEach(([x1, y1, x2, y2]) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  private drawSpeedLines(ctx: CanvasRenderingContext2D): void {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 250, 235, 0.32)';
+    ctx.lineWidth = 2;
+    if (this.speedLinesHorizontal) {
+      for (let i = 0; i < 14; i++) {
+        const y = 12 + i * 15 + ((this.time * 200) % 10);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(this.width, y);
+        ctx.stroke();
+      }
+    } else {
+      const cx = this.camFocusX;
+      const cy = this.camFocusY;
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 + this.time * 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 115, cy + Math.sin(a) * 85);
+        ctx.lineTo(cx + Math.cos(a) * 260, cy + Math.sin(a) * 190);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawStatusBadges(
+    ctx: CanvasRenderingContext2D,
+    f: FighterState,
+    x: number,
+    y: number,
+  ): void {
+    const badges: { label: string; bg: string }[] = [];
+    if (f.markStacks > 0) {
+      badges.push({ label: f.markStacks > 1 ? `표식 x${f.markStacks}` : '표식', bg: '#f5b82e' });
+    }
+    if (f.iaidoCharge > 0) {
+      badges.push({ label: `발도 ${f.iaidoCharge}/3`, bg: '#f43f5e' });
+    }
+    if (f.enraged) badges.push({ label: '각성!', bg: '#f5b82e' });
+    if (f.counterReady) badges.push({ label: '카운터!', bg: '#4ade80' });
+    if (f.exposed) badges.push({ label: '빈틈!', bg: '#ef4444' });
+    if (f.guarding) badges.push({ label: f.guardReflect ? '반사방패' : '가드', bg: '#94a3b8' });
+
+    badges.forEach((b, i) => {
+      const by = y - i * 15;
+      ctx.fillStyle = '#120d14';
+      ctx.fillRect(x - 24, by - 11, 48, 14);
+      ctx.fillStyle = b.bg;
+      ctx.fillRect(x - 23, by - 10, 46, 12);
+      ctx.fillStyle = '#120d14';
+      ctx.font = 'bold 9px "Galmuri11", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(b.label, x, by - 1);
+    });
+  }
+}

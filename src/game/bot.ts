@@ -1,0 +1,279 @@
+import { ENEMIES, planEnemyBeats } from './enemies';
+import {
+  canAffordMoveAt,
+  createEnemy,
+  createPlayer,
+  resolveExchange,
+} from './engine';
+import { MOVES } from './moves';
+import { pickRandomPerks } from './perks';
+import type { FighterState, MoveId, PerkId, PlannedBeat } from './types';
+
+export type BotStrategy = 'cross_slip_cheese' | 'jab_combo' | 'infighter' | 'smart_reader';
+
+export interface StrategyReport {
+  strategy: BotStrategy;
+  runs: number;
+  clearRate: number;
+  avgTurns: number;
+  roundWinRates: number[]; // R1..R5
+}
+
+function makeRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+}
+
+function buildPlanByPreference(
+  player: FighterState,
+  prefsByBeat: MoveId[][],
+  enemyPlan: PlannedBeat[],
+): MoveId[] {
+  const plan: MoveId[] = [];
+  for (let b = 0; b < 3; b++) {
+    const prefs = prefsByBeat[b] ?? ['step_in', 'backstep'];
+    let picked: MoveId = 'step_in';
+    for (const m of prefs) {
+      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan)) {
+        picked = m;
+        break;
+      }
+    }
+    plan.push(picked);
+  }
+  return plan;
+}
+
+function chooseBotPlan(
+  strategy: BotStrategy,
+  player: FighterState,
+  enemy: FighterState,
+  enemyPlan: PlannedBeat[],
+): MoveId[] {
+  const dist = Math.abs(enemy.pos - player.pos);
+
+  if (strategy === 'cross_slip_cheese') {
+    if (dist <= 1) {
+      return buildPlanByPreference(
+        player,
+        [
+          ['backstep', 'slip'],
+          ['cross', 'slip', 'backstep'],
+          ['slip', 'backstep'],
+        ],
+        enemyPlan,
+      );
+    }
+    return buildPlanByPreference(
+      player,
+      [
+        ['cross', 'slip', 'backstep'],
+        ['slip', 'cross', 'backstep'],
+        ['cross', 'slip', 'backstep'],
+      ],
+      enemyPlan,
+    );
+  }
+
+  if (strategy === 'jab_combo') {
+    if (dist >= 4) {
+      return buildPlanByPreference(
+        player,
+        [
+          ['step_in'],
+          ['jab', 'step_in'],
+          ['cross', 'upper', 'backstep'],
+        ],
+        enemyPlan,
+      );
+    }
+    return buildPlanByPreference(
+      player,
+      [
+        ['jab', 'step_in'],
+        ['cross', 'upper', 'hook', 'step_in'],
+        ['step_in', 'backstep'],
+      ],
+      enemyPlan,
+    );
+  }
+
+  if (strategy === 'infighter') {
+    if (dist >= 3) {
+      return buildPlanByPreference(
+        player,
+        [
+          ['step_in'],
+          ['upper', 'step_in'],
+          ['hook', 'jab', 'step_in'],
+        ],
+        enemyPlan,
+      );
+    }
+    return buildPlanByPreference(
+      player,
+      [
+        ['upper', 'hook', 'step_in'],
+        ['hook', 'jab', 'step_in'],
+        ['step_in', 'backstep'],
+      ],
+      enemyPlan,
+    );
+  }
+
+  // smart_reader: actively counters each boss's unique gimmick!
+  const plan: MoveId[] = [];
+  let simDist = dist;
+
+  for (let b = 0; b < 3; b++) {
+    const eBeat = enemyPlan[b];
+    const eMove = eBeat.hidden ? null : eBeat.move;
+    const eDef = eMove ? MOVES[eMove] : null;
+    const prevMove = b > 0 ? plan[b - 1] : null;
+
+    let prefs: MoveId[];
+
+    if (eMove === 'guard' || eMove === 'phalanx_march') {
+      // Break Spartan shield / guard with Hook!
+      prefs = simDist <= 2 ? ['hook', 'step_in', 'jab'] : ['step_in', 'jab', 'cross'];
+    } else if (eMove === 'iaido_stance') {
+      // Interrupt Samurai Iaido charge immediately with fast Jab!
+      prefs = simDist <= 3 ? ['jab', 'hook', 'step_in'] : ['step_in', 'cross', 'jab'];
+    } else if (eMove === 'flow_step') {
+      // Do NOT blindly attack into Philosopher's flow_step counter -> footwork reload!
+      prefs = simDist >= 3 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
+    } else if (eDef && eDef.kind === 'attack' && eDef.damage >= 3) {
+      prefs =
+        simDist <= eDef.maxRange + eDef.advanceBefore
+          ? ['slip', 'backstep', 'jab']
+          : ['jab', 'cross', 'step_in'];
+    } else if (prevMove === 'slip') {
+      prefs =
+        simDist >= 2 && simDist <= 4
+          ? ['cross', 'upper', 'jab', 'step_in']
+          : simDist <= 2
+            ? ['upper', 'hook', 'jab', 'step_in']
+            : ['step_in', 'jab'];
+    } else if (prevMove === 'jab') {
+      prefs =
+        simDist >= 2 && simDist <= 4
+          ? ['cross', 'upper', 'hook', 'step_in']
+          : simDist <= 2
+            ? ['upper', 'hook', 'backstep']
+            : ['step_in', 'cross'];
+    } else if (simDist >= 4) {
+      prefs = ['step_in', 'jab', 'cross'];
+    } else if (simDist === 1) {
+      prefs = ['jab', 'hook', 'upper', 'backstep'];
+    } else {
+      // Against Philosopher, sort preferred attacks by least-adapted first!
+      const attacks: MoveId[] = ['jab', 'hook', 'upper', 'cross'];
+      if (enemy.spriteId === 'philosopher') {
+        attacks.sort((a, z) => (enemy.adaptedMoves[a] ?? 0) - (enemy.adaptedMoves[z] ?? 0));
+      }
+      prefs = [...attacks, 'step_in'];
+    }
+
+    let picked: MoveId = 'step_in';
+    for (const m of prefs) {
+      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan)) {
+        picked = m;
+        break;
+      }
+    }
+    plan.push(picked);
+
+    if (picked === 'step_in' || picked === 'upper') simDist = Math.max(1, simDist - 1);
+    if (picked === 'backstep' || picked === 'cross') simDist = Math.min(6, simDist + 1);
+    if (
+      eMove === 'step_in' ||
+      eMove === 'upper' ||
+      eMove === 'phalanx_march' ||
+      eMove === 'flow_step' ||
+      eMove === 'magnum_rush'
+    ) {
+      simDist = Math.max(1, simDist - 1);
+    }
+    if (eMove === 'backstep' || eMove === 'cross') simDist = Math.min(6, simDist + 1);
+  }
+
+  return plan;
+}
+
+export function simulateStrategy(
+  strategy: BotStrategy,
+  runs = 200,
+  baseSeed = 42,
+): StrategyReport {
+  let clears = 0;
+  let totalTurns = 0;
+  const roundWins = ENEMIES.map(() => 0);
+
+  for (let i = 0; i < runs; i++) {
+    const rng = makeRng(baseSeed + i * 7919);
+    const perks: PerkId[] = [];
+    let player = createPlayer(perks);
+    let runTurns = 0;
+
+    for (let r = 0; r < ENEMIES.length; r++) {
+      const arch = ENEMIES[r];
+      let enemy = createEnemy(arch);
+      if (r > 0) {
+        const nextMaxAmmo = perks.includes('drum_mag') ? 6 : 4;
+        // Cornerman logic: heal +8 if below 70% HP, else tune maxHp +3 & heal +3
+        const needHeal = player.hp < player.maxHp * 0.7;
+        const nextMaxHp = needHeal ? player.maxHp : player.maxHp + 3;
+        const heal = needHeal ? 8 : 3;
+        player = {
+          ...createPlayer(perks),
+          maxHp: nextMaxHp,
+          hp: Math.min(nextMaxHp, player.hp + heal),
+          maxAmmo: nextMaxAmmo,
+          ammo: nextMaxAmmo,
+        };
+      }
+
+      let winner: 'player' | 'enemy' | null = null;
+      for (let t = 1; t <= 30 && !winner; t++) {
+        runTurns += 1;
+        const ePlan = planEnemyBeats(arch, enemy, player, t, rng);
+        const pPlan = chooseBotPlan(strategy, player, enemy, ePlan);
+        const res = resolveExchange(
+          player,
+          enemy,
+          pPlan,
+          ePlan.map((b) => b.move),
+          perks,
+        );
+        player = res.player;
+        enemy = res.enemy;
+        winner = res.winner;
+      }
+
+      if (winner === 'player') {
+        roundWins[r]++;
+        if (r === ENEMIES.length - 1) {
+          clears++;
+        } else {
+          const choices = pickRandomPerks(perks, 3, rng);
+          if (choices.length > 0) perks.push(choices[0]);
+        }
+      } else {
+        break;
+      }
+    }
+
+    totalTurns += runTurns;
+  }
+
+  return {
+    strategy,
+    runs,
+    clearRate: Math.round((clears / runs) * 1000) / 10,
+    avgTurns: Math.round((totalTurns / runs) * 10) / 10,
+    roundWinRates: roundWins.map((w) => Math.round((w / runs) * 1000) / 10),
+  };
+}
