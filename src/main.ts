@@ -438,13 +438,13 @@ class GungloveApp {
       sfx.playEvent(ev);
       this.renderUI();
 
-      // Seamless transition from fatal blow impact straight into slow-mo KO launch!
+      // Seamless transition from fatal blow impact straight into 4-act KO choreography!
       const pauseMs = isFatalBlow
-        ? 110
+        ? 90
         : ev.type === 'ko'
-          ? ev.move === 'upper'
-            ? 2350
-            : 1950
+          ? ev.move === 'upper' || ev.move === 'iaido_cleave'
+            ? 2800
+            : 2450
           : ev.type === 'phase_shift'
             ? 850
             : ev.type === 'attack_dodged'
@@ -588,11 +588,11 @@ class GungloveApp {
         this.renderUI();
 
         const pauseMs = isFatalBlow
-          ? 110
+          ? 90
           : ev.type === 'ko'
-            ? ev.move === 'upper'
-              ? 2450
-              : 2000
+            ? ev.move === 'upper' || ev.move === 'iaido_cleave'
+              ? 2850
+              : 2450
             : ev.type === 'attack_dodged'
               ? 560
               : ev.type === 'wall_slam' || ev.type === 'guard_break' || ev.damage >= 6

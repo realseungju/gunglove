@@ -1,7 +1,13 @@
 import { sfx } from '../audio/sfx';
 import { RING_TILES } from '../game/moves';
 import type { BeatEvent, FighterState, MoveId, Side } from '../game/types';
-import { drawFighterSprite, type FighterPose, type FighterSpriteId } from './sprites';
+import {
+  drawFighterSprite,
+  drawKoProp,
+  type FighterPose,
+  type FighterSpriteId,
+  type KoPropKind,
+} from './sprites';
 
 interface Particle {
   x: number;
@@ -112,6 +118,31 @@ export interface BeatPlaybackOptions {
   highlightSlowMo?: boolean;
 }
 
+interface KoChoreo {
+  move: 'upper' | 'cross' | 'hook' | 'jab';
+  attacker: Side;
+  victim: Side;
+  elapsed: number;
+  phase: number;
+  attackerStartPos: number;
+  victimStartPos: number;
+  victimHeadgearOff: boolean;
+  dizzyActive: boolean;
+}
+
+interface KoProp {
+  kind: KoPropKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  rotVel: number;
+  gravity: number;
+  flutter: boolean;
+  settled: boolean;
+}
+
 export class RingCanvas {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -124,20 +155,14 @@ export class RingCanvas {
   private enemyAirY = 0;
   private playerVelY = 0;
   private enemyVelY = 0;
-  private playerRot = 0;
-  private enemyRot = 0;
-  private playerRotVel = 0;
-  private enemyRotVel = 0;
-  private playerBouncesLeft = 0;
-  private enemyBouncesLeft = 0;
   private playerPose: FighterPose = 'idle_a';
   private enemyPose: FighterPose = 'idle_a';
   private playerFlash = 0;
   private enemyFlash = 0;
   private poseTimer = 0;
   private koSide: Side | null = null;
-  private koMatSlammed = false;
-  private koMove: MoveId | null = null;
+  private koChoreo: KoChoreo | null = null;
+  private koProps: KoProp[] = [];
 
   private playerState: FighterState | null = null;
   private enemyState: FighterState | null = null;
@@ -207,6 +232,8 @@ export class RingCanvas {
     this.slowMoScale = 1;
     this.camZoom = 1;
     this.camZoomTarget = 1;
+    this.koChoreo = null;
+    this.koProps = [];
   }
 
   public syncFighters(player: FighterState, enemy: FighterState, snap = false): void {
@@ -214,12 +241,8 @@ export class RingCanvas {
     this.enemyState = { ...enemy };
     if (player.hp > 0 && enemy.hp > 0) {
       this.koSide = null;
-      this.koMove = null;
-      this.koMatSlammed = false;
-      this.playerRot = 0;
-      this.enemyRot = 0;
-      this.playerRotVel = 0;
-      this.enemyRotVel = 0;
+      this.koChoreo = null;
+      this.koProps = [];
     }
     if (snap) {
       this.playerVisualPos = player.pos;
@@ -228,12 +251,9 @@ export class RingCanvas {
       this.enemyAirY = 0;
       this.playerVelY = 0;
       this.enemyVelY = 0;
-      this.playerRot = 0;
-      this.enemyRot = 0;
       this.playerPose = 'idle_a';
       this.enemyPose = 'idle_a';
       this.koSide = null;
-      this.koMove = null;
     }
   }
 
@@ -267,7 +287,8 @@ export class RingCanvas {
     this.camKickY = 0;
     this.dramaticDim = 0;
     this.ropeWobble = 0;
-    this.koMatSlammed = false;
+    this.koChoreo = null;
+    this.koProps = [];
     this.syncFighters(prePlayer, preEnemy, true);
   }
 
@@ -588,131 +609,421 @@ export class RingCanvas {
     });
   }
 
+  private spawnBossKoProp(victimState: FighterState | null, x: number, y: number, dir: number): void {
+    if (!victimState) return;
+    if (victimState.spriteId === 'spartan') {
+      this.koProps.push({
+        kind: 'spartan_helm',
+        x,
+        y: y - 16,
+        vx: dir * 68,
+        vy: -175,
+        rot: 0,
+        rotVel: dir * 6.5,
+        gravity: 340,
+        flutter: false,
+        settled: false,
+      });
+    } else if (victimState.spriteId === 'samurai') {
+      this.koProps.push({
+        kind: 'samurai_kasa',
+        x,
+        y: y - 18,
+        vx: dir * 24,
+        vy: -150,
+        rot: 0,
+        rotVel: dir * 1.4,
+        gravity: 115,
+        flutter: true,
+        settled: false,
+      });
+    } else if (victimState.spriteId === 'king') {
+      this.koProps.push({
+        kind: 'king_crown',
+        x,
+        y: y - 18,
+        vx: dir * 56,
+        vy: -165,
+        rot: 0,
+        rotVel: dir * 5.2,
+        gravity: 320,
+        flutter: false,
+        settled: false,
+      });
+    } else if (victimState.spriteId === 'philosopher') {
+      this.spawnParticles(x, y - 10, 0, 18, '#2dd4bf', 'spark');
+    }
+  }
+
   private triggerKoFinisher(ev: BeatEvent, targetX: number, chestY: number, dir: number): void {
     this.koSide = ev.target;
-    this.koMove = ev.move;
-    this.koMatSlammed = false;
+    this.playerVelY = 0;
+    this.enemyVelY = 0;
+    this.koProps = [];
 
-    const targetIsEnemy = ev.target === 'enemy';
-    if (targetIsEnemy) this.enemyPose = 'ko';
-    else this.playerPose = 'ko';
+    const style: KoChoreo['move'] =
+      ev.move === 'upper' || ev.move === 'iaido_cleave'
+        ? 'upper'
+        : ev.move === 'cross' || ev.move === 'iaido_slash'
+          ? 'cross'
+          : ev.move === 'hook' || ev.move === 'magnum_rush' || ev.move === 'dialectic_flurry'
+            ? 'hook'
+            : 'jab';
 
-    this.hitstop = 0.2;
-    this.impactFrameTimer = 0.1;
-    this.impactFlash = 0.22;
-    this.dramaticDim = 0.64;
-    this.spawnCrowdFlashes(10);
+    const attackerPos = ev.actor === 'player' ? this.playerVisualPos : this.enemyVisualPos;
+    const victimPos = ev.target === 'player' ? this.playerVisualPos : this.enemyVisualPos;
 
-    if (ev.move === 'upper') {
-      // FINISHER 1: SHOTGUN SKY LAUNCH SLOW-MOTION!
-      this.slowMoTimer = 2.5;
+    this.koChoreo = {
+      move: style,
+      attacker: ev.actor,
+      victim: ev.target,
+      elapsed: 0,
+      phase: 0,
+      attackerStartPos: attackerPos,
+      victimStartPos: victimPos,
+      victimHeadgearOff: false,
+      dizzyActive: false,
+    };
+
+    this.dramaticDim = 0.65;
+    this.spawnCrowdFlashes(9);
+    this.punchZoom(targetX, chestY, 1.15);
+
+    // Act 1 initial pose setup for each weapon choreography!
+    const setPose = (side: Side, p: FighterPose) => {
+      if (side === 'player') this.playerPose = p;
+      else this.enemyPose = p;
+    };
+
+    if (style === 'upper') {
+      this.slowMoTimer = 2.6;
       this.slowMoScale = 0.16;
-      this.speedLinesTimer = 0.65;
-      this.speedLinesHorizontal = false;
-      this.shake = 16;
-      this.punchZoom(targetX, chestY - 35, 1.18);
-      if (targetIsEnemy) {
-        this.enemyVelY = -360;
-        this.enemyRotVel = 7.4;
-        this.enemyBouncesLeft = 2;
-      } else {
-        this.playerVelY = -360;
-        this.playerRotVel = -7.4;
-        this.playerBouncesLeft = 2;
-      }
-      this.spawnRing(targetX, chestY, 72, '#f97316');
-      this.spawnParticles(targetX, chestY, dir, 24, '#f97316', 'spark');
-      this.spawnParticles(targetX, chestY, -dir, 8, '#f5b82e', 'shell');
-      this.spawnBanner('SHOTGUN SKY K.O.!!', '#f97316');
-    } else if (ev.move === 'cross') {
-      // FINISHER 2: SNIPER ZOOM-IN & ROPE SLAM!
-      this.slowMoTimer = 2.1;
-      this.slowMoScale = 0.15;
-      this.speedLinesTimer = 0.65;
-      this.speedLinesHorizontal = true;
-      this.ropeWobble = 1.6;
-      this.shake = 15;
-      this.punchZoom(targetX, chestY, 1.2);
-      if (targetIsEnemy) {
-        this.enemyState!.pos = 6;
-        this.enemyVelY = -135;
-        this.enemyRotVel = 2.8;
-        this.enemyBouncesLeft = 1;
-      } else {
-        this.playerState!.pos = 0;
-        this.playerVelY = -135;
-        this.playerRotVel = -2.8;
-        this.playerBouncesLeft = 1;
-      }
-      this.beams.push({
-        x1: targetIsEnemy ? 16 : this.width - 16,
+      setPose(ev.actor, 'upper_crouch');
+      setPose(ev.target, 'hit');
+      this.spawnDust(this.tileCenterX(attackerPos), this.floorY(), -dir, 8);
+    } else if (style === 'cross') {
+      this.slowMoTimer = 2.3;
+      this.slowMoScale = 0.16;
+      setPose(ev.actor, 'sniper_kneel');
+      setPose(ev.target, 'hit');
+      const ax = this.tileCenterX(attackerPos);
+      this.laser = {
+        x1: ax + dir * 20,
         y1: chestY,
-        x2: targetIsEnemy ? this.width - 16 : 16,
+        x2: ev.actor === 'player' ? this.width - 14 : 14,
         y2: chestY,
-        color: '#38bdf8',
-        coreColor: '#ffffff',
-        width: 14,
-        life: 0.52,
-        maxLife: 0.52,
-        delay: 0,
-      });
-      this.spawnRing(targetX, chestY, 68, '#38bdf8');
-      this.spawnParticles(targetX, chestY, dir, 22, '#38bdf8', 'spark');
-      this.spawnBanner('SNIPER PIERCE K.O.!!', '#38bdf8');
-    } else if (ev.move === 'hook') {
-      // FINISHER 3: SMG 3-TAP ESCALATING ZOOM!
-      this.slowMoTimer = 2.0;
-      this.slowMoScale = 0.17;
-      this.speedLinesTimer = 0.52;
-      this.speedLinesHorizontal = false;
-      this.shake = 13;
-      this.punchZoom(targetX, chestY, 1.18);
-      if (targetIsEnemy) {
-        this.enemyVelY = -195;
-        this.enemyRotVel = 4.4;
-        this.enemyBouncesLeft = 1;
-      } else {
-        this.playerVelY = -195;
-        this.playerRotVel = -4.4;
-        this.playerBouncesLeft = 1;
-      }
-      this.spawnParticles(targetX, chestY, dir, 20, '#c084fc', 'shard');
-      this.spawnRing(targetX, chestY, 60, '#c084fc');
-      this.spawnBanner('BARRAGE K.O.!!', '#c084fc');
+        life: 0.24,
+        color: '#f5b82e',
+      };
+    } else if (style === 'hook') {
+      this.slowMoTimer = 2.25;
+      this.slowMoScale = 0.18;
+      setPose(ev.actor, 'hook_left');
+      setPose(ev.target, 'ko_stagger_l');
+      this.spawnParticles(targetX, chestY, dir, 10, '#c084fc', 'spark');
+      this.shake = 7;
     } else {
-      // FINISHER 4: COOL JAB ONE-PUNCH SNAP + SLOW-MO HERO SHELL!
-      this.slowMoTimer = 1.9;
-      this.slowMoScale = 0.16;
+      // Jab cool snap: immediate flash impact + spinning hero shell!
+      this.slowMoTimer = 2.2;
+      this.slowMoScale = 0.18;
+      this.hitstop = 0.16;
+      this.impactFrameTimer = 0.08;
+      this.impactFlash = 0.2;
+      setPose(ev.actor, 'jab');
+      setPose(ev.target, 'ko_frozen');
       this.shake = 10;
-      this.punchZoom(targetX, chestY, 1.16);
-      if (targetIsEnemy) {
-        this.enemyVelY = -95;
-        this.enemyRotVel = 2.0;
-        this.enemyBouncesLeft = 1;
-      } else {
-        this.playerVelY = -95;
-        this.playerRotVel = -2.0;
-        this.playerBouncesLeft = 1;
-      }
-      // Hero spinning brass shell arcing cleanly in slow motion!
+      this.punchZoom(targetX, chestY, 1.22);
       this.particles.push({
-        x: this.tileCenterX(ev.actorPosAfter),
+        x: this.tileCenterX(attackerPos),
         y: chestY - 12,
-        vx: -dir * 42,
-        vy: -135,
-        life: 1.6,
-        maxLife: 1.6,
+        vx: -dir * 38,
+        vy: -145,
+        life: 2.0,
+        maxLife: 2.0,
         color: '#fef08a',
         size: 6,
-        gravity: 260,
+        gravity: 250,
         bounce: 0.65,
         kind: 'shell',
         heroShell: true,
       });
+      this.spawnRing(targetX, chestY, 54, '#f5b82e');
       this.spawnBanner('CLEAN SNAP K.O.!!', '#f5b82e');
     }
 
-    this.spawnPopup(this.width / 2, 74, 'K.O.!!', '#f5b82e', 2.0);
+    this.spawnPopup(this.width / 2, 68, 'K.O.!!', '#f5b82e', 2.0);
+  }
+
+  private stepKoChoreo(rawDt: number): void {
+    const c = this.koChoreo;
+    if (!c) return;
+    c.elapsed += rawDt;
+    const t = c.elapsed;
+    const dir = c.attacker === 'player' ? 1 : -1;
+    const fy = this.floorY();
+    const chestY = fy - 36;
+    const victimState = c.victim === 'player' ? this.playerState : this.enemyState;
+
+    const setPose = (side: Side, p: FighterPose) => {
+      if (side === 'player') this.playerPose = p;
+      else this.enemyPose = p;
+    };
+    const setPos = (side: Side, pos: number) => {
+      if (side === 'player') this.playerVisualPos = pos;
+      else this.enemyVisualPos = pos;
+    };
+    const setAirY = (side: Side, y: number) => {
+      if (side === 'player') this.playerAirY = y;
+      else this.enemyAirY = y;
+    };
+    const getPos = (side: Side) => (side === 'player' ? this.playerVisualPos : this.enemyVisualPos);
+
+    const triggerMatSlam = (x: number) => {
+      c.dizzyActive = true;
+      this.shake = 14;
+      this.ropeWobble = 1.4;
+      this.spawnDust(x, fy, 0, 14);
+      this.spawnRing(x, fy, 56, '#f5b82e');
+      sfx.playMatSlam();
+    };
+
+    if (c.move === 'upper') {
+      // ACT 1 (0..0.16s): Attacker dives in low right under the opponent's chin!
+      const closePos = Math.max(0, Math.min(6, c.victimStartPos - dir * 0.85));
+      if (t < 0.16) {
+        const u = t / 0.16;
+        setPos(c.attacker, c.attackerStartPos + (closePos - c.attackerStartPos) * u);
+        setPose(c.attacker, 'upper_crouch');
+        setPose(c.victim, 'hit');
+        this.punchZoom(this.tileCenterX(c.victimStartPos), chestY, 1.15);
+      } else if (t < 0.38) {
+        // ACT 2 (0.16..0.38s): JUMP UPPERCUT CHIN IMPACT!
+        setPos(c.attacker, closePos);
+        setPose(c.attacker, 'upper_jump');
+        setAirY(c.attacker, -34 * Math.sin(((t - 0.16) / 0.22) * (Math.PI / 2)));
+        setPose(c.victim, 'ko_chin_snap');
+        setAirY(c.victim, -10 * ((t - 0.16) / 0.22));
+        if (c.phase < 1) {
+          c.phase = 1;
+          c.victimHeadgearOff = true;
+          const vx = this.tileCenterX(c.victimStartPos);
+          this.hitstop = 0.2;
+          this.impactFrameTimer = 0.1;
+          this.impactFlash = 0.24;
+          this.speedLinesTimer = 0.55;
+          this.speedLinesHorizontal = false;
+          this.shake = 16;
+          this.punchZoom(vx, chestY - 26, 1.28);
+          this.spawnBossKoProp(victimState, vx, chestY - 12, dir);
+          this.spawnRing(vx, chestY - 12, 76, '#f97316');
+          this.spawnParticles(vx, chestY - 16, dir, 24, '#f97316', 'spark');
+          this.spawnParticles(vx, chestY - 18, dir, 6, '#ffffff', 'shard'); // chin sparks!
+          this.spawnParticles(this.tileCenterX(closePos), chestY, -dir, 7, '#f5b82e', 'shell');
+          this.spawnBanner('SKY UPPERCUT K.O.!!', '#f97316');
+        }
+      } else if (t < 1.78) {
+        // ACT 3 (0.38..1.78s): SLOW-MO SKY LAUNCH -> ZERO-G APEX -> HEAVY DROP!
+        const u = (t - 0.38) / 1.4;
+        // Attacker lands smoothly around t=0.78s with smoking shotgun pose
+        if (t < 0.78) {
+          const au = (t - 0.38) / 0.4;
+          setAirY(c.attacker, -34 * (1 - au * au));
+          setPose(c.attacker, 'upper_jump');
+        } else {
+          setAirY(c.attacker, 0);
+          setPose(c.attacker, 'upper_land');
+          if (Math.random() < 0.25) {
+            this.spawnParticles(this.tileCenterX(closePos) + dir * 14, chestY - 18, 0, 1, '#cbd5e1', 'smoke');
+          }
+        }
+
+        // Victim arcs high up in slow-mo, hangs weightlessly at apex, then drops hard!
+        const driftEnd = Math.max(0.3, Math.min(5.7, c.victimStartPos + dir * 0.45));
+        setPos(c.victim, c.victimStartPos + (driftEnd - c.victimStartPos) * Math.min(1, u * 1.1));
+        const arc = Math.sin(u * Math.PI);
+        const airY = -84 * Math.pow(arc, 0.78);
+        setAirY(c.victim, airY);
+        setPose(c.victim, u < 0.44 ? 'ko_air_up' : 'ko_air_apex');
+        this.punchZoom(this.tileCenterX(getPos(c.victim)), fy + airY - 26, 1.2);
+      } else {
+        // ACT 4 (1.78s+): HEAVY MAT SLAM + BOUNCE + DIZZY STARS!
+        setAirY(c.attacker, 0);
+        setPose(c.attacker, 'upper_land');
+        setPose(c.victim, 'ko_down');
+        const vx = this.tileCenterX(getPos(c.victim));
+        if (c.phase < 2) {
+          c.phase = 2;
+          triggerMatSlam(vx);
+          this.punchZoom(vx, fy - 14, 1.14);
+        }
+        const bt = t - 1.78;
+        if (bt < 0.28) {
+          setAirY(c.victim, -13 * Math.sin((bt / 0.28) * Math.PI));
+        } else {
+          setAirY(c.victim, 0);
+        }
+      }
+      return;
+    }
+
+    if (c.move === 'cross') {
+      const cornerPos = c.victim === 'enemy' ? 6 : 0;
+      if (t < 0.2) {
+        setPose(c.attacker, 'sniper_kneel');
+        setPose(c.victim, 'hit');
+      } else if (t < 1.38) {
+        setPose(c.attacker, 'cross');
+        setPose(c.victim, 'ko_crumple');
+        if (c.phase < 1) {
+          c.phase = 1;
+          c.victimHeadgearOff = true;
+          const vx = this.tileCenterX(c.victimStartPos);
+          this.hitstop = 0.2;
+          this.impactFrameTimer = 0.1;
+          this.impactFlash = 0.24;
+          this.speedLinesTimer = 0.6;
+          this.speedLinesHorizontal = true;
+          this.shake = 15;
+          this.punchZoom(vx, chestY, 1.24);
+          this.spawnBossKoProp(victimState, vx, chestY - 10, dir);
+          this.beams.push({
+            x1: c.attacker === 'player' ? 16 : this.width - 16,
+            y1: chestY,
+            x2: c.attacker === 'player' ? this.width - 16 : 16,
+            y2: chestY,
+            color: '#38bdf8',
+            coreColor: '#ffffff',
+            width: 14,
+            life: 0.55,
+            maxLife: 0.55,
+            delay: 0,
+          });
+          this.particles.push({
+            x: this.tileCenterX(c.attackerStartPos),
+            y: chestY - 8,
+            vx: -dir * 42,
+            vy: -135,
+            life: 1.8,
+            maxLife: 1.8,
+            color: '#fef08a',
+            size: 6,
+            gravity: 250,
+            bounce: 0.6,
+            kind: 'shell',
+            heroShell: true,
+          });
+          this.spawnRing(vx, chestY, 68, '#38bdf8');
+          this.spawnParticles(vx, chestY, dir, 22, '#38bdf8', 'spark');
+          this.spawnBanner('DEADEYE ROPE K.O.!!', '#38bdf8');
+        }
+        // Horizontal launch straight into the corner ropes!
+        const u = Math.min(1, (t - 0.2) / 0.65);
+        const eased = 1 - Math.pow(1 - u, 2.5);
+        setPos(c.victim, c.victimStartPos + (cornerPos - c.victimStartPos) * eased);
+        setAirY(c.victim, -10 * Math.sin(u * Math.PI));
+        if (t >= 0.85 && c.phase < 2) {
+          c.phase = 2;
+          this.ropeWobble = 2.1;
+          this.shake = 12;
+          const wallX = this.tileCenterX(cornerPos);
+          this.spawnRing(wallX, chestY, 54, '#38bdf8');
+          this.spawnParticles(wallX, chestY, -dir, 14, '#f5b82e', 'spark');
+        }
+        this.punchZoom(this.tileCenterX(getPos(c.victim)), chestY, 1.18);
+      } else if (t < 1.72) {
+        // Rebound off the ropes onto knees!
+        const u = (t - 1.38) / 0.34;
+        const dropPos = cornerPos - dir * 0.45;
+        setPos(c.victim, cornerPos + (dropPos - cornerPos) * u);
+        setAirY(c.victim, 0);
+        setPose(c.victim, 'ko_kneel');
+      } else {
+        setPose(c.victim, 'ko_down');
+        setAirY(c.victim, 0);
+        if (c.phase < 3) {
+          c.phase = 3;
+          triggerMatSlam(this.tileCenterX(getPos(c.victim)));
+        }
+      }
+      return;
+    }
+
+    if (c.move === 'hook') {
+      const vx = this.tileCenterX(getPos(c.victim));
+      if (t < 0.16) {
+        setPose(c.attacker, 'hook_left');
+        setPose(c.victim, 'ko_stagger_l');
+        this.punchZoom(vx, chestY, 1.12);
+      } else if (t < 0.34) {
+        setPose(c.attacker, 'hook_right');
+        setPose(c.victim, 'ko_stagger_r');
+        if (c.phase < 1) {
+          c.phase = 1;
+          this.shake = 10;
+          this.punchZoom(vx, chestY, 1.2);
+          this.spawnParticles(vx, chestY, dir, 14, '#c084fc', 'spark');
+          this.spawnRing(vx, chestY, 42, '#c084fc');
+        }
+      } else if (t < 0.72) {
+        setPose(c.attacker, 'hook');
+        setPose(c.victim, 'ko_chin_snap');
+        if (c.phase < 2) {
+          c.phase = 2;
+          c.victimHeadgearOff = true;
+          this.hitstop = 0.2;
+          this.impactFrameTimer = 0.1;
+          this.impactFlash = 0.22;
+          this.speedLinesTimer = 0.5;
+          this.shake = 15;
+          this.punchZoom(vx, chestY, 1.28);
+          this.spawnBossKoProp(victimState, vx, chestY - 12, dir);
+          this.spawnParticles(vx, chestY, dir, 22, '#c084fc', 'shard');
+          this.spawnRing(vx, chestY, 66, '#c084fc');
+          this.spawnBanner('RAPID BARRAGE K.O.!!', '#c084fc');
+        }
+      } else if (t < 1.48) {
+        const u = (t - 0.72) / 0.76;
+        const drift = Math.max(0.4, Math.min(5.6, c.victimStartPos + dir * 0.75 * u));
+        setPos(c.victim, drift);
+        setPose(c.victim, u < 0.45 ? 'ko_stagger_l' : 'ko_kneel');
+        setPose(c.attacker, 'idle_a');
+      } else {
+        setPose(c.victim, 'ko_down');
+        if (c.phase < 3) {
+          c.phase = 3;
+          triggerMatSlam(this.tileCenterX(getPos(c.victim)));
+        }
+      }
+      return;
+    }
+
+    // JAB / CLEAN SNAP K.O.: Cool turn-away while victim freezes, then drops like timber!
+    if (t < 0.24) {
+      setPose(c.attacker, 'jab');
+      setPose(c.victim, 'ko_frozen');
+    } else if (t < 1.22) {
+      setPose(c.attacker, 'cool_turn');
+      setPose(c.victim, 'ko_frozen');
+      if (c.phase < 1) {
+        c.phase = 1;
+        this.punchZoom(this.tileCenterX(c.victimStartPos), chestY, 1.18);
+      }
+    } else if (t < 1.56) {
+      setPose(c.attacker, 'cool_turn');
+      setPose(c.victim, 'ko_kneel');
+      if (c.phase < 2) {
+        c.phase = 2;
+        c.victimHeadgearOff = true;
+        this.spawnBossKoProp(victimState, this.tileCenterX(c.victimStartPos), chestY - 12, dir * 0.45);
+      }
+    } else {
+      setPose(c.attacker, 'cool_turn');
+      setPose(c.victim, 'ko_down');
+      if (c.phase < 3) {
+        c.phase = 3;
+        triggerMatSlam(this.tileCenterX(getPos(c.victim)));
+      }
+    }
   }
 
   private punchZoom(focusX: number, focusY: number, zoom: number): void {
@@ -1004,76 +1315,75 @@ export class RingCanvas {
       if (this.laser.life <= 0) this.laser = null;
     }
 
-    if (this.playerState) {
-      this.playerVisualPos += (this.playerState.pos - this.playerVisualPos) * Math.min(1, dt * 18);
+    if (this.koChoreo) {
+      this.stepKoChoreo(rawDt);
+    } else {
+      if (this.playerState) {
+        this.playerVisualPos += (this.playerState.pos - this.playerVisualPos) * Math.min(1, dt * 18);
+      }
+      if (this.enemyState) {
+        this.enemyVisualPos += (this.enemyState.pos - this.enemyVisualPos) * Math.min(1, dt * 18);
+      }
     }
-    if (this.enemyState) {
-      this.enemyVisualPos += (this.enemyState.pos - this.enemyVisualPos) * Math.min(1, dt * 18);
-    }
 
-    // Airborne launch + rotation + mat slam bounce physics!
-    const stepAir = (side: Side) => {
-      const isP = side === 'player';
-      let airY = isP ? this.playerAirY : this.enemyAirY;
-      let velY = isP ? this.playerVelY : this.enemyVelY;
-      let rot = isP ? this.playerRot : this.enemyRot;
-      let rotVel = isP ? this.playerRotVel : this.enemyRotVel;
-      let bounces = isP ? this.playerBouncesLeft : this.enemyBouncesLeft;
+    // Detached boss KO props (Spartan helm, Samurai kasa, King crown)
+    for (const prop of this.koProps) {
+      if (prop.settled) continue;
+      const stepDt = prop.flutter ? rawDt * 0.65 : dt * 1.4;
+      prop.x += prop.vx * stepDt;
+      if (prop.flutter && prop.vy > 0) {
+        prop.x += Math.sin(this.time * 7) * 24 * stepDt;
+        prop.vy = Math.min(48, prop.vy + prop.gravity * stepDt);
+      } else {
+        prop.vy += prop.gravity * stepDt;
+      }
+      prop.y += prop.vy * stepDt;
+      prop.rot += prop.rotVel * stepDt;
 
-      if (airY < 0 || velY !== 0) {
-        airY += velY * dt;
-        velY += 580 * dt;
-        rot += rotVel * dt;
-
-        if (airY >= 0) {
-          airY = 0;
-          if (bounces > 0 && Math.abs(velY) > 70) {
-            const x = this.tileCenterX(isP ? this.playerVisualPos : this.enemyVisualPos);
-            if (this.koSide === side && !this.koMatSlammed) {
-              this.koMatSlammed = true;
-              this.shake = 12;
-              this.ropeWobble = 1.0;
-              this.spawnDust(x, this.floorY(), 0, 12);
-              this.spawnRing(x, this.floorY(), 48, '#f5b82e');
-              if (this.koMove === 'upper') {
-                sfx.playMatSlam();
-              }
-            } else {
-              this.spawnDust(x, this.floorY(), 0, 5);
-            }
-            velY = -Math.abs(velY) * 0.42;
-            rotVel *= 0.45;
-            bounces -= 1;
-          } else {
-            velY = 0;
-            rotVel = 0;
-            if (this.koSide === side) {
-              rot = isP ? -Math.PI / 2.2 : Math.PI / 2.2;
-            } else {
-              rot = 0;
-            }
-          }
+      const floorLim = this.floorY() + 10;
+      if (prop.y >= floorLim) {
+        prop.y = floorLim;
+        if (!prop.flutter && Math.abs(prop.vy) > 45) {
+          prop.vy = -Math.abs(prop.vy) * 0.42;
+          prop.vx *= 0.65;
+          prop.rotVel *= 0.55;
+        } else {
+          prop.vy = 0;
+          prop.vx = 0;
+          prop.rotVel = 0;
+          prop.rot = prop.flutter ? 0.12 : prop.rot;
+          prop.settled = true;
         }
       }
+    }
 
-      if (isP) {
-        this.playerAirY = airY;
-        this.playerVelY = velY;
-        this.playerRot = rot;
-        this.playerRotVel = rotVel;
-        this.playerBouncesLeft = bounces;
-      } else {
-        this.enemyAirY = airY;
-        this.enemyVelY = velY;
-        this.enemyRot = rot;
-        this.enemyRotVel = rotVel;
-        this.enemyBouncesLeft = bounces;
-      }
-    };
-    stepAir('player');
-    stepAir('enemy');
+    if (!this.koChoreo) {
+      // Non-KO brief knock-up physics (e.g. normal uppercut / wall slam)
+      const stepAir = (side: Side) => {
+        const isP = side === 'player';
+        let airY = isP ? this.playerAirY : this.enemyAirY;
+        let velY = isP ? this.playerVelY : this.enemyVelY;
+        if (airY < 0 || velY !== 0) {
+          airY += velY * dt;
+          velY += 580 * dt;
+          if (airY >= 0) {
+            airY = 0;
+            velY = 0;
+          }
+        }
+        if (isP) {
+          this.playerAirY = airY;
+          this.playerVelY = velY;
+        } else {
+          this.enemyAirY = airY;
+          this.enemyVelY = velY;
+        }
+      };
+      stepAir('player');
+      stepAir('enemy');
+    }
 
-    if (this.poseTimer > 0) {
+    if (this.poseTimer > 0 && !this.koChoreo) {
       this.poseTimer -= dt;
       if (this.poseTimer <= 0) {
         if (this.koSide !== 'player') this.playerPose = 'idle_a';
@@ -1350,6 +1660,8 @@ export class RingCanvas {
       const px = this.tileCenterX(this.playerVisualPos);
       const py = fy + 4 + this.playerAirY;
       const pose = this.playerPose === 'idle_a' ? idleFrame : this.playerPose;
+      const playerHeadOff =
+        Boolean(this.koChoreo && this.koChoreo.victim === 'player' && this.koChoreo.victimHeadgearOff);
       drawFighterSprite(
         ctx,
         this.playerState.spriteId,
@@ -1360,10 +1672,14 @@ export class RingCanvas {
         false,
         this.playerFlash > 0,
         1,
-        this.playerRot,
+        0,
         fy + 4,
+        playerHeadOff,
       );
       if (this.playerState.markStacks > 0) this.drawCrosshair(ctx, px, py - 34);
+      if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'player') {
+        this.drawDizzyStars(ctx, px - 28, fy - 18);
+      }
       this.drawStatusBadges(ctx, this.playerState, px, Math.min(py, fy + 4) - 78);
     }
 
@@ -1383,6 +1699,8 @@ export class RingCanvas {
         }
       }
 
+      const enemyHeadOff =
+        Boolean(this.koChoreo && this.koChoreo.victim === 'enemy' && this.koChoreo.victimHeadgearOff);
       drawFighterSprite(
         ctx,
         this.enemyState.spriteId,
@@ -1393,11 +1711,20 @@ export class RingCanvas {
         true,
         this.enemyFlash > 0,
         1,
-        this.enemyRot,
+        0,
         fy + 4,
+        enemyHeadOff,
       );
       if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34);
+      if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'enemy') {
+        this.drawDizzyStars(ctx, ex + 28, fy - 18);
+      }
       this.drawStatusBadges(ctx, this.enemyState, ex, Math.min(ey, fy + 4) - 78);
+    }
+
+    // 5b. Detached Boss KO Props (Helm / Kasa / Crown)
+    for (const prop of this.koProps) {
+      drawKoProp(ctx, prop.kind, prop.x, prop.y, prop.rot, 3);
     }
 
     // 6. Shockwave Rings
@@ -1553,6 +1880,24 @@ export class RingCanvas {
       ctx.fillText(this.replayRightTag, this.width - 43, 20);
       ctx.restore();
     }
+  }
+
+  private drawDizzyStars(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const angle = this.time * 4.2 + (i * Math.PI * 2) / 3;
+      const sx = Math.round(cx + Math.cos(angle) * 14);
+      const sy = Math.round(cy + Math.sin(angle) * 5);
+      // 4-point pixel star!
+      ctx.fillStyle = '#09060a';
+      ctx.fillRect(sx - 3, sy - 3, 7, 7);
+      ctx.fillStyle = i % 2 === 0 ? '#f5b82e' : '#fef08a';
+      ctx.fillRect(sx - 2, sy, 5, 1);
+      ctx.fillRect(sx, sy - 2, 1, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+    ctx.restore();
   }
 
   private drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number): void {
