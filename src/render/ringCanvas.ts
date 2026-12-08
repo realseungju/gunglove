@@ -463,9 +463,15 @@ export class RingCanvas {
 
     // Bullet-Time Slip: bullet/blade whizzes right above the ducking head!
     const targetHitX =
-      ev.type === 'attack_whiff' || ev.type === 'attack_dodged'
-        ? muzzleX + dir * (ev.move === 'cross' || ev.move === 'iaido_slash' ? 270 : 120)
-        : prevTargetX;
+      ev.type === 'attack_dodged'
+        ? ev.move === 'iaido_cleave'
+          ? prevTargetX
+          : muzzleX + dir * (ev.move === 'cross' || ev.move === 'iaido_slash' ? 270 : 120)
+        : ev.type === 'attack_whiff'
+          ? ev.move === 'iaido_cleave'
+            ? muzzleX + dir * 24
+            : muzzleX + dir * (ev.move === 'cross' || ev.move === 'iaido_slash' ? 270 : 120)
+          : prevTargetX;
     const targetHitY = ev.type === 'attack_dodged' ? chestY - 22 : chestY;
 
     this.spawnGunVfx(ev.move, muzzleX, muzzleY, targetHitX, targetHitY, dir);
@@ -1113,20 +1119,33 @@ export class RingCanvas {
       });
       this.spawnRing(x2, y2, 38, '#fda4af');
     } else if (move === 'iaido_cleave') {
-      // Vertical sky-splitting blade cleave!
+      // Diagonal-to-vertical upward blade cleave from samurai's hilt right through the target's torso!
+      const slashStartX = (x1 + x2) / 2 - dir * 14;
+      this.beams.push({
+        x1: slashStartX,
+        y1: y2 + 24,
+        x2,
+        y2,
+        color: '#f43f5e',
+        coreColor: '#ffffff',
+        width: 10,
+        life: 0.28,
+        maxLife: 0.28,
+        delay: 0,
+      });
       this.beams.push({
         x1: x2,
-        y1: y2 + 34,
-        x2: x2 + dir * 8,
-        y2: y2 - 58,
+        y1: y2 + 2,
+        x2: x2 + dir * 12,
+        y2: y2 - 46,
         color: '#f43f5e',
         coreColor: '#ffffff',
         width: 12,
-        life: 0.32,
-        maxLife: 0.32,
-        delay: 0,
+        life: 0.34,
+        maxLife: 0.34,
+        delay: 0.03,
       });
-      this.spawnRing(x2, y2 - 10, 44, '#f43f5e');
+      this.spawnRing(x2, y2, 42, '#f43f5e');
     } else if (move === 'spear_thrust') {
       // Gleaming bronze spear lance!
       this.beams.push({

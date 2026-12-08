@@ -1026,10 +1026,16 @@ export function drawFighterSprite(
     pxRect(ctx, ox, oy, px, shieldX + 1, shieldY + 4, 2, 3, '#991b1b');
   } else if (isSamurai) {
     // Katana! Sheathed during guard/windup, gleaming drawn steel blade during slashes!
-    if (pose === 'guard' || pose === 'windup' || pose === 'idle_a' || pose === 'idle_b') {
+    if (
+      pose === 'guard' ||
+      pose === 'windup' ||
+      pose === 'idle_a' ||
+      pose === 'idle_b' ||
+      pose === 'upper_crouch'
+    ) {
       outlinedBox(ctx, ox, oy, px, -3, torsoY + 5, 11, 2, '#111827', ink, gear);
       outlinedBox(ctx, ox, oy, px, gloveX - 2, gloveY, 3, 3, glove, ink, gloveHi);
-    } else if (pose === 'upper') {
+    } else if (pose === 'upper' || pose === 'upper_jump' || pose === 'upper_land') {
       // Sky Cleave upward blade!
       outlinedBox(ctx, ox, oy, px, gloveX, gloveY - 12, 3, 13, steel, ink, steelHi);
       outlinedBox(ctx, ox, oy, px, gloveX - 1, gloveY, 4, 3, glove, ink, gear);
