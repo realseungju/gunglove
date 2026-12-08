@@ -485,6 +485,9 @@ class GungloveApp {
       hidden: false,
       feintRevealed: true,
     }));
+    // Brief pre-read beat so the player can scan the 6-slot turn order before B1 fires!
+    this.renderUI();
+    await this.sleep(260);
 
     const simPlayer = cloneFighter(turnPrePlayer);
     const simEnemy = cloneFighter(turnPreEnemy);
@@ -531,11 +534,19 @@ class GungloveApp {
             ev.move === 'cross' &&
             targetMarked &&
             this.state.perks.includes('quick_draw');
-          await this.sleep(isQuickDraw ? 95 : targetMarked && ev.move === 'cross' ? 220 : 170);
+          await this.sleep(isQuickDraw ? 120 : targetMarked && ev.move === 'cross' ? 250 : 210);
         } else {
           this.ringCanvas?.playWindup(ev.actor, ev.move, targetMarked);
-          await this.sleep(85);
+          await this.sleep(135);
         }
+      } else if (
+        !isFatalBlow &&
+        ev.type !== 'ko' &&
+        ev.type !== 'phase_shift' &&
+        ev.type !== 'slip_whiff'
+      ) {
+        // Short visual lead-in so non-attack footwork/guard/slip boxes clearly light up before acting
+        await this.sleep(120);
       }
 
       this.state.logLine = ev.summary;
@@ -573,14 +584,16 @@ class GungloveApp {
             ? 2800
             : 2450
           : ev.type === 'phase_shift'
-            ? 1050
+            ? 1100
             : ev.cutInText
-              ? 950
+              ? 1150
               : ev.type === 'attack_dodged'
-                ? 640
+                ? 820
                 : ev.type === 'wall_slam' || ev.type === 'guard_break' || ev.damage >= 6
-                  ? 620
-                  : 440;
+                  ? 780
+                  : ev.wasFeint
+                    ? 760
+                    : 620;
       await this.sleep(pauseMs);
 
       // Stamp finished outcome onto the active 6-slot timeline box
@@ -600,6 +613,12 @@ class GungloveApp {
                 ? 'whiff'
                 : 'done';
       }
+    }
+
+    if (!result.winner) {
+      this.state.activeTimelineIdx = -1;
+      this.renderUI();
+      await this.sleep(240);
     }
 
     this.state.player = result.player;
