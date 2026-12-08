@@ -504,6 +504,9 @@ export function resolveExchange(
         if (isPlayer && move === 'backstep' && actor.pos < actorPosBefore) {
           playerBacksteppedMoved = true;
         }
+        if (move === 'peekaboo_step') {
+          actor.guarding = true; // Tyson ducks behind tight peek-a-boo guard while rushing 2 tiles!
+        }
         events.push({
           beatIndex,
           actor: actor.side,
@@ -511,7 +514,12 @@ export function resolveExchange(
           move,
           type: 'move_step',
           damage: 0,
-          bonusTags: [`+${stats.ammoGain}탄`],
+          bonusTags:
+            move === 'peekaboo_step'
+              ? isFeintStep
+                ? ['페인트!', '피카부 가드돌진', `+${stats.ammoGain}탄`]
+                : ['피카부 가드돌진', `+${stats.ammoGain}탄`]
+              : [`+${stats.ammoGain}탄`],
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -949,10 +957,22 @@ export function resolveExchange(
         bonusTags.push('필리 쉘 (-1)');
       }
 
-      // Foreman Super Armor: ignores light knockback (<= 1)
-      if (target.spriteId === 'foreman' && knockback === 1) {
-        knockback = 0;
-        bonusTags.push('슈퍼아머!');
+      // Pacman Blitz Flurry passive: landing a hit reloads +1 ammo to keep relentless pressure!
+      if (move === 'blitz_flurry') {
+        actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+        bonusTags.push('연타 +1탄');
+      }
+
+      // Foreman Heavyweight Toughness + Super Armor: -1 dmg on non-counter hits & ignores 1-tile knockback!
+      if (target.spriteId === 'foreman') {
+        if (!wasCounter && !pierceGuard) {
+          damage = Math.max(1, damage - 1);
+          bonusTags.push('헤비급 맷집 (-1)');
+        }
+        if (knockback === 1) {
+          knockback = 0;
+          bonusTags.push('슈퍼아머!');
+        }
       }
 
       // Knockback & Corner Wall Slam
@@ -1152,6 +1172,26 @@ export function resolveExchange(
               actorAmmoAfter: slipper.ammo,
               targetAmmoAfter: opp.ammo,
               summary: `${slipper.name} 피카부 전진! (헛위빙 빈틈 없음)`,
+            });
+          } else if (slipper.lastMove === 'ali_shuffle') {
+            // Ali Shuffle: graceful footwork with ZERO empty-slip penalty!
+            events.push({
+              beatIndex,
+              actor: slipper.side,
+              target: opp.side,
+              move: 'ali_shuffle',
+              type: 'move_step',
+              damage: 0,
+              bonusTags: ['나비 스텝!', '빈틈 없음'],
+              actorPosBefore: slipper.pos,
+              actorPosAfter: slipper.pos,
+              targetPosBefore: opp.pos,
+              targetPosAfter: opp.pos,
+              actorHpAfter: slipper.hp,
+              targetHpAfter: opp.hp,
+              actorAmmoAfter: slipper.ammo,
+              targetAmmoAfter: opp.ammo,
+              summary: `${slipper.name} 화려한 나비 스텝! (빈틈 없음)`,
             });
           } else {
             slipper.exposed = true;
