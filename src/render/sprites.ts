@@ -797,41 +797,52 @@ function drawWeaponGlove(
     return;
   }
 
-  // Gun-Glove Boxers (Player / Rookie / Magnum King) — distinct weapon attachments!
+  // Armored Gun-Gauntlet Boxers (Player / Rookie / Magnum King) — integrated mechanical gauntlets!
   const isKing = spriteId === 'king';
-  const gw = isKing ? 9 : 7;
-  const gh = isKing ? 7 : 6;
-  // White/gold cuff bandage + thick 3-tone boxing glove!
-  box3(ctx, px, x - 4, y - 2, 3, gh - 1, '#e2e8f0', ink, '#ffffff', '#94a3b8');
-  box3(ctx, px, x - 2, y - 3, gw, gh, glove, ink, gloveHi, gloveDark);
-  pxRect(ctx, px, x, y - 2, gw - 3, 2, gloveHi);
+  const gw = isKing ? 10 : 8;
+  const gh = isKing ? 8 : 7;
+
+  // 1. Armored Forearm Bracer + Brass Shell Chamber (both front & back hands!)
+  box3(ctx, px, x - 6, y - 3, 5, gh - 1, steelDark, ink, steel, ink);
+  pxRect(ctx, px, x - 5, y - 2, 3, 2, '#f5b82e'); // golden brass ammo chamber
+  pxRect(ctx, px, x - 5, y + 1, 3, 1, steelHi);
+
+  // 2. Heavy Armored Fist Plate (Flush Gun-Gauntlet — no awkward sticking-out pipe!)
+  const fistH = cfg.gunStyle === 'shotgun' && isFront ? gh + 1 : gh;
+  box3(ctx, px, x - 2, y - 3, gw, fistH, glove, ink, gloveHi, gloveDark);
+  pxRect(ctx, px, x, y - 2, gw - 3, 2, gloveHi); // armored top bevel
+  // Steel knuckle guard with flush muzzle ports!
+  box3(ctx, px, x + gw - 3, y - 2, 3, fistH - 2, steel, ink, steelHi, steelDark);
+  pxRect(ctx, px, x + gw - 1, y - 1, 1, 2, '#0d0910'); // recessed muzzle bore
 
   if (!isFront || cfg.gunStyle === 'none') return;
 
   if (cfg.gunStyle === 'shotgun' || cfg.barrelAngle === 'up') {
-    // Heavy double-barrel shotgun muzzle pointing UP!
-    box3(ctx, px, x + 1, y - 11, 5, 8, steel, ink, steelHi, steelDark);
-    pxRect(ctx, px, x + 2, y - 10, 1, 6, '#f97316'); // hot vent!
+    // Shotgun Gauntlet Mode: glowing orange heat vents + reinforced upper knuckle blast plate!
+    pxRect(ctx, px, x - 1, y - 3, gw - 2, 1, '#fef08a');
+    pxRect(ctx, px, x + 1, y - 1, 2, 2, '#f97316'); // glowing vent 1
+    pxRect(ctx, px, x + 4, y - 1, 2, 2, '#f97316'); // glowing vent 2
+    box3(ctx, px, x, y - 6, 5, 3, steel, ink, '#fed7aa', steelDark); // flush top blast ports
+    pxRect(ctx, px, x + 1, y - 5, 1, 1, '#f97316');
+    pxRect(ctx, px, x + 3, y - 5, 1, 1, '#f97316');
   } else if (cfg.gunStyle === 'sniper') {
-    // Long sniper barrel + scope on top!
-    const bLen = isKing ? 15 : 13;
-    box3(ctx, px, x + gw - 2, y - 1, bLen, 3, steel, ink, steelHi, steelDark);
-    box3(ctx, px, x + gw, y - 4, 6, 2, '#38bdf8', ink, '#e0f2fe'); // scope
-    pxRect(ctx, px, x + gw - 2 + bLen - 1, y - 1, 2, 3, '#38bdf8');
+    // Rail-Gauntlet Sniper Mode: sleek integrated rail + cyan holo-sight (compact, no long pipe!)
+    box3(ctx, px, x - 1, y - 5, 6, 2, '#38bdf8', ink, '#e0f2fe', '#0284c7'); // holo sight on top
+    box3(ctx, px, x + gw - 1, y - 1, 4, 3, steel, ink, '#38bdf8', steelDark); // short rail muzzle
+    pxRect(ctx, px, x + gw + 2, y, 1, 1, '#e0f2fe');
   } else if (cfg.gunStyle === 'smg') {
-    // Compact SMG barrel + vertical extended mag!
-    box3(ctx, px, x + gw - 2, y - 1, 9, 3, steel, ink, steelHi, steelDark);
-    box3(ctx, px, x + gw + 1, y + 2, 3, 5, steelDark, ink, steel); // magazine
-    pxRect(ctx, px, x + gw + 6, y - 1, 2, 3, '#a78bfa');
+    // Rapid-Fire Gauntlet Mode: compact side mag under bracer + violet muzzle glow!
+    box3(ctx, px, x - 4, y + 3, 3, 4, steelDark, ink, '#a78bfa', ink); // wrist mag pack
+    pxRect(ctx, px, x + gw - 1, y - 1, 2, 3, '#c084fc'); // violet charged muzzle
   } else {
-    // Classic Pistol slide mounted on knuckles!
-    const bLen = isKing ? 10 : 7;
-    box3(ctx, px, x + gw - 2, y - 1, bLen, 3, steel, ink, steelHi, steelDark);
-    pxRect(ctx, px, x + gw - 2 + bLen - 1, y - 1, 1, 3, '#fef08a');
+    // Compact Pistol Gauntlet: subtle golden chamber glint & clean iron knuckles
+    pxRect(ctx, px, x + gw - 1, y, 1, 1, '#fef08a');
   }
 
   if (pose === 'guard') {
-    box3(ctx, px, x + gw - 1, y - 9, 4, 17, steel, ink, steelHi, steelDark);
+    // Expanded forearm blast-shield during guard!
+    box3(ctx, px, x + gw - 2, y - 9, 4, 17, steel, ink, steelHi, steelDark);
+    pxRect(ctx, px, x + gw - 1, y - 5, 2, 9, glove);
   }
 }
 
