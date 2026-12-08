@@ -299,6 +299,106 @@ body {
   color: var(--brass);
 }
 
+/* KO Instant Replay Panel (replaces move deck below unobstructed ring!) */
+.replay-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 2px 2px;
+}
+
+.replay-card {
+  background: var(--panel);
+  border: 2px solid var(--brass);
+  box-shadow: 0 4px 0 var(--ink), inset 0 0 0 1px var(--ink);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.replay-card.defeat {
+  border-color: var(--crimson);
+}
+
+.replay-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.replay-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--brass);
+}
+
+.replay-card.defeat .replay-title {
+  color: #fb7185;
+}
+
+.replay-loop-tag {
+  font-size: 10px;
+  padding: 2px 6px;
+  background: var(--crimson);
+  color: var(--bone);
+  border: 1.5px solid var(--ink);
+}
+
+.replay-move-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #140e16;
+  border: 1.5px solid #35283a;
+  padding: 8px 10px;
+}
+
+.replay-move-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.replay-dmg {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fb7185;
+}
+
+.replay-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.replay-actions {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 8px;
+}
+
+.replay-again-btn {
+  background: var(--panel-hi);
+  border: 2px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--bone);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 11px 6px;
+  cursor: pointer;
+}
+
+.replay-again-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
 .beat-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

@@ -166,6 +166,7 @@ export class RingCanvas {
   private crowdFlashes: CameraFlash[] = [];
   private glints: ReloadGlint[] = [];
   private banner: CutInBanner | null = null;
+  private replayBadge: string | null = null;
 
   private rafId = 0;
   private lastTs = 0;
@@ -230,6 +231,35 @@ export class RingCanvas {
 
   public setRangePreview(preview: RangePreview | null): void {
     this.preview = preview;
+  }
+
+  public setReplayBadge(label: string | null): void {
+    this.replayBadge = label;
+  }
+
+  /**
+   * Resets fighters to the exact pre-KO snapshot so Instant Replay can loop cleanly.
+   */
+  public resetForReplay(prePlayer: FighterState, preEnemy: FighterState): void {
+    this.particles = [];
+    this.beams = [];
+    this.rings = [];
+    this.ghosts = [];
+    this.popups = [];
+    this.banner = null;
+    this.laser = null;
+    this.hitstop = 0;
+    this.slowMoTimer = 0;
+    this.slowMoScale = 1;
+    this.camZoom = 1;
+    this.camZoomTarget = 1;
+    this.shake = 0;
+    this.camKickX = 0;
+    this.camKickY = 0;
+    this.dramaticDim = 0;
+    this.ropeWobble = 0;
+    this.koMatSlammed = false;
+    this.syncFighters(prePlayer, preEnemy, true);
   }
 
   public playWindup(actor: Side, move: MoveId, targetMarked = false): void {
@@ -1412,6 +1442,39 @@ export class RingCanvas {
       ctx.strokeText(pop.text, pop.x, pop.y);
       ctx.fillStyle = pop.color;
       ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+
+    // 14. Broadcast Instant Replay Overlay (subtle scanlines + blinking REC pill)
+    if (this.replayBadge) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 6, 14, 0.14)';
+      for (let y = 0; y < this.height; y += 4) {
+        ctx.fillRect(0, y, this.width, 1);
+      }
+      // Top-left broadcast badge
+      ctx.fillStyle = 'rgba(9, 6, 10, 0.86)';
+      ctx.fillRect(8, 8, 152, 18);
+      ctx.strokeStyle = '#d92d20';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(8, 8, 152, 18);
+      if (Math.floor(this.time * 3) % 2 === 0) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(14, 14, 6, 6);
+      }
+      ctx.fillStyle = '#f4ecd8';
+      ctx.font = 'bold 9px "Galmuri11", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(this.replayBadge, 24, 20);
+
+      // Top-right slow-mo indicator
+      ctx.fillStyle = 'rgba(9, 6, 10, 0.86)';
+      ctx.fillRect(this.width - 74, 8, 66, 18);
+      ctx.strokeStyle = '#f5b82e';
+      ctx.strokeRect(this.width - 74, 8, 66, 18);
+      ctx.fillStyle = '#f5b82e';
+      ctx.textAlign = 'center';
+      ctx.fillText('SLOW-MO', this.width - 41, 20);
       ctx.restore();
     }
   }
