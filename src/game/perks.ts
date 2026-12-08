@@ -83,7 +83,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
     name: '잔상 백스텝',
     build: 'tech',
     tag: '테크니션',
-    desc: '백스텝으로 적 공격을 헛격발시키면 탄창 +2 & 카운터 장전!',
+    desc: '백스텝 후퇴 시 적 끝사거리 공격 잔상 회피 · 직전 박자 포함 헛격발 시 +2탄 & 카운터!',
     accent: '#2dd4bf',
   },
   clinch_punish: {

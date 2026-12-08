@@ -27,7 +27,7 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   background: radial-gradient(circle at 50% 10%, #2a1826 0%, #100b11 72%);
   color: var(--bone);
   font-family: 'Galmuri11', 'Pretendard', monospace, sans-serif;
@@ -36,16 +36,16 @@ body {
 
 #app {
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  padding: 4px;
 }
 
 .phone-shell {
-  width: min(100%, 424px);
-  height: min(100%, 844px);
+  width: min(100%, 390px);
+  height: min(100dvh - 8px, 756px);
   background: var(--cabinet);
   border: 3px solid var(--edge);
   border-radius: 6px;
@@ -56,14 +56,30 @@ body {
   position: relative;
 }
 
+@media (max-width: 480px) {
+  #app {
+    padding: 0;
+  }
+
+  .phone-shell {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 /* Top Broadcast Bar */
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 4px 9px;
   background: #120c14;
   border-bottom: 2px solid var(--ink);
+  flex-shrink: 0;
 }
 
 .brand {
@@ -115,17 +131,18 @@ body {
 /* Fighting Game VS Health Header */
 .vs-hud {
   display: grid;
-  grid-template-columns: 1fr 34px 1fr;
+  grid-template-columns: 1fr 30px 1fr;
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px 6px;
+  gap: 5px;
+  padding: 5px 9px;
   background: #171019;
   border-bottom: 2px solid var(--ink);
+  flex-shrink: 0;
 }
 
 .vs-emblem {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   background: var(--brass);
   color: var(--ink);
   border: 2px solid var(--ink);
@@ -133,7 +150,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
 }
 
@@ -240,39 +257,32 @@ body {
 
 /* Enemy Telegraph Strip */
 .telegraph-box {
-  padding: 5px 10px 6px;
+  padding: 4px 9px 5px;
   background: #140e16;
   border-bottom: 2px solid var(--ink);
+  flex-shrink: 0;
 }
 
-.telegraph-head {
+.telegraph-meta-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 10px;
-  color: var(--muted);
-  margin-bottom: 4px;
-  gap: 8px;
+  gap: 6px;
+  margin-bottom: 3px;
 }
 
-.telegraph-tip {
-  color: #d6c8d8;
+.boss-live-chip {
+  font-size: 9px;
+  color: #f4ecd8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.boss-passive-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+.telegraph-hint {
   font-size: 9px;
-  color: #f4ecd8;
-  background: #221726;
-  border: 1px solid #46374b;
-  padding: 2px 6px;
-  margin-bottom: 4px;
+  color: var(--muted);
+  flex-shrink: 0;
 }
 
 .cornerman-row {
@@ -305,8 +315,43 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 2px 2px;
+  gap: 7px;
+  padding: 2px 0;
+}
+
+.replay-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.replay-tab {
+  flex: 1;
+  min-width: 82px;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 5px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.replay-tab.active {
+  background: #2f2318;
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.replay-tab.ko.active {
+  background: #3b1822;
+  border-color: var(--crimson);
+  color: #fda4af;
 }
 
 .replay-card {
@@ -409,20 +454,28 @@ body {
   background: var(--panel);
   border: 2px solid var(--ink);
   box-shadow: inset 0 0 0 1px var(--edge), 0 2px 0 var(--ink);
-  padding: 4px 5px;
+  padding: 3px 4px;
   text-align: center;
-  min-height: 44px;
+  min-height: 39px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   position: relative;
   transition: transform 0.1s;
+  font-family: inherit;
+  color: inherit;
+  width: 100%;
 }
 
 .beat-slot.active-beat {
   background: #33221c;
   box-shadow: inset 0 0 0 2px var(--brass), 0 0 14px rgba(245, 184, 46, 0.45);
   transform: translateY(-2px);
+}
+
+.beat-slot.inspected-beat {
+  background: #2f1a24;
+  box-shadow: inset 0 0 0 2px #fb7185, 0 2px 0 var(--ink);
 }
 
 .beat-slot.clickable {
@@ -481,15 +534,15 @@ body {
 .ring-wrap canvas {
   display: block;
   width: 100%;
-  height: 214px;
+  height: clamp(148px, 23dvh, 186px);
   image-rendering: pixelated;
 }
 
-/* Action Ticker */
+/* Action Ticker & Compact Inspector */
 .log-banner {
-  min-height: 26px;
-  padding: 4px 10px;
-  font-size: 11px;
+  min-height: 24px;
+  padding: 3px 9px;
+  font-size: 10px;
   color: var(--bone);
   background: #140e16;
   border-bottom: 2px solid var(--ink);
@@ -497,6 +550,41 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  flex-shrink: 0;
+}
+
+.log-banner.inspecting {
+  background: #231727;
+  border-bottom-color: var(--brass);
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 4px 9px;
+}
+
+.log-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspect-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  background: #140e16;
+  border: 1px solid var(--edge);
+  flex-shrink: 0;
+}
+
+.inspect-tag.enemy {
+  border-color: #fb7185;
+  color: #fb7185;
+}
+
+.inspect-text {
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--bone);
 }
 
 .combo-pills {
@@ -524,10 +612,11 @@ body {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 7px 10px 9px;
+  gap: 5px;
+  padding: 5px 9px 7px;
   background: var(--cabinet);
   overflow-y: auto;
+  min-height: 0;
 }
 
 .planner-head {
@@ -541,13 +630,13 @@ body {
 .move-grid-attacks {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
+  gap: 5px;
 }
 
 .move-grid-footwork {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 5px;
 }
 
 .move-btn {
@@ -555,14 +644,14 @@ body {
   border: 2px solid var(--ink);
   border-left: 5px solid var(--accent, var(--brass));
   box-shadow: 0 3px 0 var(--ink);
-  padding: 6px 7px;
+  padding: 5px 6px;
   color: var(--bone);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   transition: transform 0.06s, background 0.08s;
 }
 
@@ -674,9 +763,9 @@ body {
   color: var(--ink);
   font-family: inherit;
   font-weight: 900;
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: 0.04em;
-  padding: 10px;
+  padding: 8px;
   cursor: pointer;
 }
 
@@ -699,11 +788,23 @@ body {
 }
 
 .perk-chip {
+  font-family: inherit;
   font-size: 9px;
-  padding: 2px 5px;
+  font-weight: 700;
+  padding: 2px 6px;
   background: #140e16;
   border: 1.5px solid var(--edge);
   color: var(--bone);
+  cursor: pointer;
+}
+
+.perk-chip:hover {
+  background: var(--panel-hi);
+}
+
+.perk-chip.active {
+  background: #2f2318;
+  box-shadow: 0 0 0 1px var(--brass);
 }
 
 /* Arcade Modals */

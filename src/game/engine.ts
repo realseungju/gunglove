@@ -176,9 +176,12 @@ export function resolveExchange(
   let winner: Side | null = null;
 
   const beatCount = Math.min(playerPlan.length, enemyPlan.length);
+  let prevBeatPlayerBackstep = false;
 
   for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
     if (winner) break;
+
+    let playerBacksteppedMoved = false;
 
     // Reset per-beat active flags (NOTE: iaidoCharge & adaptedMoves & enraged persist!)
     player.guarding = false;
@@ -393,6 +396,9 @@ export function resolveExchange(
         actor.lastMove = move;
         if (stats.advanceBefore > 0) shiftFighter(actor, target, stats.advanceBefore);
         if (stats.recoilAfter > 0) shiftFighter(actor, target, -stats.recoilAfter);
+        if (isPlayer && move === 'backstep' && actor.pos < actorPosBefore) {
+          playerBacksteppedMoved = true;
+        }
         events.push({
           beatIndex,
           actor: actor.side,
@@ -450,12 +456,12 @@ export function resolveExchange(
         actor.lastMove = move;
 
         const whiffTags = cornerRecoil ? ['WHIFF!', '코너 반동·빈틈'] : ['WHIFF!', '빈틈'];
-        // Perk: Phantom Backstep — enemy whiffing on player's backstep beat gives +2 ammo & Counter!
+        // Perk: Phantom Backstep (6-A) — same-beat OR previous-beat backstep whiff grants +2 ammo & Counter!
         if (
           !isPlayer &&
           target.side === 'player' &&
-          playerPlan[beatIndex] === 'backstep' &&
-          playerPerks.includes('phantom_backstep')
+          playerPerks.includes('phantom_backstep') &&
+          (playerPlan[beatIndex] === 'backstep' || prevBeatPlayerBackstep)
         ) {
           target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
           target.counterReady = true;
@@ -480,6 +486,43 @@ export function resolveExchange(
           targetAmmoAfter: target.ammo,
           iaidoChargeAfter: actor.iaidoCharge,
           summary: `${actor.name} ${stats.shortLabel} 헛격발! (사거리 밖)`,
+        });
+        continue;
+      }
+
+      // Case B0: Perk Phantom Backstep (6-A) — stepping back to enemy's max-range edge evades via afterimage!
+      if (
+        !isPlayer &&
+        target.side === 'player' &&
+        playerPerks.includes('phantom_backstep') &&
+        playerBacksteppedMoved &&
+        dist === effectiveMaxRange
+      ) {
+        applyRecoil();
+        actor.exposed = true;
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        target.counterReady = true;
+        target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
+
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'attack_dodged',
+          damage: 0,
+          bonusTags: ['잔상 회피 +2탄!', '카운터 장전'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          iaidoChargeAfter: actor.iaidoCharge,
+          summary: `${target.name} 잔상 백스텝 회피 (+2탄)! ${actor.name} 끝사거리 헛침 → 카운터!`,
         });
         continue;
       }
@@ -884,6 +927,8 @@ export function resolveExchange(
         }
       }
     }
+
+    prevBeatPlayerBackstep = playerBacksteppedMoved;
   }
 
   // Clear beat-temporary states between turns (persist iaidoCharge, adaptedMoves, enraged, markStacks, counterReady!)

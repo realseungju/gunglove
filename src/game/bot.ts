@@ -1,4 +1,4 @@
-import { ENEMIES, planEnemyBeats } from './enemies';
+import { createEnemyScoutState, ENEMIES, planEnemyBeats } from './enemies';
 import {
   canAffordMoveAt,
   createEnemy,
@@ -236,10 +236,11 @@ export function simulateStrategy(
         };
       }
 
+      const scout = createEnemyScoutState();
       let winner: 'player' | 'enemy' | null = null;
       for (let t = 1; t <= 30 && !winner; t++) {
         runTurns += 1;
-        const ePlan = planEnemyBeats(arch, enemy, player, t, rng);
+        const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout);
         const pPlan = chooseBotPlan(strategy, player, enemy, ePlan);
         const res = resolveExchange(
           player,
@@ -248,6 +249,15 @@ export function simulateStrategy(
           ePlan.map((b) => b.move),
           perks,
         );
+        // Learn enemy moves seen this turn + gain bonus reveals on dodge/whiff!
+        let evades = 0;
+        for (const ev of res.events) {
+          if (ev.actor === 'enemy') {
+            scout.seenMoves.add(ev.move);
+            if (ev.type === 'attack_dodged' || ev.type === 'attack_whiff') evades += 1;
+          }
+        }
+        scout.bonusReveals = Math.min(2, evades);
         player = res.player;
         enemy = res.enemy;
         winner = res.winner;

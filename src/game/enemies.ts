@@ -1,5 +1,5 @@
 import { MOVES } from './moves';
-import type { EnemyArchetype, FighterState, MoveId, PlannedBeat } from './types';
+import type { EnemyArchetype, EnemyScoutState, FighterState, MoveId, PlannedBeat } from './types';
 
 export const ENEMIES: EnemyArchetype[] = [
   {
@@ -94,6 +94,59 @@ export const ENEMIES: EnemyArchetype[] = [
   },
 ];
 
+export function createEnemyScoutState(): EnemyScoutState {
+  return {
+    seenMoves: new Set<MoveId>(),
+    bonusReveals: 0,
+  };
+}
+
+/**
+ * Applies progressive pattern-scouting visibility (7-A):
+ * - Turn 1 starts fully hidden ('???') until enemy moves are actually observed.
+ * - Any move observed in combat becomes visible on future turns.
+ * - Active play (dodges / inducing whiffs) grants bonusReveals that unlock unseen beats early.
+ */
+function applyScoutVisibility(
+  moves: MoveId[],
+  archetype: EnemyArchetype,
+  scoutState?: EnemyScoutState,
+  rng = Math.random,
+): PlannedBeat[] {
+  if (!scoutState) {
+    // Legacy fallback when caller does not track scouting
+    const beats: PlannedBeat[] = moves.map((move) => ({ move, hidden: false }));
+    if (archetype.hideOneBeat) {
+      const hideIdx = rng() < 0.5 ? 1 : 2;
+      beats[hideIdx].hidden = true;
+    }
+    return beats;
+  }
+
+  const beats: PlannedBeat[] = moves.map((move) => ({
+    move,
+    hidden: !scoutState.seenMoves.has(move),
+    scouted: false,
+  }));
+
+  // Spend earned bonusReveals (from dodges/whiffs) to unveil currently hidden beats!
+  if (scoutState.bonusReveals > 0) {
+    let remaining = scoutState.bonusReveals;
+    for (const beat of beats) {
+      if (remaining <= 0) break;
+      if (beat.hidden) {
+        beat.hidden = false;
+        beat.scouted = true;
+        scoutState.seenMoves.add(beat.move);
+        remaining -= 1;
+      }
+    }
+    scoutState.bonusReveals = 0;
+  }
+
+  return beats;
+}
+
 /**
  * Generates an ammo-valid, archetype-aware 3-beat plan.
  * For Samurai, dynamically randomizes WHEN to unleash accumulated Iaido charges (up to 3 stacks)!
@@ -104,6 +157,7 @@ export function planEnemyBeats(
   player: FighterState,
   turnNumber: number,
   rng = Math.random,
+  scoutState?: EnemyScoutState,
 ): PlannedBeat[] {
   const dist = Math.abs(enemy.pos - player.pos);
 
@@ -142,11 +196,7 @@ export function planEnemyBeats(
       }
     }
 
-    const beats: PlannedBeat[] = moves.map((m) => ({ move: m, hidden: false }));
-    // Hide the critical release/charge mind-game beat (Beat 2 or Beat 3)!
-    const hideIdx = rng() < 0.55 ? 1 : 2;
-    beats[hideIdx].hidden = true;
-    return beats;
+    return applyScoutVisibility(moves, archetype, scoutState, rng);
   }
 
   // Standard & Phase 2 patterns
@@ -184,10 +234,5 @@ export function planEnemyBeats(
     return moveId;
   });
 
-  const beats: PlannedBeat[] = repaired.map((move) => ({ move, hidden: false }));
-  if (archetype.hideOneBeat) {
-    const hideIdx = rng() < 0.5 ? 1 : 2;
-    beats[hideIdx].hidden = true;
-  }
-  return beats;
+  return applyScoutVisibility(repaired, archetype, scoutState, rng);
 }

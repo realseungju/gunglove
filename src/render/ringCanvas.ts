@@ -99,10 +99,17 @@ interface CutInBanner {
 }
 
 export interface RangePreview {
+  side: Side;
   minRange: number;
   maxRange: number;
   advanceBefore: number;
   accent: string;
+  label?: string;
+}
+
+export interface BeatPlaybackOptions {
+  isFatalBlow?: boolean;
+  highlightSlowMo?: boolean;
 }
 
 export class RingCanvas {
@@ -167,6 +174,7 @@ export class RingCanvas {
   private glints: ReloadGlint[] = [];
   private banner: CutInBanner | null = null;
   private replayBadge: string | null = null;
+  private replayRightTag = 'SLOW-MO';
 
   private rafId = 0;
   private lastTs = 0;
@@ -233,8 +241,9 @@ export class RingCanvas {
     this.preview = preview;
   }
 
-  public setReplayBadge(label: string | null): void {
+  public setReplayBadge(label: string | null, rightTag = 'SLOW-MO'): void {
     this.replayBadge = label;
+    this.replayRightTag = rightTag;
   }
 
   /**
@@ -294,7 +303,12 @@ export class RingCanvas {
     }
   }
 
-  public playBeatEvent(ev: BeatEvent, playerAfter: FighterState, enemyAfter: FighterState): void {
+  public playBeatEvent(
+    ev: BeatEvent,
+    playerAfter: FighterState,
+    enemyAfter: FighterState,
+    options?: BeatPlaybackOptions,
+  ): void {
     this.laser = null;
     const actorIsPlayer = ev.actor === 'player';
     const prevActorX = this.tileCenterX(ev.actorPosBefore);
@@ -454,44 +468,75 @@ export class RingCanvas {
       return;
     }
 
-    // MICRO-CLIMAX 1: Bullet-Time Slip Dodge!
+    // MICRO-CLIMAX 1: Bullet-Time Slip OR Phantom Backstep Dodge!
     if (ev.type === 'attack_dodged') {
       const dodgerSprite = actorIsPlayer ? enemyAfter.spriteId : playerAfter.spriteId;
+      const isPhantom = ev.bonusTags.some((t) => t.includes('잔상'));
+      const dodgeColor = isPhantom ? '#2dd4bf' : '#4ade80';
       if (actorIsPlayer) this.enemyPose = 'slip';
       else this.playerPose = 'slip';
       // 3-layer ghost trail!
-      [-6, -3, 0].forEach((ox) => {
+      [-10, -5, 0].forEach((ox) => {
         this.spawnGhost(dodgerSprite, 'idle_a', targetX + ox, this.floorY() + 2, actorIsPlayer);
       });
-      this.hitstop = 0.055;
-      this.slowMoTimer = 0.28;
-      this.slowMoScale = 0.28;
+      this.hitstop = options?.highlightSlowMo ? 0.08 : 0.055;
+      this.slowMoTimer = options?.highlightSlowMo ? 0.55 : 0.34;
+      this.slowMoScale = options?.highlightSlowMo ? 0.35 : 0.28;
       this.dramaticDim = 0.35;
-      this.punchZoom(targetX, chestY, 1.09);
+      this.punchZoom(targetX, chestY, 1.1);
       this.glints.push({ x: targetX + (actorIsPlayer ? -12 : 12), y: chestY + 6, life: 0.34, maxLife: 0.34 });
-      this.spawnRing(targetX, chestY - 8, 38, '#4ade80');
-      this.spawnBanner('BULLET SLIP! +2탄', '#4ade80');
-      this.spawnPopup(targetX, chestY - 38, 'SLIP! 카운터 장전!', '#4ade80', 1.25);
+      this.spawnRing(targetX, chestY - 8, 40, dodgeColor);
+      this.spawnBanner(isPhantom ? 'PHANTOM STEP! +2탄' : 'BULLET SLIP! +2탄', dodgeColor);
+      this.spawnPopup(
+        targetX,
+        chestY - 38,
+        isPhantom ? '잔상 회피! 카운터!' : 'SLIP! 카운터 장전!',
+        dodgeColor,
+        1.25,
+      );
       return;
     }
 
     // HIT / WALL SLAM / GUARD BREAK!
-    const isMega = ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break';
+    const isFatal = Boolean(options?.isFatalBlow);
+    const isMega = isFatal || ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break';
     const isHeavy = ev.damage >= 4 || isMega;
     if (actorIsPlayer) {
       this.enemyPose = 'hit';
-      this.enemyFlash = 0.22;
+      this.enemyFlash = isFatal ? 0.34 : 0.22;
       if (ev.move === 'upper' || ev.type === 'wall_slam') this.enemyVelY = -140;
     } else {
       this.playerPose = 'hit';
-      this.playerFlash = 0.22;
+      this.playerFlash = isFatal ? 0.34 : 0.22;
       if (ev.move === 'upper' || ev.type === 'wall_slam') this.playerVelY = -140;
     }
 
-    this.hitstop = ev.type === 'wall_slam' ? 0.13 : isMega ? 0.11 : isHeavy ? 0.07 : 0.045;
-    this.shake = ev.type === 'wall_slam' ? 13 : isMega ? 10 : isHeavy ? 6 : 3.5;
-    this.camKickX = dir * (isMega ? 12 : isHeavy ? 8 : 4);
-    this.camKickY = ev.move === 'upper' ? -6 : 2;
+    this.hitstop = isFatal
+      ? 0.22
+      : ev.type === 'wall_slam'
+        ? 0.13
+        : isMega
+          ? 0.11
+          : isHeavy
+            ? 0.07
+            : 0.045;
+    this.shake = isFatal ? 15 : ev.type === 'wall_slam' ? 13 : isMega ? 10 : isHeavy ? 6 : 3.5;
+    this.camKickX = dir * (isFatal ? 15 : isMega ? 12 : isHeavy ? 8 : 4);
+    this.camKickY = ev.move === 'upper' ? -8 : 2;
+
+    // Trigger dramatic slow-motion IMMEDIATELY on the fatal blow impact!
+    if (isFatal) {
+      this.slowMoTimer = 2.4;
+      this.slowMoScale = 0.14;
+      this.dramaticDim = 0.65;
+      this.impactFrameTimer = 0.11;
+      this.impactFlash = 0.24;
+      this.punchZoom(targetX, chestY, 1.2);
+      this.spawnCrowdFlashes(8);
+    } else if (options?.highlightSlowMo && (isMega || isHeavy)) {
+      this.slowMoTimer = Math.max(this.slowMoTimer, 0.55);
+      this.slowMoScale = Math.min(this.slowMoScale, 0.42);
+    }
 
     if (isMega) {
       // Manga 1-frame impact flash + radial speed lines + punch zoom!
@@ -552,20 +597,20 @@ export class RingCanvas {
     if (targetIsEnemy) this.enemyPose = 'ko';
     else this.playerPose = 'ko';
 
-    this.hitstop = 0.16;
-    this.impactFrameTimer = 0.085;
-    this.impactFlash = 0.2;
-    this.dramaticDim = 0.58;
-    this.spawnCrowdFlashes(9);
+    this.hitstop = 0.2;
+    this.impactFrameTimer = 0.1;
+    this.impactFlash = 0.22;
+    this.dramaticDim = 0.64;
+    this.spawnCrowdFlashes(10);
 
     if (ev.move === 'upper') {
       // FINISHER 1: SHOTGUN SKY LAUNCH SLOW-MOTION!
-      this.slowMoTimer = 1.5;
-      this.slowMoScale = 0.24;
-      this.speedLinesTimer = 0.5;
+      this.slowMoTimer = 2.5;
+      this.slowMoScale = 0.16;
+      this.speedLinesTimer = 0.65;
       this.speedLinesHorizontal = false;
       this.shake = 16;
-      this.punchZoom(targetX, chestY - 35, 1.15);
+      this.punchZoom(targetX, chestY - 35, 1.18);
       if (targetIsEnemy) {
         this.enemyVelY = -360;
         this.enemyRotVel = 7.4;
@@ -581,22 +626,22 @@ export class RingCanvas {
       this.spawnBanner('SHOTGUN SKY K.O.!!', '#f97316');
     } else if (ev.move === 'cross') {
       // FINISHER 2: SNIPER ZOOM-IN & ROPE SLAM!
-      this.slowMoTimer = 1.2;
-      this.slowMoScale = 0.22;
-      this.speedLinesTimer = 0.55;
+      this.slowMoTimer = 2.1;
+      this.slowMoScale = 0.15;
+      this.speedLinesTimer = 0.65;
       this.speedLinesHorizontal = true;
-      this.ropeWobble = 1.5;
+      this.ropeWobble = 1.6;
       this.shake = 15;
-      this.punchZoom(targetX, chestY, 1.18);
+      this.punchZoom(targetX, chestY, 1.2);
       if (targetIsEnemy) {
         this.enemyState!.pos = 6;
-        this.enemyVelY = -120;
-        this.enemyRotVel = 2.6;
+        this.enemyVelY = -135;
+        this.enemyRotVel = 2.8;
         this.enemyBouncesLeft = 1;
       } else {
         this.playerState!.pos = 0;
-        this.playerVelY = -120;
-        this.playerRotVel = -2.6;
+        this.playerVelY = -135;
+        this.playerRotVel = -2.8;
         this.playerBouncesLeft = 1;
       }
       this.beams.push({
@@ -607,8 +652,8 @@ export class RingCanvas {
         color: '#38bdf8',
         coreColor: '#ffffff',
         width: 14,
-        life: 0.45,
-        maxLife: 0.45,
+        life: 0.52,
+        maxLife: 0.52,
         delay: 0,
       });
       this.spawnRing(targetX, chestY, 68, '#38bdf8');
@@ -616,19 +661,19 @@ export class RingCanvas {
       this.spawnBanner('SNIPER PIERCE K.O.!!', '#38bdf8');
     } else if (ev.move === 'hook') {
       // FINISHER 3: SMG 3-TAP ESCALATING ZOOM!
-      this.slowMoTimer = 1.1;
-      this.slowMoScale = 0.26;
-      this.speedLinesTimer = 0.42;
+      this.slowMoTimer = 2.0;
+      this.slowMoScale = 0.17;
+      this.speedLinesTimer = 0.52;
       this.speedLinesHorizontal = false;
       this.shake = 13;
-      this.punchZoom(targetX, chestY, 1.16);
+      this.punchZoom(targetX, chestY, 1.18);
       if (targetIsEnemy) {
-        this.enemyVelY = -180;
-        this.enemyRotVel = 4.2;
+        this.enemyVelY = -195;
+        this.enemyRotVel = 4.4;
         this.enemyBouncesLeft = 1;
       } else {
-        this.playerVelY = -180;
-        this.playerRotVel = -4.2;
+        this.playerVelY = -195;
+        this.playerRotVel = -4.4;
         this.playerBouncesLeft = 1;
       }
       this.spawnParticles(targetX, chestY, dir, 20, '#c084fc', 'shard');
@@ -636,10 +681,10 @@ export class RingCanvas {
       this.spawnBanner('BARRAGE K.O.!!', '#c084fc');
     } else {
       // FINISHER 4: COOL JAB ONE-PUNCH SNAP + SLOW-MO HERO SHELL!
-      this.slowMoTimer = 1.1;
-      this.slowMoScale = 0.25;
-      this.shake = 9;
-      this.punchZoom(targetX, chestY, 1.12);
+      this.slowMoTimer = 1.9;
+      this.slowMoScale = 0.16;
+      this.shake = 10;
+      this.punchZoom(targetX, chestY, 1.16);
       if (targetIsEnemy) {
         this.enemyVelY = -95;
         this.enemyRotVel = 2.0;
@@ -1200,18 +1245,49 @@ export class RingCanvas {
       ctx.fillStyle = isCorner ? '#5b242c' : '#4a3f4d';
       ctx.fillRect(x + 1, fy + 2, tw - 2, 2);
 
-      if (this.preview && this.playerState) {
-        const origin = Math.min(
-          this.enemyState ? this.enemyState.pos - 1 : 6,
-          this.playerState.pos + this.preview.advanceBefore,
-        );
-        const d = t - origin;
-        if (d >= this.preview.minRange && d <= this.preview.maxRange) {
+      if (this.preview) {
+        let inPreview = false;
+        let isAdvanceTile = false;
+        if (this.preview.side === 'player' && this.playerState) {
+          const origin = Math.min(
+            this.enemyState ? this.enemyState.pos - 1 : 6,
+            this.playerState.pos + this.preview.advanceBefore,
+          );
+          if (this.preview.advanceBefore > 0 && t > this.playerState.pos && t <= origin) {
+            isAdvanceTile = true;
+          }
+          const d = t - origin;
+          if (this.preview.maxRange > 0 && d >= this.preview.minRange && d <= this.preview.maxRange) {
+            inPreview = true;
+          }
+        } else if (this.preview.side === 'enemy' && this.enemyState) {
+          const origin = Math.max(
+            this.playerState ? this.playerState.pos + 1 : 0,
+            this.enemyState.pos - this.preview.advanceBefore,
+          );
+          if (this.preview.advanceBefore > 0 && t < this.enemyState.pos && t >= origin) {
+            isAdvanceTile = true;
+          }
+          const d = origin - t;
+          if (this.preview.maxRange > 0 && d >= this.preview.minRange && d <= this.preview.maxRange) {
+            inPreview = true;
+          }
+        }
+
+        if (isAdvanceTile && !inPreview) {
+          ctx.save();
+          ctx.strokeStyle = this.preview.accent;
+          ctx.setLineDash([3, 2]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x + 3, fy + 4, tw - 6, 18);
+          ctx.restore();
+        }
+        if (inPreview) {
           ctx.fillStyle = this.preview.accent;
-          ctx.globalAlpha = 0.34;
+          ctx.globalAlpha = this.preview.side === 'enemy' ? 0.36 : 0.32;
           ctx.fillRect(x + 2, fy + 3, tw - 4, 20);
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = this.preview.accent;
+          ctx.strokeStyle = this.preview.side === 'enemy' ? '#fb7185' : this.preview.accent;
           ctx.lineWidth = 2;
           ctx.strokeRect(x + 2, fy + 3, tw - 4, 20);
         }
@@ -1453,11 +1529,11 @@ export class RingCanvas {
         ctx.fillRect(0, y, this.width, 1);
       }
       // Top-left broadcast badge
-      ctx.fillStyle = 'rgba(9, 6, 10, 0.86)';
-      ctx.fillRect(8, 8, 152, 18);
+      ctx.fillStyle = 'rgba(9, 6, 10, 0.88)';
+      ctx.fillRect(8, 8, 184, 18);
       ctx.strokeStyle = '#d92d20';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(8, 8, 152, 18);
+      ctx.strokeRect(8, 8, 184, 18);
       if (Math.floor(this.time * 3) % 2 === 0) {
         ctx.fillStyle = '#ef4444';
         ctx.fillRect(14, 14, 6, 6);
@@ -1467,14 +1543,14 @@ export class RingCanvas {
       ctx.textAlign = 'left';
       ctx.fillText(this.replayBadge, 24, 20);
 
-      // Top-right slow-mo indicator
-      ctx.fillStyle = 'rgba(9, 6, 10, 0.86)';
-      ctx.fillRect(this.width - 74, 8, 66, 18);
+      // Top-right mode indicator (SLOW-MO / HIGHLIGHT)
+      ctx.fillStyle = 'rgba(9, 6, 10, 0.88)';
+      ctx.fillRect(this.width - 78, 8, 70, 18);
       ctx.strokeStyle = '#f5b82e';
-      ctx.strokeRect(this.width - 74, 8, 66, 18);
+      ctx.strokeRect(this.width - 78, 8, 70, 18);
       ctx.fillStyle = '#f5b82e';
       ctx.textAlign = 'center';
-      ctx.fillText('SLOW-MO', this.width - 41, 20);
+      ctx.fillText(this.replayRightTag, this.width - 43, 20);
       ctx.restore();
     }
   }

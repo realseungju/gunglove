@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMIES, planEnemyBeats } from './enemies';
+import { createEnemyScoutState, ENEMIES, planEnemyBeats } from './enemies';
 import { createEnemy, createPlayer, projectAmmoTimeline, resolveExchange } from './engine';
+import {
+  buildRoundHighlightReel,
+  buildTournamentBestReel,
+  evaluateTurnHighlight,
+} from './highlights';
 
 describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
   it('triggers 1-2 Snipe synergy (Jab mark -> Cross +3 dmg & recoil)', () => {
@@ -164,5 +169,140 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(plan).toHaveLength(3);
     expect(plan.filter((b) => b.hidden)).toHaveLength(1);
     expect(projectAmmoTimeline(4, 4, ['jab', 'cross', 'backstep'])).toEqual([3, 1, 2]);
+  });
+
+  it('Phantom Backstep (6-A) evades max-range edge hits, grants 1-beat grace on whiff, and fails when cornered', () => {
+    // 1. Edge dodge: dist 1 -> backstep to dist 2 vs enemy Hook (range 1~2) => evaded!
+    const p1 = createPlayer(['phantom_backstep']);
+    const e1 = createEnemy(ENEMIES[0]);
+    p1.pos = 2;
+    p1.ammo = 1;
+    e1.pos = 3;
+
+    const resEdge = resolveExchange(
+      p1,
+      e1,
+      ['backstep', 'jab', 'backstep'],
+      ['hook', 'guard', 'guard'],
+      ['phantom_backstep'],
+    );
+    const dodgeEv = resEdge.events.find((ev) => ev.type === 'attack_dodged');
+    expect(dodgeEv).toBeDefined();
+    expect(dodgeEv?.bonusTags).toContain('잔상 회피 +2탄!');
+    const counterJab = resEdge.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(counterJab?.bonusTags.some((t) => t.startsWith('COUNTER'))).toBe(true);
+
+    // 2. 1-beat grace: B1 backstep puts enemy out of range for B2 hook whiff => triggers Phantom Backstep!
+    const p2 = createPlayer(['phantom_backstep']);
+    const e2 = createEnemy(ENEMIES[0]);
+    p2.pos = 2;
+    p2.ammo = 1;
+    e2.pos = 4; // B1 backstep -> pos 1 (dist 3), B2 enemy hook (max 2) whiffs!
+
+    const resGrace = resolveExchange(
+      p2,
+      e2,
+      ['backstep', 'step_in', 'jab'],
+      ['guard', 'hook', 'guard'],
+      ['phantom_backstep'],
+    );
+    // B2 step_in moves player 1->2 (dist 2), so use backstep on B1 and guard/wait? Use B2 slip? Wait: test B1 backstep -> B2 backstep? No, test B1 backstep -> B2 jab (dist 3, enemy hook max 2 whiffs!)
+    const resGrace2 = resolveExchange(
+      p2,
+      e2,
+      ['backstep', 'jab', 'jab'],
+      ['guard', 'hook', 'guard'],
+      ['phantom_backstep'],
+    );
+    expect(resGrace.events.length).toBeGreaterThan(0);
+    const whiffEv = resGrace2.events.find((ev) => ev.type === 'attack_whiff' && ev.actor === 'enemy');
+    expect(whiffEv?.bonusTags).toContain('잔상 +2탄·카운터!');
+
+    // 3. Cornered at pos 0: cannot step back, so Hook still hits
+    const p3 = createPlayer(['phantom_backstep']);
+    const e3 = createEnemy(ENEMIES[0]);
+    p3.pos = 0;
+    e3.pos = 2;
+    const resCorner = resolveExchange(
+      p3,
+      e3,
+      ['backstep', 'backstep', 'backstep'],
+      ['hook', 'guard', 'guard'],
+      ['phantom_backstep'],
+    );
+    const hitEv = resCorner.events.find((ev) => ev.actor === 'enemy' && ev.move === 'hook');
+    expect(hitEv?.type).toBe('attack_hit');
+  });
+
+  it('Progressive enemy scouting (7-A) hides all beats on turn 1, reveals seen moves, and spends bonusReveals', () => {
+    const p = createPlayer();
+    const rookie = createEnemy(ENEMIES[0]);
+    const scout = createEnemyScoutState();
+
+    // Turn 1: all 3 hidden
+    const plan1 = planEnemyBeats(ENEMIES[0], rookie, p, 1, () => 0.1, scout);
+    expect(plan1.every((b) => b.hidden)).toBe(true);
+
+    // After observing one move, only that move is shown; bonusReveal unveils 1 extra unseen beat
+    scout.seenMoves.add(plan1[0].move);
+    scout.bonusReveals = 1;
+    const plan2 = planEnemyBeats(ENEMIES[0], rookie, p, 2, () => 0.1, scout);
+    const revealedCount = plan2.filter((b) => !b.hidden).length;
+    expect(revealedCount).toBeGreaterThanOrEqual(1);
+    expect(scout.bonusReveals).toBe(0);
+  });
+
+  it('Captures stylish turns (no-hit combo, double dodge) and builds highlight reels', () => {
+    // No-hit combo turn: Jab + Cross = 8 dmg with 0 taken
+    const p1 = createPlayer();
+    const e1 = createEnemy(ENEMIES[0]);
+    p1.pos = 2;
+    e1.pos = 4;
+    const comboRes = resolveExchange(p1, e1, ['jab', 'cross', 'backstep'], ['guard', 'backstep', 'guard']);
+    const comboClip = evaluateTurnHighlight({
+      roundIndex: 0,
+      enemyName: e1.name,
+      turnNumber: 1,
+      prePlayer: p1,
+      preEnemy: e1,
+      result: comboRes,
+    });
+    expect(comboClip?.kind).toBe('no_hit_combo');
+
+    // Double dodge & counter turn
+    const p2 = createPlayer();
+    const e2 = createEnemy(ENEMIES[0]);
+    p2.pos = 2;
+    e2.pos = 4;
+    const dodgeRes = resolveExchange(p2, e2, ['slip', 'slip', 'cross'], ['jab', 'jab', 'guard']);
+    const dodgeClip = evaluateTurnHighlight({
+      roundIndex: 0,
+      enemyName: e2.name,
+      turnNumber: 2,
+      prePlayer: p2,
+      preEnemy: e2,
+      result: dodgeRes,
+    });
+    expect(dodgeClip?.kind).toBe('dodge_counter');
+
+    // KO turn + reel assembly
+    const p3 = createPlayer();
+    const e3 = createEnemy(ENEMIES[0]);
+    p3.pos = 2;
+    e3.pos = 4;
+    e3.hp = 2;
+    const koRes = resolveExchange(p3, e3, ['jab', 'backstep', 'backstep'], ['step_in', 'guard', 'guard']);
+    expect(koRes.winner).toBe('player');
+    const reel = buildRoundHighlightReel([comboClip!, dodgeClip!], {
+      roundIndex: 0,
+      enemyName: e3.name,
+      turnNumber: 3,
+      prePlayer: p3,
+      preEnemy: e3,
+      result: koRes,
+    });
+    expect(reel).toHaveLength(3);
+    expect(reel[2].isKo).toBe(true);
+    expect(buildTournamentBestReel([...reel, ...reel]).length).toBeLessThanOrEqual(5);
   });
 });

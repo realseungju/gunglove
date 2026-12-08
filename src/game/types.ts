@@ -112,6 +112,12 @@ export interface FighterState {
 export interface PlannedBeat {
   move: MoveId;
   hidden?: boolean;
+  scouted?: boolean;
+}
+
+export interface EnemyScoutState {
+  seenMoves: Set<MoveId>;
+  bonusReveals: number;
 }
 
 export type BeatEventType =

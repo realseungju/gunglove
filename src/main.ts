@@ -1,6 +1,6 @@
 import './style.css';
 import { sfx } from './audio/sfx';
-import { ENEMIES, planEnemyBeats } from './game/enemies';
+import { createEnemyScoutState, ENEMIES, planEnemyBeats } from './game/enemies';
 import {
   canAffordMoveAt,
   cloneFighter,
@@ -11,6 +11,13 @@ import {
   resolveExchange,
 } from './game/engine';
 import {
+  buildRoundHighlightReel,
+  buildTournamentBestReel,
+  evaluateTurnHighlight,
+  type HighlightClip,
+  type TurnRecord,
+} from './game/highlights';
+import {
   getEffectiveMoveStats,
   MOVES,
   PLAYER_ATTACK_MOVES,
@@ -18,7 +25,15 @@ import {
   speedLabel,
 } from './game/moves';
 import { PERKS, pickRandomPerks } from './game/perks';
-import type { BeatEvent, FighterState, MoveId, PerkId, PlannedBeat, Side } from './game/types';
+import type {
+  BeatEvent,
+  EnemyArchetype,
+  EnemyScoutState,
+  FighterState,
+  MoveId,
+  PerkId,
+  PlannedBeat,
+} from './game/types';
 import { RingCanvas } from './render/ringCanvas';
 import { moveIconSvg } from './render/sprites';
 import { adService } from './services/adService';
@@ -26,28 +41,25 @@ import { adService } from './services/adService';
 type ScreenMode = 'playing' | 'resolving' | 'ko_replay' | 'perk' | 'ko' | 'victory';
 type CornermanChoice = 'heal' | 'tune';
 
-interface KoReplaySnapshot {
-  prePlayer: FighterState;
-  preEnemy: FighterState;
-  postPlayer: FighterState;
-  postEnemy: FighterState;
-  fatalEvent: BeatEvent;
-  koEvent: BeatEvent;
-  winner: Side;
-  loopText: string;
-}
-
 interface GameSession {
   roundIndex: number;
   turnNumber: number;
   player: FighterState;
   enemy: FighterState;
+  enemyScout: EnemyScoutState;
   enemyPlan: PlannedBeat[];
   playerPlan: MoveId[];
   perks: PerkId[];
   perkChoices: PerkId[];
   cornerChoice: CornermanChoice;
-  koReplay: KoReplaySnapshot | null;
+  inspectedEnemyBeat: number | null;
+  inspectedPerk: PerkId | null;
+  roundHighlights: HighlightClip[];
+  tournamentHighlights: HighlightClip[];
+  replayReel: HighlightClip[];
+  replayIndex: number;
+  replayStatusText: string;
+  replayReturnTo: 'post_round' | 'victory';
   mode: ScreenMode;
   activeBeatIndex: number;
   logLine: string;
@@ -60,6 +72,21 @@ interface GameSession {
     whiffsInduced: number;
     countersLanded: number;
   };
+}
+
+function shortRoundTip(arch: EnemyArchetype): string {
+  switch (arch.id) {
+    case 'rookie':
+      return 'R1 루키 · 첫 턴 교전으로 패턴 파악 · 위빙 카운터 연습';
+    case 'spartan':
+      return 'R2 레오니다스 · 훅=방패 파괴 · 장창은 1칸 안으로 파고들기';
+    case 'samurai':
+      return 'R3 쿠로가네 · 발도 준비 중 타격 시 기 전부 해제';
+    case 'philosopher':
+      return 'R4 디오게네스 · 기술 섞기 & 위빙 카운터로 학습 무시';
+    case 'king':
+      return 'FINAL 매그넘 킹 · HP 50%↓ 2페이즈 각성 주의';
+  }
 }
 
 class GungloveApp {
@@ -82,22 +109,31 @@ class GungloveApp {
     const player = createPlayer(perks);
     const enemyArch = ENEMIES[0];
     const enemy = createEnemy(enemyArch);
-    const enemyPlan = planEnemyBeats(enemyArch, enemy, player, 1);
+    const enemyScout = createEnemyScoutState();
+    const enemyPlan = planEnemyBeats(enemyArch, enemy, player, 1, Math.random, enemyScout);
 
     return {
       roundIndex: 0,
       turnNumber: 1,
       player,
       enemy,
+      enemyScout,
       enemyPlan,
       playerPlan: [],
       perks,
       perkChoices: [],
       cornerChoice: 'heal',
-      koReplay: null,
+      inspectedEnemyBeat: null,
+      inspectedPerk: null,
+      roundHighlights: [],
+      tournamentHighlights: [],
+      replayReel: [],
+      replayIndex: 0,
+      replayStatusText: '',
+      replayReturnTo: 'post_round',
       mode: 'playing',
       activeBeatIndex: -1,
-      logLine: '이종 격투장 개막! 상대 3박자를 읽고 카운터 콤보를 짜세요!',
+      logLine: shortRoundTip(enemyArch),
       showHelp: false,
       reviveUsedThisRun: false,
       perkRerolledThisRound: false,
@@ -163,6 +199,14 @@ class GungloveApp {
     const canvas = this.root.querySelector<HTMLCanvasElement>('#ring-canvas');
     if (canvas) {
       this.ringCanvas = new RingCanvas(canvas);
+      canvas.addEventListener('click', () => {
+        if (this.state.inspectedEnemyBeat !== null || this.state.inspectedPerk !== null) {
+          this.state.inspectedEnemyBeat = null;
+          this.state.inspectedPerk = null;
+          this.ringCanvas?.setRangePreview(null);
+          this.renderUI();
+        }
+      });
     }
 
     this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
@@ -209,6 +253,51 @@ class GungloveApp {
     });
   }
 
+  private applyEnemyBeatPreview(beatIndex: number | null): void {
+    if (beatIndex === null) {
+      this.ringCanvas?.setRangePreview(null);
+      return;
+    }
+    const beat = this.state.enemyPlan[beatIndex];
+    if (!beat || beat.hidden) {
+      this.ringCanvas?.setRangePreview(null);
+      return;
+    }
+    const def = MOVES[beat.move];
+    if (def.kind === 'attack' || def.advanceBefore > 0) {
+      this.ringCanvas?.setRangePreview({
+        side: 'enemy',
+        minRange: def.minRange,
+        maxRange: def.maxRange,
+        advanceBefore: def.advanceBefore,
+        accent: def.accent,
+        label: def.name,
+      });
+    } else {
+      this.ringCanvas?.setRangePreview(null);
+    }
+  }
+
+  private toggleInspectEnemyBeat(idx: number): void {
+    if (this.state.mode !== 'playing') return;
+    sfx.unlock();
+    sfx.playClick();
+    this.state.inspectedPerk = null;
+    this.state.inspectedEnemyBeat = this.state.inspectedEnemyBeat === idx ? null : idx;
+    this.applyEnemyBeatPreview(this.state.inspectedEnemyBeat);
+    this.renderUI();
+  }
+
+  private toggleInspectPerk(perkId: PerkId): void {
+    if (this.state.mode !== 'playing') return;
+    sfx.unlock();
+    sfx.playClick();
+    this.state.inspectedEnemyBeat = null;
+    this.ringCanvas?.setRangePreview(null);
+    this.state.inspectedPerk = this.state.inspectedPerk === perkId ? null : perkId;
+    this.renderUI();
+  }
+
   private queueMove(moveId: MoveId): void {
     if (this.state.mode !== 'playing') return;
     if (this.state.playerPlan.length >= 3) return;
@@ -225,6 +314,9 @@ class GungloveApp {
     }
     sfx.unlock();
     sfx.playClick();
+    this.state.inspectedEnemyBeat = null;
+    this.state.inspectedPerk = null;
+    this.ringCanvas?.setRangePreview(null);
     this.state.playerPlan.push(moveId);
     this.renderUI();
   }
@@ -244,13 +336,46 @@ class GungloveApp {
     this.renderUI();
   }
 
+  private applyEventToSim(ev: BeatEvent, simPlayer: FighterState, simEnemy: FighterState): void {
+    if (ev.actor === 'player') {
+      simPlayer.pos = ev.actorPosAfter;
+      simPlayer.hp = ev.actorHpAfter;
+      simPlayer.ammo = ev.actorAmmoAfter;
+      simEnemy.pos = ev.targetPosAfter;
+      simEnemy.hp = ev.targetHpAfter;
+      simEnemy.ammo = ev.targetAmmoAfter;
+      if (ev.bonusTags.some((t) => t.startsWith('표식'))) {
+        simEnemy.markStacks = Math.min(2, simEnemy.markStacks + 1);
+      }
+      if (ev.bonusTags.some((t) => t.includes('원-투'))) simEnemy.markStacks = 0;
+      if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
+    } else {
+      simEnemy.pos = ev.actorPosAfter;
+      simEnemy.hp = ev.actorHpAfter;
+      simEnemy.ammo = ev.actorAmmoAfter;
+      simPlayer.pos = ev.targetPosAfter;
+      simPlayer.hp = ev.targetHpAfter;
+      simPlayer.ammo = ev.targetAmmoAfter;
+      if (ev.bonusTags.some((t) => t.startsWith('표식'))) {
+        simPlayer.markStacks = Math.min(2, simPlayer.markStacks + 1);
+      }
+      if (ev.bonusTags.some((t) => t.includes('원-투'))) simPlayer.markStacks = 0;
+      if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
+      if (ev.type === 'phase_shift') simEnemy.enraged = true;
+    }
+  }
+
   private async executeTurn(): Promise<void> {
     if (this.state.mode !== 'playing' || this.state.playerPlan.length !== 3) return;
     sfx.unlock();
     this.state.mode = 'resolving';
+    this.state.inspectedEnemyBeat = null;
+    this.state.inspectedPerk = null;
     this.state.stats.turns += 1;
     this.ringCanvas?.setRangePreview(null);
 
+    const turnPrePlayer = cloneFighter(this.state.player);
+    const turnPreEnemy = cloneFighter(this.state.enemy);
     const enemyMoves = this.state.enemyPlan.map((b) => b.move);
     this.state.enemyPlan = this.state.enemyPlan.map((b) => ({ ...b, hidden: false }));
 
@@ -262,22 +387,17 @@ class GungloveApp {
       this.state.perks,
     );
 
-    const simPlayer = cloneFighter(this.state.player);
-    const simEnemy = cloneFighter(this.state.enemy);
-    let preFatalPlayer = cloneFighter(simPlayer);
-    let preFatalEnemy = cloneFighter(simEnemy);
-    let lastFatalEvent: BeatEvent | null = null;
-    let capturedKoReplay: KoReplaySnapshot | null = null;
+    const simPlayer = cloneFighter(turnPrePlayer);
+    const simEnemy = cloneFighter(turnPreEnemy);
+    let turnEvades = 0;
 
-    for (const ev of result.events) {
+    for (let idx = 0; idx < result.events.length; idx++) {
+      const ev = result.events[idx];
+      const nextEv = result.events[idx + 1];
+      const isFatalBlow = ev.type !== 'ko' && nextEv?.type === 'ko';
+
       this.state.activeBeatIndex = ev.beatIndex;
       this.renderUI();
-
-      if (ev.type !== 'ko') {
-        preFatalPlayer = cloneFighter(simPlayer);
-        preFatalEnemy = cloneFighter(simEnemy);
-        lastFatalEvent = ev;
-      }
 
       if (
         ev.type === 'attack_hit' ||
@@ -299,49 +419,14 @@ class GungloveApp {
       }
 
       this.state.logLine = ev.summary;
+      this.applyEventToSim(ev, simPlayer, simEnemy);
 
-      if (ev.actor === 'player') {
-        simPlayer.pos = ev.actorPosAfter;
-        simPlayer.hp = ev.actorHpAfter;
-        simPlayer.ammo = ev.actorAmmoAfter;
-        simEnemy.pos = ev.targetPosAfter;
-        simEnemy.hp = ev.targetHpAfter;
-        simEnemy.ammo = ev.targetAmmoAfter;
-        if (ev.bonusTags.some((t) => t.startsWith('표식'))) {
-          simEnemy.markStacks = Math.min(2, simEnemy.markStacks + 1);
+      if (ev.actor === 'enemy') {
+        this.state.enemyScout.seenMoves.add(ev.move);
+        if (ev.type === 'attack_whiff' || ev.type === 'attack_dodged') {
+          this.state.stats.whiffsInduced += 1;
+          turnEvades += 1;
         }
-        if (ev.bonusTags.some((t) => t.includes('원-투'))) simEnemy.markStacks = 0;
-        if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
-      } else {
-        simEnemy.pos = ev.actorPosAfter;
-        simEnemy.hp = ev.actorHpAfter;
-        simEnemy.ammo = ev.actorAmmoAfter;
-        simPlayer.pos = ev.targetPosAfter;
-        simPlayer.hp = ev.targetHpAfter;
-        simPlayer.ammo = ev.targetAmmoAfter;
-        if (ev.bonusTags.some((t) => t.startsWith('표식'))) {
-          simPlayer.markStacks = Math.min(2, simPlayer.markStacks + 1);
-        }
-        if (ev.bonusTags.some((t) => t.includes('원-투'))) simPlayer.markStacks = 0;
-        if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
-        if (ev.type === 'phase_shift') simEnemy.enraged = true;
-      }
-
-      if (ev.type === 'ko' && lastFatalEvent && result.winner) {
-        capturedKoReplay = {
-          prePlayer: cloneFighter(preFatalPlayer),
-          preEnemy: cloneFighter(preFatalEnemy),
-          postPlayer: cloneFighter(simPlayer),
-          postEnemy: cloneFighter(simEnemy),
-          fatalEvent: lastFatalEvent,
-          koEvent: ev,
-          winner: result.winner,
-          loopText: '라이브 피니시',
-        };
-      }
-
-      if (ev.actor === 'enemy' && (ev.type === 'attack_whiff' || ev.type === 'attack_dodged')) {
-        this.state.stats.whiffsInduced += 1;
       }
       if (ev.actor === 'player' && ev.bonusTags.some((t) => t.startsWith('COUNTER'))) {
         this.state.stats.countersLanded += 1;
@@ -349,22 +434,24 @@ class GungloveApp {
 
       this.state.player = cloneFighter(simPlayer);
       this.state.enemy = cloneFighter(simEnemy);
-      this.ringCanvas?.playBeatEvent(ev, simPlayer, simEnemy);
+      this.ringCanvas?.playBeatEvent(ev, simPlayer, simEnemy, { isFatalBlow });
       sfx.playEvent(ev);
       this.renderUI();
 
-      const pauseMs =
-        ev.type === 'ko'
+      // Seamless transition from fatal blow impact straight into slow-mo KO launch!
+      const pauseMs = isFatalBlow
+        ? 110
+        : ev.type === 'ko'
           ? ev.move === 'upper'
-            ? 1900
-            : 1450
+            ? 2350
+            : 1950
           : ev.type === 'phase_shift'
             ? 850
             : ev.type === 'attack_dodged'
-              ? 620
+              ? 640
               : ev.type === 'wall_slam' || ev.type === 'guard_break' || ev.damage >= 6
-                ? 640
-                : 460;
+                ? 620
+                : 440;
       await this.sleep(pauseMs);
     }
 
@@ -373,18 +460,47 @@ class GungloveApp {
     this.state.activeBeatIndex = -1;
     this.state.playerPlan = [];
 
-    if (result.winner && capturedKoReplay) {
-      // Enter unobstructed KO Instant Replay mode! Loops twice automatically; player advances on click.
-      this.state.koReplay = capturedKoReplay;
+    const turnRec: TurnRecord = {
+      roundIndex: this.state.roundIndex,
+      enemyName: ENEMIES[this.state.roundIndex].name,
+      turnNumber: this.state.turnNumber,
+      prePlayer: turnPrePlayer,
+      preEnemy: turnPreEnemy,
+      result,
+    };
+
+    if (result.winner) {
+      const reel = buildRoundHighlightReel(this.state.roundHighlights, turnRec);
+      if (result.winner === 'player') {
+        const bestNonKo = reel.find((c) => !c.isKo);
+        const koClip = reel[reel.length - 1];
+        if (bestNonKo) this.state.tournamentHighlights.push(bestNonKo);
+        if (koClip) this.state.tournamentHighlights.push(koClip);
+      }
+
+      this.state.replayReel = reel;
+      this.state.replayIndex = 0;
+      this.state.replayReturnTo = 'post_round';
       this.state.mode = 'ko_replay';
       this.state.logLine =
         result.winner === 'player'
-          ? 'K.O. 리플레이 재생 중! 감상 후 버튼을 눌러 진행하세요.'
-          : '다운 리플레이 재생 중! 버튼을 눌러 계속하세요.';
+          ? reel.length > 1
+            ? `하이라이트 ${reel.length}장면 재생 중! (탭으로 장면 선택)`
+            : 'K.O. 슬로모션 리플레이 재생 중!'
+          : '다운 리플레이 재생 중!';
       this.renderUI();
-      void this.runKoReplayLoop(2);
+      void this.runHighlightReel(0, true);
       return;
     }
+
+    // Record noteworthy non-KO play for end-of-round highlight reel!
+    const highlight = evaluateTurnHighlight(turnRec);
+    if (highlight) {
+      this.state.roundHighlights.push(highlight);
+    }
+
+    // Grant active scouting bonus reveals when player dodges or induces enemy whiffs
+    this.state.enemyScout.bonusReveals = Math.min(2, turnEvades);
 
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, false);
     this.state.turnNumber += 1;
@@ -394,64 +510,125 @@ class GungloveApp {
       this.state.enemy,
       this.state.player,
       this.state.turnNumber,
+      Math.random,
+      this.state.enemyScout,
     );
+    const newlyScouted = this.state.enemyPlan.filter((b) => b.scouted).length;
     this.state.mode = 'playing';
-    this.state.logLine = `턴 ${this.state.turnNumber} — 다음 3박자를 조합하세요!`;
+    this.state.logLine =
+      newlyScouted > 0
+        ? `턴 ${this.state.turnNumber} · 회피 간파로 적 기술 ${newlyScouted}칸 추가 공개!`
+        : `턴 ${this.state.turnNumber} · ${shortRoundTip(arch)}`;
     this.renderUI();
   }
 
-  private async runKoReplayLoop(loops: number): Promise<void> {
+  private async runHighlightReel(startIndex: number, autoAdvance: boolean): Promise<void> {
     const token = ++this.replayToken;
-    const snap = this.state.koReplay;
-    if (!snap) return;
+    const reel = this.state.replayReel;
+    if (reel.length === 0) return;
 
-    for (let i = 1; i <= loops; i++) {
+    const endIndex = autoAdvance ? reel.length - 1 : startIndex;
+    for (let cIdx = startIndex; cIdx <= endIndex; cIdx++) {
       if (token !== this.replayToken || this.state.mode !== 'ko_replay') return;
+      const clip = reel[cIdx];
+      this.state.replayIndex = cIdx;
+      const prefix =
+        this.state.replayReturnTo === 'victory'
+          ? `BEST ${cIdx + 1}/${reel.length}`
+          : clip.isKo
+            ? `FINAL K.O. ${cIdx + 1}/${reel.length}`
+            : `HIGHLIGHT ${cIdx + 1}/${reel.length}`;
+      this.state.replayStatusText = `${prefix} · ${clip.badge}`;
+      this.ringCanvas?.setReplayBadge(
+        `${prefix} · ${clip.badge}`,
+        clip.isKo ? 'SLOW-MO' : 'HIGHLIGHT',
+      );
+      this.ringCanvas?.resetForReplay(clip.prePlayer, clip.preEnemy);
 
-      const badge = loops > 1 ? `INSTANT REPLAY ${i}/${loops}` : 'INSTANT REPLAY';
-      snap.loopText = badge;
-      this.ringCanvas?.setReplayBadge(badge);
-      this.ringCanvas?.resetForReplay(snap.prePlayer, snap.preEnemy);
+      const simPlayer = cloneFighter(clip.prePlayer);
+      const simEnemy = cloneFighter(clip.preEnemy);
+      this.state.player = cloneFighter(simPlayer);
+      this.state.enemy = cloneFighter(simEnemy);
       this.renderUI();
-      await this.sleep(360);
+
+      await this.sleep(340);
       if (token !== this.replayToken || this.state.mode !== 'ko_replay') return;
 
-      const ev = snap.fatalEvent;
-      const targetMarked =
-        ev.actor === 'player' ? snap.preEnemy.markStacks > 0 : snap.prePlayer.markStacks > 0;
-      this.ringCanvas?.playWindup(ev.actor, ev.move, targetMarked);
-      sfx.playWindup(ev.move, targetMarked);
-      await this.sleep(ev.move === 'cross' || ev.move === 'upper' ? 240 : 120);
-      if (token !== this.replayToken || this.state.mode !== 'ko_replay') return;
+      for (let eIdx = 0; eIdx < clip.events.length; eIdx++) {
+        if (token !== this.replayToken || this.state.mode !== 'ko_replay') return;
+        const ev = clip.events[eIdx];
+        const nextEv = clip.events[eIdx + 1];
+        const isFatalBlow = ev.type !== 'ko' && nextEv?.type === 'ko';
 
-      // Play fatal blow + KO slow-motion launch/bounce!
-      this.ringCanvas?.playBeatEvent(ev, snap.postPlayer, snap.postEnemy);
-      sfx.playEvent(ev);
-      await this.sleep(160);
-      if (token !== this.replayToken || this.state.mode !== 'ko_replay') return;
+        if (
+          ev.type === 'attack_hit' ||
+          ev.type === 'attack_whiff' ||
+          ev.type === 'attack_dodged' ||
+          ev.type === 'wall_slam' ||
+          ev.type === 'guard_break'
+        ) {
+          const targetMarked =
+            ev.actor === 'player' ? simEnemy.markStacks > 0 : simPlayer.markStacks > 0;
+          this.ringCanvas?.playWindup(ev.actor, ev.move, targetMarked);
+          if (isFatalBlow || ev.move === 'cross' || ev.move === 'upper') {
+            sfx.playWindup(ev.move, targetMarked);
+          }
+          await this.sleep(isFatalBlow ? 200 : 95);
+          if (token !== this.replayToken || this.state.mode !== 'ko_replay') return;
+        }
 
-      this.ringCanvas?.playBeatEvent(snap.koEvent, snap.postPlayer, snap.postEnemy);
-      sfx.playEvent(snap.koEvent);
+        this.applyEventToSim(ev, simPlayer, simEnemy);
+        this.state.player = cloneFighter(simPlayer);
+        this.state.enemy = cloneFighter(simEnemy);
+        this.ringCanvas?.playBeatEvent(ev, simPlayer, simEnemy, {
+          isFatalBlow,
+          highlightSlowMo: !clip.isKo,
+        });
+        sfx.playEvent(ev);
+        this.renderUI();
 
-      await this.sleep(snap.koEvent.move === 'upper' ? 2100 : 1650);
+        const pauseMs = isFatalBlow
+          ? 110
+          : ev.type === 'ko'
+            ? ev.move === 'upper'
+              ? 2450
+              : 2000
+            : ev.type === 'attack_dodged'
+              ? 560
+              : ev.type === 'wall_slam' || ev.type === 'guard_break' || ev.damage >= 6
+                ? 540
+                : 340;
+        await this.sleep(pauseMs);
+      }
+
+      if (cIdx < endIndex) {
+        await this.sleep(420);
+      }
     }
 
-    if (token === this.replayToken && this.state.mode === 'ko_replay' && this.state.koReplay) {
-      this.state.koReplay.loopText = '리플레이 완료 (다시 보기 가능)';
-      this.ringCanvas?.setReplayBadge('KO REPLAY END');
+    if (token === this.replayToken && this.state.mode === 'ko_replay') {
+      this.state.replayStatusText = '재생 완료 (탭하여 다시 보기)';
+      this.ringCanvas?.setReplayBadge('REPLAY COMPLETE', 'DONE');
       this.renderUI();
     }
   }
 
   private async finishKoReplay(): Promise<void> {
-    const snap = this.state.koReplay;
-    if (!snap) return;
+    const reel = this.state.replayReel;
+    const lastClip = reel[reel.length - 1];
     this.replayToken++;
     this.ringCanvas?.setReplayBadge(null);
-    this.state.koReplay = null;
     sfx.playClick();
 
-    if (snap.winner === 'player') {
+    if (this.state.replayReturnTo === 'victory') {
+      this.state.mode = 'victory';
+      this.state.logLine = '챔피언 등극! 이종 격투장 5명의 전설을 모두 K.O. 시켰습니다!';
+      this.renderUI();
+      return;
+    }
+
+    const winner = lastClip?.winner ?? null;
+    if (winner === 'player') {
       if (this.state.roundIndex >= ENEMIES.length - 1) {
         this.state.completedRuns += 1;
         this.state.mode = 'victory';
@@ -472,11 +649,28 @@ class GungloveApp {
     this.renderUI();
   }
 
+  private openTournamentBestReel(): void {
+    const best = buildTournamentBestReel(this.state.tournamentHighlights);
+    if (best.length === 0) return;
+    sfx.unlock();
+    sfx.playClick();
+    this.state.replayReel = best;
+    this.state.replayIndex = 0;
+    this.state.replayReturnTo = 'victory';
+    this.state.mode = 'ko_replay';
+    this.state.logLine = `토너먼트 베스트 ${best.length}장면 재생 중!`;
+    this.renderUI();
+    void this.runHighlightReel(0, true);
+  }
+
   private choosePerk(perkId: PerkId): void {
     sfx.playClick();
     this.state.perks.push(perkId);
     this.state.roundIndex += 1;
     this.state.turnNumber = 1;
+    this.state.roundHighlights = [];
+    this.state.inspectedEnemyBeat = null;
+    this.state.inspectedPerk = null;
 
     const arch = ENEMIES[this.state.roundIndex];
     const nextMaxAmmo = this.state.perks.includes('drum_mag') ? 6 : 4;
@@ -492,10 +686,18 @@ class GungloveApp {
       ammo: nextMaxAmmo,
     };
     this.state.enemy = createEnemy(arch);
-    this.state.enemyPlan = planEnemyBeats(arch, this.state.enemy, this.state.player, 1);
+    this.state.enemyScout = createEnemyScoutState();
+    this.state.enemyPlan = planEnemyBeats(
+      arch,
+      this.state.enemy,
+      this.state.player,
+      1,
+      Math.random,
+      this.state.enemyScout,
+    );
     this.state.playerPlan = [];
     this.state.mode = 'playing';
-    this.state.logLine = `${arch.name} 등장! ${arch.styleTip}`;
+    this.state.logLine = shortRoundTip(arch);
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
     sfx.playRoundBell();
@@ -529,6 +731,8 @@ class GungloveApp {
       this.state.enemy,
       this.state.player,
       this.state.turnNumber,
+      Math.random,
+      this.state.enemyScout,
     );
     this.state.mode = 'playing';
     this.state.logLine = '기적의 재기! 탄창 풀장전 완료!';
@@ -539,6 +743,8 @@ class GungloveApp {
   private restartRun(): void {
     sfx.unlock();
     sfx.playRoundBell();
+    this.replayToken++;
+    this.ringCanvas?.setReplayBadge(null);
     this.state = this.createFreshRun(this.state.completedRuns);
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
@@ -564,31 +770,58 @@ class GungloveApp {
     return html;
   }
 
-  private getBossLiveStatusText(): string {
+  private getCompactBossBadge(): string {
     const e = this.state.enemy;
-    const arch = ENEMIES[this.state.roundIndex];
+    const seen = this.state.enemyScout.seenMoves.size;
     if (e.spriteId === 'samurai') {
-      return `발도 기: ${'🔥'.repeat(e.iaidoCharge) || '없음'} (${e.iaidoCharge}/3) · 피격 시 발도 해제`;
+      return `발도 기 ${'🔥'.repeat(e.iaidoCharge) || '0'}(${e.iaidoCharge}/3) · 파악 ${seen}종`;
     }
     if (e.spriteId === 'philosopher') {
       const entries = (['jab', 'cross', 'upper', 'hook'] as MoveId[])
         .filter((m) => (e.adaptedMoves[m] ?? 0) > 0)
-        .map((m) => `${MOVES[m].name} Lv${e.adaptedMoves[m]}`);
+        .map((m) => `${MOVES[m].name}Lv${e.adaptedMoves[m]}`);
       return entries.length > 0
-        ? `학습 완료: ${entries.join(' · ')} (카운터는 무시)`
-        : '변증법적 학습: 같은 기술 맞으면 피해 감소·반격!';
+        ? `학습 ${entries.join('·')} · 파악 ${seen}종`
+        : `변증법 학습 · 파악 ${seen}종`;
     }
     if (e.spriteId === 'king') {
-      return e.enraged
-        ? '⚡ 2페이즈 각성 중! (전 공격 +1 · 매그넘 러시)'
-        : arch.passiveDesc;
+      return e.enraged ? `⚡ 2페이즈(+1) · 파악 ${seen}종` : `HP50%↓ 각성 · 파악 ${seen}종`;
     }
-    return arch.passiveDesc;
+    if (e.spriteId === 'spartan') {
+      return `방패 반사 1(훅 파괴) · 파악 ${seen}종`;
+    }
+    return `적 기술 파악 ${seen}종 (슬롯 탭 = 사거리)`;
+  }
+
+  private getInspectorBannerHtml(): string | null {
+    const s = this.state;
+    if (s.inspectedEnemyBeat !== null) {
+      const idx = s.inspectedEnemyBeat;
+      const beat = s.enemyPlan[idx];
+      if (!beat) return null;
+      if (beat.hidden) {
+        return `<span class="inspect-tag enemy">적 B${idx + 1}</span><span class="inspect-text">미공개 — 교전으로 본 기술이 열리며, 회피·헛침 시 추가 간파!</span>`;
+      }
+      const def = MOVES[beat.move];
+      const rng =
+        def.kind === 'attack'
+          ? `${def.advanceBefore ? '전진+' : ''}${def.minRange}~${def.maxRange}칸 · DMG ${def.damage}`
+          : def.advanceBefore > 0
+            ? '전진 1칸'
+            : '비공격';
+      return `<span class="inspect-tag enemy">적 B${idx + 1} ${def.name}</span><span class="inspect-text">${speedLabel(def.speed)} · ${rng} · ${def.desc}</span>`;
+    }
+
+    if (s.inspectedPerk) {
+      const p = PERKS[s.inspectedPerk];
+      return `<span class="inspect-tag perk" style="border-color:${p.accent};color:${p.accent}">${p.tag} · ${p.name}</span><span class="inspect-text">${p.desc}</span>`;
+    }
+
+    return null;
   }
 
   private renderUI(): void {
     const s = this.state;
-    const enemyArch = ENEMIES[s.roundIndex];
 
     const roundPill = this.root.querySelector('#round-pill');
     if (roundPill) roundPill.textContent = `R${s.roundIndex + 1}/${ENEMIES.length}`;
@@ -637,104 +870,147 @@ class GungloveApp {
       eAmmoEl.innerHTML = this.renderAmmoIcons(s.enemy.ammo, s.enemy.maxAmmo);
     }
 
-    // 2. Enemy 3-beat Telegraph + Live Boss Passive Strip
+    // 2. Slim Enemy 3-beat Telegraph (no duplicate round tip here!)
     const teleEl = this.root.querySelector('#telegraph-box');
     if (teleEl) {
       const slotsHtml = s.enemyPlan
         .map((beat, idx) => {
           const active = s.activeBeatIndex === idx ? 'active-beat' : '';
+          const inspected = s.inspectedEnemyBeat === idx ? 'inspected-beat' : '';
           if (beat.hidden) {
             return `
-              <div class="beat-slot hidden-beat ${active}">
+              <button type="button" class="beat-slot hidden-beat clickable ${active} ${inspected}" data-enemy-beat="${idx}">
                 <span class="beat-num">B${idx + 1}</span>
                 <span class="beat-speed">?</span>
                 <span class="beat-label" style="color:var(--purple)">???</span>
-                <span class="beat-sub">미공개</span>
-              </div>
+                <span class="beat-sub">미파악</span>
+              </button>
             `;
           }
           const def = MOVES[beat.move];
+          const scoutTag = beat.scouted ? ' · 간파' : '';
           return `
-            <div class="beat-slot ${active}">
+            <button type="button" class="beat-slot clickable ${active} ${inspected}" data-enemy-beat="${idx}">
               <span class="beat-num">B${idx + 1}</span>
               <span class="beat-speed">${speedLabel(def.speed)}</span>
               <span class="beat-label" style="color:${def.accent}">${moveIconSvg(beat.move, def.accent)} ${def.name}</span>
-              <span class="beat-sub">${def.gunLabel}</span>
-            </div>
+              <span class="beat-sub">${def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
+            </button>
           `;
         })
         .join('');
 
       teleEl.innerHTML = `
-        <div class="telegraph-head">
-          <span>${enemyArch.title}</span>
-          <span class="telegraph-tip">${enemyArch.styleTip}</span>
-        </div>
-        <div class="boss-passive-strip">
-          <span>${this.getBossLiveStatusText()}</span>
+        <div class="telegraph-meta-row">
+          <span class="boss-live-chip">${this.getCompactBossBadge()}</span>
+          <span class="telegraph-hint">탭 = 범위</span>
         </div>
         <div class="beat-row">${slotsHtml}</div>
       `;
+
+      teleEl.querySelectorAll<HTMLButtonElement>('[data-enemy-beat]').forEach((btn) => {
+        const idx = Number(btn.dataset.enemyBeat);
+        btn.addEventListener('click', () => this.toggleInspectEnemyBeat(idx));
+        btn.addEventListener('mouseenter', () => {
+          if (s.mode === 'playing') this.applyEnemyBeatPreview(idx);
+        });
+        btn.addEventListener('mouseleave', () => {
+          if (s.mode === 'playing') this.applyEnemyBeatPreview(this.state.inspectedEnemyBeat);
+        });
+      });
     }
 
-    // 3. Action Log & Live Combo Preview
+    // 3. Single Compact Bottom Banner (Inspector OR Short Tip / Log + Combo Pills)
     const logEl = this.root.querySelector('#log-banner');
     if (logEl) {
-      const combos =
-        s.mode === 'playing' ? detectPlannedCombos(s.playerPlan, s.enemyPlan, s.perks) : [];
-      const pills = combos
-        .map((c) => `<span class="combo-pill ${c.includes('주의') ? 'warn' : ''}">${c}</span>`)
-        .join('');
-      logEl.innerHTML = `
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${s.logLine}</span>
-        ${pills ? `<div class="combo-pills">${pills}</div>` : ''}
-      `;
+      const inspectorHtml = s.mode === 'playing' ? this.getInspectorBannerHtml() : null;
+      if (inspectorHtml) {
+        logEl.classList.add('inspecting');
+        logEl.innerHTML = inspectorHtml;
+      } else {
+        logEl.classList.remove('inspecting');
+        const combos =
+          s.mode === 'playing' ? detectPlannedCombos(s.playerPlan, s.enemyPlan, s.perks) : [];
+        const pills = combos
+          .map((c) => `<span class="combo-pill ${c.includes('주의') ? 'warn' : ''}">${c}</span>`)
+          .join('');
+        logEl.innerHTML = `
+          <span class="log-text">${s.logLine}</span>
+          ${pills ? `<div class="combo-pills">${pills}</div>` : ''}
+        `;
+      }
     }
 
-    // 4. Player Planner OR Unobstructed KO Replay Panel!
+    // 4. Player Planner OR Highlight Replay Reel Panel
     const plannerEl = this.root.querySelector('#planner');
-    if (plannerEl && s.mode === 'ko_replay' && s.koReplay) {
-      const snap = s.koReplay;
-      const def = MOVES[snap.fatalEvent.move];
-      const isWin = snap.winner === 'player';
-      const nextLabel = isWin
-        ? s.roundIndex >= ENEMIES.length - 1
-          ? '우승 결과 보기 ▶'
-          : '보상 고르기 ▶'
-        : '결과 확인 ▶';
-      const tagsHtml = snap.fatalEvent.bonusTags
+    if (plannerEl && s.mode === 'ko_replay' && s.replayReel.length > 0) {
+      const clip = s.replayReel[s.replayIndex] ?? s.replayReel[0];
+      const def = MOVES[clip.featuredMove];
+      const isWin = clip.winner === 'player' || !clip.isKo;
+      const nextLabel =
+        s.replayReturnTo === 'victory'
+          ? '우승 화면으로 ▶'
+          : s.replayReel[s.replayReel.length - 1]?.winner === 'player'
+            ? s.roundIndex >= ENEMIES.length - 1
+              ? '우승 결과 보기 ▶'
+              : '보상 고르기 ▶'
+            : '결과 확인 ▶';
+
+      const tabsHtml =
+        s.replayReel.length > 1
+          ? `<div class="replay-tabs">${s.replayReel
+              .map(
+                (c, i) => `
+                  <button type="button" class="replay-tab ${i === s.replayIndex ? 'active' : ''} ${c.isKo ? 'ko' : ''}" data-clip="${i}">
+                    ${i + 1}. ${s.replayReturnTo === 'victory' ? `R${c.roundIndex + 1} ` : ''}${c.shortTab}
+                  </button>
+                `,
+              )
+              .join('')}</div>`
+          : '';
+
+      const tagsHtml = clip.bonusTags
         .map((t) => `<span class="combo-pill">${t}</span>`)
         .join('');
 
       plannerEl.innerHTML = `
         <div class="replay-panel">
+          ${tabsHtml}
           <div class="replay-card ${isWin ? '' : 'defeat'}">
             <div class="replay-head">
-              <span class="replay-title">${isWin ? 'K.O. 피니시 하이라이트!' : 'K.O. 다운 하이라이트'}</span>
-              <span class="replay-loop-tag">${snap.loopText}</span>
+              <span class="replay-title">${clip.title}</span>
+              <span class="replay-loop-tag">${s.replayStatusText || clip.badge}</span>
             </div>
             <div class="replay-move-row">
               <div class="replay-move-left">
-                ${moveIconSvg(snap.fatalEvent.move, def.accent)}
-                <div>
-                  <div style="font-size:13px;font-weight:900;color:${def.accent}">${def.name} (${def.gunLabel})</div>
-                  <div style="font-size:10px;color:var(--muted)">${snap.fatalEvent.summary}</div>
+                ${moveIconSvg(clip.featuredMove, def.accent)}
+                <div style="min-width:0">
+                  <div style="font-size:12px;font-weight:900;color:${def.accent}">${def.name} (${def.gunLabel})</div>
+                  <div style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${clip.subtitle}</div>
                 </div>
               </div>
-              <span class="replay-dmg">${snap.fatalEvent.damage > 0 ? `-${snap.fatalEvent.damage} HP` : 'K.O.'}</span>
+              <span class="replay-dmg">${clip.totalDamage > 0 ? `-${clip.totalDamage} HP` : 'K.O.'}</span>
             </div>
             ${tagsHtml ? `<div class="replay-tags">${tagsHtml}</div>` : ''}
           </div>
           <div class="replay-actions">
-            <button class="replay-again-btn" id="btn-replay-again">다시 보기</button>
+            <button class="replay-again-btn" id="btn-replay-again">현재 장면 다시</button>
             <button class="fight-btn" id="btn-replay-next">${nextLabel}</button>
           </div>
         </div>
       `;
 
+      plannerEl.querySelectorAll<HTMLButtonElement>('[data-clip]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.unlock();
+          sfx.playClick();
+          void this.runHighlightReel(Number(btn.dataset.clip), false);
+        });
+      });
+
       plannerEl.querySelector('#btn-replay-again')?.addEventListener('click', () => {
         sfx.unlock();
-        void this.runKoReplayLoop(1);
+        void this.runHighlightReel(this.state.replayIndex, false);
       });
       plannerEl.querySelector('#btn-replay-next')?.addEventListener('click', () => {
         void this.finishKoReplay();
@@ -782,7 +1058,7 @@ class GungloveApp {
               : moveId === 'cross'
                 ? st.ignoreCornerRecoil
                   ? '관통·안전'
-                  : '반동·코너빈틈'
+                  : '반동'
                 : moveId === 'upper'
                   ? '넉백'
                   : '가드파괴';
@@ -812,11 +1088,17 @@ class GungloveApp {
         const st = getEffectiveMoveStats(moveId, s.perks, true);
         const affordable = s.mode === 'playing' && s.playerPlan.length < 3;
         const sub =
-          moveId === 'slip' ? '회피+2/헛빈틈' : moveId === 'step_in' ? '앞 1칸' : '뒤 1칸';
+          moveId === 'slip'
+            ? '회피+2'
+            : moveId === 'step_in'
+              ? '앞 1칸'
+              : s.perks.includes('phantom_backstep')
+                ? '뒤1·잔상'
+                : '뒤 1칸';
         const gainBadge = moveId === 'slip' ? '회피+2' : `+${st.ammoGain}`;
 
         return `
-          <button class="move-btn" data-move="${moveId}" style="--accent:${st.accent}" ${affordable ? '' : 'disabled'}>
+          <button class="move-btn footwork-btn" data-move="${moveId}" style="--accent:${st.accent}" ${affordable ? '' : 'disabled'}>
             <div class="move-top">
               <div class="move-title-wrap">
                 ${moveIconSvg(moveId, st.accent)}
@@ -836,15 +1118,15 @@ class GungloveApp {
           ? `<div class="owned-perks">${s.perks
               .map(
                 (id) =>
-                  `<span class="perk-chip" style="border-color:${PERKS[id].accent}">${PERKS[id].name}</span>`,
+                  `<button type="button" class="perk-chip ${s.inspectedPerk === id ? 'active' : ''}" data-owned-perk="${id}" style="border-color:${PERKS[id].accent}">${PERKS[id].name}</button>`,
               )
               .join('')}</div>`
           : '';
 
       plannerEl.innerHTML = `
         <div class="planner-head">
-          <span>내 3박자 콤보 (슬롯 탭 = 취소)</span>
-          <span>예상 탄창 ${s.player.ammo} → <strong style="color:var(--brass)">${projectedEndAmmo}</strong></span>
+          <span>내 3박자 (슬롯 탭 = 취소)</span>
+          <span>탄창 ${s.player.ammo} → <strong style="color:var(--brass)">${projectedEndAmmo}</strong></span>
         </div>
         <div class="beat-row">${playerSlotsHtml}</div>
         ${ownedHtml}
@@ -857,13 +1139,17 @@ class GungloveApp {
         <div class="action-bar">
           <button class="clear-btn" id="btn-clear" ${s.mode === 'playing' && s.playerPlan.length > 0 ? '' : 'disabled'}>비우기</button>
           <button class="fight-btn" id="btn-fight" ${s.mode === 'playing' && s.playerPlan.length === 3 ? '' : 'disabled'}>
-            ${s.mode === 'resolving' ? '교전 중...' : s.playerPlan.length === 3 ? '격발! (FIGHT)' : `3박자를 채우세요 (${s.playerPlan.length}/3)`}
+            ${s.mode === 'resolving' ? '교전 중...' : s.playerPlan.length === 3 ? '격발! (FIGHT)' : `3박자 선택 (${s.playerPlan.length}/3)`}
           </button>
         </div>
       `;
 
       plannerEl.querySelectorAll<HTMLElement>('[data-slot]').forEach((el) => {
         el.addEventListener('click', () => this.removeMoveAt(Number(el.dataset.slot)));
+      });
+
+      plannerEl.querySelectorAll<HTMLButtonElement>('[data-owned-perk]').forEach((btn) => {
+        btn.addEventListener('click', () => this.toggleInspectPerk(btn.dataset.ownedPerk as PerkId));
       });
 
       plannerEl.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
@@ -873,16 +1159,20 @@ class GungloveApp {
           const st = getEffectiveMoveStats(moveId, s.perks, true);
           if (st.kind === 'attack') {
             this.ringCanvas?.setRangePreview({
+              side: 'player',
               minRange: st.minRange,
               maxRange: st.maxRange,
               advanceBefore: st.advanceBefore,
               accent: st.accent,
+              label: st.name,
             });
           } else {
             this.ringCanvas?.setRangePreview(null);
           }
         });
-        btn.addEventListener('mouseleave', () => this.ringCanvas?.setRangePreview(null));
+        btn.addEventListener('mouseleave', () => {
+          this.applyEnemyBeatPreview(this.state.inspectedEnemyBeat);
+        });
       });
 
       plannerEl.querySelector('#btn-clear')?.addEventListener('click', () => {
@@ -910,11 +1200,11 @@ class GungloveApp {
           <div class="modal-card">
             <h2 class="modal-title">GUNGLOVE 이종 격투장 규칙</h2>
             <ul class="help-list">
-              <li><strong>속도순 3박자:</strong> 위빙/가드/발도준비 → 잽/스텝 → 훅 → 라이트/어퍼 순으로 발동합니다.</li>
-              <li><strong>원-투 스나이프(잽 → 라이트):</strong> 맨땅 라이트는 2~4칸·3뎀(코너 반동=빈틈). 잽 표식 적엔 <strong>2~5칸 · +3뎀(총 6)</strong>!</li>
-              <li><strong>셋업 샷건(잽 → 어퍼컷):</strong> 어퍼컷이 <strong>빠름(선공)</strong> 승격 + 넉백 2칸(코너 벽꿍 +2)!</li>
-              <li><strong>위빙(회피 vs 헛위빙):</strong> 공격 회피 시 <strong>+2탄 & 카운터(+2·관통)</strong>! 공격 없는 박자엔 <strong>헛위빙(빈틈)</strong>!</li>
-              <li><strong>보스 공략:</strong> 스파르타(훅으로 방패 파괴) · 사무라이(발도 준비 중 타격으로 3중첩 기 해제!) · 철학자(기술 섞기 & 카운터) · 챔피언(2페이즈 각성 주의!)</li>
+              <li><strong>패턴 간파:</strong> 첫 턴엔 상대 3박자가 모두 ???로 가려집니다. 교전 중 본 기술은 다음 턴부터 공개되고, <strong>위빙·잔상 회피나 헛격발 유도 시 추가 간파!</strong></li>
+              <li><strong>적 범위 확인:</strong> 공개된 적 슬롯이나 획득한 특전 칩을 탭하면 링 사거리와 세부 효과를 볼 수 있습니다.</li>
+              <li><strong>속도순 3박자:</strong> 위빙/가드/발도준비 → 잽/스텝 → 훅 → 라이트/어퍼 순 발동.</li>
+              <li><strong>원-투 스나이프(잽→라이트):</strong> 잽 표식 적엔 2~5칸 · +3뎀(총 6). <strong>셋업 샷건(잽→어퍼):</strong> 선공 + 넉백 2(벽꿍 +2).</li>
+              <li><strong>위빙 vs 잔상 백스텝:</strong> 위빙은 모든 공격 회피(+2탄·카운터, 헛위빙=빈틈). 잔상 백스텝 특전은 후퇴 시 끝사거리 공격까지 잔상 회피!</li>
             </ul>
             <button class="primary-btn" id="btn-close-help">링으로 돌아가기</button>
           </div>
@@ -1003,6 +1293,7 @@ class GungloveApp {
     }
 
     if (s.mode === 'victory') {
+      const bestReel = buildTournamentBestReel(s.tournamentHighlights);
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
@@ -1013,10 +1304,18 @@ class GungloveApp {
               <div class="stat-box"><div class="stat-val">${s.stats.whiffsInduced}</div><div class="stat-lbl">헛격발 유도</div></div>
               <div class="stat-box"><div class="stat-val">${s.stats.countersLanded}</div><div class="stat-lbl">카운터</div></div>
             </div>
+            ${
+              bestReel.length > 0
+                ? `<button class="reward-btn" id="btn-tournament-reel">🏆 토너먼트 베스트 리플레이 (${bestReel.length}장면)</button>`
+                : ''
+            }
             <button class="primary-btn" id="btn-restart">새 토너먼트 시작</button>
           </div>
         </div>
       `;
+      slot.querySelector('#btn-tournament-reel')?.addEventListener('click', () => {
+        this.openTournamentBestReel();
+      });
       slot.querySelector('#btn-restart')?.addEventListener('click', () => this.restartRun());
       return;
     }
