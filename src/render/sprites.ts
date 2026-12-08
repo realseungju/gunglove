@@ -39,603 +39,411 @@ export type KoPropKind = 'spartan_helm' | 'samurai_kasa' | 'king_crown';
 
 interface FighterPalette {
   ink: string;
+  skinHi: string;
   skin: string;
   skinDark: string;
+  hairHi: string;
   hair: string;
-  gear: string;
   gearHi: string;
+  gear: string;
+  gearDark: string;
   shorts: string;
+  shortsDark: string;
   trim: string;
-  glove: string;
   gloveHi: string;
-  steel: string;
+  glove: string;
+  gloveDark: string;
   steelHi: string;
+  steel: string;
+  steelDark: string;
   boots: string;
+  bootsDark: string;
+  eye: string;
 }
 
 const PALETTES: Record<FighterSpriteId, FighterPalette> = {
   player: {
-    ink: '#120d14',
-    skin: '#f5c294',
-    skinDark: '#cf8e5f',
-    hair: '#1f2335',
-    gear: '#ef4444',
+    ink: '#0d0910',
+    skinHi: '#ffd9b3',
+    skin: '#f2b886',
+    skinDark: '#c47e52',
+    hairHi: '#3b4261',
+    hair: '#1a1d2e',
     gearHi: '#fca5a5',
-    shorts: '#1d4ed8',
+    gear: '#ef4444',
+    gearDark: '#991b1b',
+    shorts: '#2563eb',
+    shortsDark: '#1e3a8a',
     trim: '#f5b82e',
-    glove: '#dc2626',
     gloveHi: '#f87171',
+    glove: '#dc2626',
+    gloveDark: '#7f1d1d',
+    steelHi: '#f1f5f9',
     steel: '#64748b',
-    steelHi: '#e2e8f0',
-    boots: '#1e3a8a',
+    steelDark: '#334155',
+    boots: '#1d4ed8',
+    bootsDark: '#172554',
+    eye: '#0d0910',
   },
   rookie: {
-    ink: '#120d14',
-    skin: '#e8b080',
-    skinDark: '#bd7f52',
-    hair: '#6b3410',
-    gear: '#ca8a04',
+    ink: '#0d0910',
+    skinHi: '#f8cc9e',
+    skin: '#e0a26e',
+    skinDark: '#ae6d40',
+    hairHi: '#9a5220',
+    hair: '#5c2c0e',
     gearHi: '#fef08a',
-    shorts: '#15803d',
+    gear: '#eab308',
+    gearDark: '#a16207',
+    shorts: '#16a34a',
+    shortsDark: '#14532d',
     trim: '#facc15',
-    glove: '#eab308',
     gloveHi: '#fef08a',
-    steel: '#71717a',
+    glove: '#eab308',
+    gloveDark: '#854d0e',
     steelHi: '#e4e4e7',
-    boots: '#14532d',
+    steel: '#71717a',
+    steelDark: '#3f3f46',
+    boots: '#15803d',
+    bootsDark: '#052e16',
+    eye: '#0d0910',
   },
   spartan: {
-    ink: '#120d14',
-    skin: '#d99a6c',
-    skinDark: '#a6683f',
-    hair: '#991b1b', // crimson helmet plume
-    gear: '#d97706', // bronze helmet & shield
+    ink: '#0d0910',
+    skinHi: '#eab58a',
+    skin: '#cf8c5c',
+    skinDark: '#945732',
+    hairHi: '#f87171',
+    hair: '#b91c1c', // crimson helmet plume
     gearHi: '#fde68a',
+    gear: '#d97706', // bronze helmet, cuirass, shield
+    gearDark: '#92400e',
     shorts: '#991b1b', // crimson cape & tunic
+    shortsDark: '#450a0a',
     trim: '#f59e0b',
-    glove: '#b45309',
     gloveHi: '#fcd34d',
-    steel: '#d97706',
+    glove: '#b45309',
+    gloveDark: '#78350f',
     steelHi: '#fef3c7',
+    steel: '#d97706',
+    steelDark: '#78350f',
     boots: '#78350f',
+    bootsDark: '#451a03',
+    eye: '#fef08a',
   },
   samurai: {
-    ink: '#0d0b14',
-    skin: '#ecd0be',
-    skinDark: '#c09c86',
-    hair: '#92400e', // woven straw kasa hat
-    gear: '#f43f5e', // crimson obi & blade glow
+    ink: '#09070f',
+    skinHi: '#f7e1d2',
+    skin: '#e2c0ab',
+    skinDark: '#b28b74',
+    hairHi: '#fcd34d',
+    hair: '#92400e', // woven straw kasa
     gearHi: '#fda4af',
-    shorts: '#1e293b', // navy hakama
+    gear: '#f43f5e', // crimson obi & blade glow
+    gearDark: '#9f1239',
+    shorts: '#1e293b', // navy hakama & gi
+    shortsDark: '#0f172a',
     trim: '#e11d48',
-    glove: '#334155',
     gloveHi: '#94a3b8',
-    steel: '#cbd5e1', // katana blade!
+    glove: '#334155',
+    gloveDark: '#0f172a',
     steelHi: '#ffffff',
-    boots: '#0f172a',
+    steel: '#cbd5e1', // katana
+    steelDark: '#64748b',
+    boots: '#1e293b',
+    bootsDark: '#020617',
+    eye: '#fb7185', // crimson glint under kasa!
   },
   philosopher: {
-    ink: '#120d14',
-    skin: '#f0ccb0',
-    skinDark: '#c79b78',
-    hair: '#e2e8f0', // white beard & hair
-    gear: '#2dd4bf', // zen qi highlight
+    ink: '#0d0910',
+    skinHi: '#fbe0c7',
+    skin: '#e8bf9e',
+    skinDark: '#b88a68',
+    hairHi: '#ffffff',
+    hair: '#cbd5e1', // white hair & beard
     gearHi: '#ccfbf1',
-    shorts: '#f4ecd8', // ivory toga/robe
+    gear: '#2dd4bf', // zen qi
+    gearDark: '#0f766e',
+    shorts: '#f4ecd8', // ivory toga
+    shortsDark: '#c7bda6',
     trim: '#eab308',
-    glove: '#f0ccb0', // BARE HANDS!
-    gloveHi: '#fef3c7',
-    steel: '#2dd4bf',
+    gloveHi: '#fbe0c7',
+    glove: '#e8bf9e',
+    gloveDark: '#b88a68',
     steelHi: '#ffffff',
+    steel: '#2dd4bf',
+    steelDark: '#0d9488',
     boots: '#78350f',
+    bootsDark: '#451a03',
+    eye: '#0d0910',
   },
   king: {
-    ink: '#120d14',
-    skin: '#e6b286',
-    skinDark: '#b87d52',
+    ink: '#0d0910',
+    skinHi: '#f5cb9f',
+    skin: '#d99e6e',
+    skinDark: '#a0673d',
+    hairHi: '#fef08a',
     hair: '#f5b82e', // gold crown
-    gear: '#f5b82e',
     gearHi: '#fef08a',
-    shorts: '#7f1d1d', // royal crimson
+    gear: '#f5b82e',
+    gearDark: '#b45309',
+    shorts: '#881337', // royal crimson
+    shortsDark: '#4c0519',
     trim: '#f5b82e',
-    glove: '#d97706', // golden magnum gloves!
     gloveHi: '#fef08a',
-    steel: '#f59e0b',
+    glove: '#d97706',
+    gloveDark: '#78350f',
     steelHi: '#ffffff',
-    boots: '#450a0a',
+    steel: '#f59e0b',
+    steelDark: '#92400e',
+    boots: '#4c0519',
+    bootsDark: '#1f030b',
+    eye: '#fef08a',
   },
 };
 
-interface PoseConfig {
-  leanX: number;
-  bobY: number;
-  headTiltX: number;
-  headTiltY: number;
-  frontArmX: number;
-  frontArmY: number;
-  backArmX: number;
-  backArmY: number;
-  barrelLen: number;
-  barrelThick: number;
+/**
+ * High-density articulated pose coordinates (in 1 unit = 2 screen pixels; character height ~34..38 units = 68..76px).
+ * Origin (0, 0) is foot ground center; negative Y is upward.
+ */
+interface ArticulatedPose {
+  hipX: number;
+  hipY: number;
+  torsoLean: number; // shoulder X offset relative to hipX
+  torsoTiltY: number; // height tweak
+  headX: number;
+  headY: number;
+  // Back leg knee & foot
+  bKneeX: number;
+  bKneeY: number;
+  bFootX: number;
+  bFootY: number;
+  // Front leg knee & foot
+  fKneeX: number;
+  fKneeY: number;
+  fFootX: number;
+  fFootY: number;
+  // Back & Front hands
+  bHandX: number;
+  bHandY: number;
+  fHandX: number;
+  fHandY: number;
+  gunStyle: 'pistol' | 'sniper' | 'shotgun' | 'smg' | 'none';
   barrelAngle: 'flat' | 'up' | 'low';
-  stanceSpread: number;
   squashX: number;
   squashY: number;
 }
 
-const POSES: Record<FighterPose, PoseConfig> = {
+const POSES: Record<FighterPose, ArticulatedPose> = {
   idle_a: {
-    leanX: 0,
-    bobY: 0,
-    headTiltX: 0,
-    headTiltY: 0,
-    frontArmX: 7,
-    frontArmY: -10,
-    backArmX: 2,
-    backArmY: -9,
-    barrelLen: 4,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 3,
-    squashX: 1,
-    squashY: 1,
+    hipX: 0, hipY: -13, torsoLean: 1, torsoTiltY: 0, headX: 2, headY: -29,
+    bKneeX: -5, bKneeY: -7, bFootX: -7, bFootY: 0,
+    fKneeX: 6, fKneeY: -7, fFootX: 6, fFootY: 0,
+    bHandX: 3, bHandY: -22, fHandX: 11, fHandY: -23,
+    gunStyle: 'pistol', barrelAngle: 'flat', squashX: 1, squashY: 1,
   },
   idle_b: {
-    leanX: 0.5,
-    bobY: 1,
-    headTiltX: 0,
-    headTiltY: 1,
-    frontArmX: 7,
-    frontArmY: -9,
-    backArmX: 2,
-    backArmY: -8,
-    barrelLen: 4,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 3.5,
-    squashX: 1.03,
-    squashY: 0.97,
+    hipX: 1, hipY: -12, torsoLean: 2, torsoTiltY: 1, headX: 3, headY: -27,
+    bKneeX: -6, bKneeY: -6, bFootX: -8, bFootY: 0,
+    fKneeX: 7, fKneeY: -6, fFootX: 7, fFootY: 0,
+    bHandX: 4, bHandY: -21, fHandX: 12, fHandY: -21,
+    gunStyle: 'pistol', barrelAngle: 'flat', squashX: 1.03, squashY: 0.97,
   },
   windup: {
-    leanX: -3,
-    bobY: 2,
-    headTiltX: -2,
-    headTiltY: 1,
-    frontArmX: 3,
-    frontArmY: -11,
-    backArmX: -5,
-    backArmY: -10,
-    barrelLen: 4,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 4,
-    squashX: 0.92,
-    squashY: 1.08,
+    hipX: -3, hipY: -12, torsoLean: -3, torsoTiltY: 1, headX: -4, headY: -27,
+    bKneeX: -8, bKneeY: -6, bFootX: -9, bFootY: 0,
+    fKneeX: 4, fKneeY: -6, fFootX: 6, fFootY: 0,
+    bHandX: -9, bHandY: -21, fHandX: 4, fHandY: -23,
+    gunStyle: 'pistol', barrelAngle: 'flat', squashX: 0.94, squashY: 1.05,
   },
   jab: {
-    leanX: 3,
-    bobY: 0,
-    headTiltX: 2,
-    headTiltY: 0,
-    frontArmX: 14,
-    frontArmY: -12,
-    backArmX: 0,
-    backArmY: -10,
-    barrelLen: 5,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 5,
-    squashX: 1.08,
-    squashY: 0.95,
+    hipX: 3, hipY: -13, torsoLean: 4, torsoTiltY: 0, headX: 6, headY: -28,
+    bKneeX: -4, bKneeY: -7, bFootX: -9, bFootY: 0,
+    fKneeX: 9, fKneeY: -7, fFootX: 9, fFootY: 0,
+    bHandX: 0, bHandY: -22, fHandX: 21, fHandY: -24,
+    gunStyle: 'pistol', barrelAngle: 'flat', squashX: 1.05, squashY: 0.97,
   },
   cross: {
-    leanX: 4,
-    bobY: 1,
-    headTiltX: 2,
-    headTiltY: 1,
-    frontArmX: 15,
-    frontArmY: -12,
-    backArmX: -3,
-    backArmY: -9,
-    barrelLen: 10,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 6,
-    squashX: 1.12,
-    squashY: 0.92,
+    hipX: 4, hipY: -12, torsoLean: 6, torsoTiltY: 1, headX: 8, headY: -27,
+    bKneeX: -4, bKneeY: -6, bFootX: -11, bFootY: 0,
+    fKneeX: 10, fKneeY: -6, fFootX: 10, fFootY: 0,
+    bHandX: -4, bHandY: -20, fHandX: 22, fHandY: -23,
+    gunStyle: 'sniper', barrelAngle: 'flat', squashX: 1.08, squashY: 0.94,
   },
   upper: {
-    leanX: 3,
-    bobY: -3,
-    headTiltX: 1,
-    headTiltY: -2,
-    frontArmX: 10,
-    frontArmY: -18,
-    backArmX: -2,
-    backArmY: -8,
-    barrelLen: 6,
-    barrelThick: 3,
-    barrelAngle: 'up',
-    stanceSpread: 4,
-    squashX: 0.92,
-    squashY: 1.14,
+    hipX: 3, hipY: -15, torsoLean: 3, torsoTiltY: -2, headX: 4, headY: -32,
+    bKneeX: -3, bKneeY: -8, bFootX: -6, bFootY: 0,
+    fKneeX: 8, fKneeY: -8, fFootX: 6, fFootY: 0,
+    bHandX: -3, bHandY: -19, fHandX: 14, fHandY: -34,
+    gunStyle: 'shotgun', barrelAngle: 'up', squashX: 0.94, squashY: 1.09,
   },
   hook: {
-    leanX: 2,
-    bobY: 0,
-    headTiltX: 1,
-    headTiltY: 0,
-    frontArmX: 12,
-    frontArmY: -11,
-    backArmX: 8,
-    backArmY: -9,
-    barrelLen: 6,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 5,
-    squashX: 1.06,
-    squashY: 0.96,
+    hipX: 3, hipY: -13, torsoLean: 4, torsoTiltY: 0, headX: 5, headY: -28,
+    bKneeX: -4, bKneeY: -7, bFootX: -8, bFootY: 0,
+    fKneeX: 9, fKneeY: -7, fFootX: 9, fFootY: 0,
+    bHandX: 12, bHandY: -20, fHandX: 19, fHandY: -23,
+    gunStyle: 'smg', barrelAngle: 'flat', squashX: 1.05, squashY: 0.97,
   },
   slip: {
-    leanX: -2,
-    bobY: 5,
-    headTiltX: -2,
-    headTiltY: 4,
-    frontArmX: 5,
-    frontArmY: -7,
-    backArmX: -1,
-    backArmY: -6,
-    barrelLen: 3,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 5,
-    squashX: 1.15,
-    squashY: 0.82,
+    hipX: -2, hipY: -9, torsoLean: 4, torsoTiltY: 4, headX: 5, headY: -21,
+    bKneeX: -8, bKneeY: -4, bFootX: -9, bFootY: 0,
+    fKneeX: 8, fKneeY: -5, fFootX: 8, fFootY: 0,
+    bHandX: 1, bHandY: -15, fHandX: 9, fHandY: -16,
+    gunStyle: 'pistol', barrelAngle: 'low', squashX: 1.1, squashY: 0.88,
   },
   guard: {
-    leanX: -1,
-    bobY: 1,
-    headTiltX: -1,
-    headTiltY: 1,
-    frontArmX: 6,
-    frontArmY: -13,
-    backArmX: 4,
-    backArmY: -11,
-    barrelLen: 2,
-    barrelThick: 3,
-    barrelAngle: 'up',
-    stanceSpread: 3,
-    squashX: 0.96,
-    squashY: 1.02,
+    hipX: -1, hipY: -12, torsoLean: 0, torsoTiltY: 1, headX: 0, headY: -27,
+    bKneeX: -5, bKneeY: -6, bFootX: -6, bFootY: 0,
+    fKneeX: 5, fKneeY: -6, fFootX: 6, fFootY: 0,
+    bHandX: 6, bHandY: -24, fHandX: 10, fHandY: -25,
+    gunStyle: 'pistol', barrelAngle: 'up', squashX: 0.98, squashY: 1.0,
   },
   hit: {
-    leanX: -4,
-    bobY: -1,
-    headTiltX: -4,
-    headTiltY: -1,
-    frontArmX: 4,
-    frontArmY: -14,
-    backArmX: -5,
-    backArmY: -11,
-    barrelLen: 3,
-    barrelThick: 2,
-    barrelAngle: 'up',
-    stanceSpread: 4,
-    squashX: 0.88,
-    squashY: 1.1,
+    hipX: -4, hipY: -13, torsoLean: -5, torsoTiltY: 0, headX: -9, headY: -29,
+    bKneeX: -8, bKneeY: -7, bFootX: -8, bFootY: 0,
+    fKneeX: 4, fKneeY: -7, fFootX: 6, fFootY: 0,
+    bHandX: -10, bHandY: -25, fHandX: 7, fHandY: -27,
+    gunStyle: 'pistol', barrelAngle: 'up', squashX: 0.92, squashY: 1.06,
   },
   ko: {
-    leanX: -6,
-    bobY: 11,
-    headTiltX: -7,
-    headTiltY: 9,
-    frontArmX: 2,
-    frontArmY: -3,
-    backArmX: -8,
-    backArmY: -4,
-    barrelLen: 2,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 6,
-    squashX: 1.25,
-    squashY: 0.65,
+    hipX: -6, hipY: -8, torsoLean: -6, torsoTiltY: 4, headX: -12, headY: -18,
+    bKneeX: -9, bKneeY: -4, bFootX: -10, bFootY: 0,
+    fKneeX: 5, fKneeY: -4, fFootX: 8, fFootY: 0,
+    bHandX: -12, bHandY: -12, fHandX: 4, fHandY: -10,
+    gunStyle: 'none', barrelAngle: 'flat', squashX: 1.1, squashY: 0.84,
   },
-  // Attacker signature KO poses
+  // === Attacker Signature KO Poses ===
   upper_crouch: {
-    leanX: 2,
-    bobY: 5,
-    headTiltX: 2,
-    headTiltY: 3,
-    frontArmX: 5,
-    frontArmY: -4,
-    backArmX: -2,
-    backArmY: -6,
-    barrelLen: 5,
-    barrelThick: 3,
-    barrelAngle: 'up',
-    stanceSpread: 5,
-    squashX: 1.18,
-    squashY: 0.78,
+    hipX: 2, hipY: -8, torsoLean: 4, torsoTiltY: 4, headX: 7, headY: -20,
+    bKneeX: -6, bKneeY: -4, bFootX: -9, bFootY: 0,
+    fKneeX: 9, fKneeY: -4, fFootX: 9, fFootY: 0,
+    bHandX: -2, bHandY: -15, fHandX: 8, fHandY: -12,
+    gunStyle: 'shotgun', barrelAngle: 'up', squashX: 1.12, squashY: 0.86,
   },
   upper_jump: {
-    leanX: 5,
-    bobY: -5,
-    headTiltX: 3,
-    headTiltY: -4,
-    frontArmX: 11,
-    frontArmY: -22,
-    backArmX: -3,
-    backArmY: -7,
-    barrelLen: 7,
-    barrelThick: 3,
-    barrelAngle: 'up',
-    stanceSpread: 2,
-    squashX: 0.86,
-    squashY: 1.2,
+    hipX: 4, hipY: -18, torsoLean: 2, torsoTiltY: -4, headX: 5, headY: -36,
+    bKneeX: -3, bKneeY: -8, bFootX: -5, bFootY: -2,
+    fKneeX: 9, fKneeY: -14, fFootX: 7, fFootY: -7, // Shoryuken raised knee!
+    bHandX: -4, bHandY: -22, fHandX: 13, fHandY: -41,
+    gunStyle: 'shotgun', barrelAngle: 'up', squashX: 0.92, squashY: 1.12,
   },
   upper_land: {
-    leanX: 1,
-    bobY: 2,
-    headTiltX: 1,
-    headTiltY: 0,
-    frontArmX: 8,
-    frontArmY: -14,
-    backArmX: -2,
-    backArmY: -8,
-    barrelLen: 5,
-    barrelThick: 3,
-    barrelAngle: 'up',
-    stanceSpread: 4,
-    squashX: 1.06,
-    squashY: 0.94,
+    hipX: 1, hipY: -11, torsoLean: 2, torsoTiltY: 1, headX: 3, headY: -26,
+    bKneeX: -6, bKneeY: -5, bFootX: -8, bFootY: 0,
+    fKneeX: 7, fKneeY: -5, fFootX: 8, fFootY: 0,
+    bHandX: -3, bHandY: -18, fHandX: 12, fHandY: -27,
+    gunStyle: 'shotgun', barrelAngle: 'up', squashX: 1.04, squashY: 0.96,
   },
   sniper_kneel: {
-    leanX: 3,
-    bobY: 4,
-    headTiltX: 3,
-    headTiltY: 3,
-    frontArmX: 16,
-    frontArmY: -10,
-    backArmX: 4,
-    backArmY: -10,
-    barrelLen: 12,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 6,
-    squashX: 1.1,
-    squashY: 0.86,
+    hipX: 2, hipY: -9, torsoLean: 5, torsoTiltY: 3, headX: 8, headY: -22,
+    bKneeX: -5, bKneeY: -2, bFootX: -10, bFootY: 0, // Back knee down!
+    fKneeX: 8, fKneeY: -6, fFootX: 9, fFootY: 0,
+    bHandX: 8, bHandY: -19, fHandX: 21, fHandY: -20,
+    gunStyle: 'sniper', barrelAngle: 'flat', squashX: 1.06, squashY: 0.92,
   },
   hook_left: {
-    leanX: 4,
-    bobY: 0,
-    headTiltX: 2,
-    headTiltY: 0,
-    frontArmX: 14,
-    frontArmY: -13,
-    backArmX: -3,
-    backArmY: -9,
-    barrelLen: 6,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 5,
-    squashX: 1.1,
-    squashY: 0.94,
+    hipX: 4, hipY: -13, torsoLean: 5, torsoTiltY: 0, headX: 7, headY: -28,
+    bKneeX: -4, bKneeY: -7, bFootX: -9, bFootY: 0,
+    fKneeX: 9, fKneeY: -7, fFootX: 10, fFootY: 0,
+    bHandX: -4, bHandY: -20, fHandX: 20, fHandY: -26,
+    gunStyle: 'smg', barrelAngle: 'flat', squashX: 1.06, squashY: 0.96,
   },
   hook_right: {
-    leanX: 5,
-    bobY: -1,
-    headTiltX: 3,
-    headTiltY: 0,
-    frontArmX: 15,
-    frontArmY: -10,
-    backArmX: 9,
-    backArmY: -14,
-    barrelLen: 7,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 6,
-    squashX: 1.14,
-    squashY: 0.92,
+    hipX: 5, hipY: -13, torsoLean: 6, torsoTiltY: 0, headX: 8, headY: -28,
+    bKneeX: -3, bKneeY: -7, bFootX: -9, bFootY: 0,
+    fKneeX: 10, fKneeY: -7, fFootX: 11, fFootY: 0,
+    bHandX: 14, bHandY: -26, fHandX: 22, fHandY: -21,
+    gunStyle: 'smg', barrelAngle: 'flat', squashX: 1.08, squashY: 0.94,
   },
   cool_turn: {
-    leanX: -2,
-    bobY: 0,
-    headTiltX: -2,
-    headTiltY: 0,
-    frontArmX: -3,
-    frontArmY: -4,
-    backArmX: -6,
-    backArmY: -5,
-    barrelLen: 4,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 3,
-    squashX: 0.98,
-    squashY: 1.02,
+    hipX: -2, hipY: -13, torsoLean: -2, torsoTiltY: 0, headX: -3, headY: -29,
+    bKneeX: -6, bKneeY: -7, bFootX: -6, bFootY: 0,
+    fKneeX: 4, fKneeY: -7, fFootX: 5, fFootY: 0,
+    bHandX: -9, bHandY: -14, fHandX: -3, fHandY: -13,
+    gunStyle: 'pistol', barrelAngle: 'low', squashX: 0.98, squashY: 1.02,
   },
-  // Victim dedicated KO sequence poses
+  // === Victim Dedicated KO Poses ===
   ko_chin_snap: {
-    leanX: -6,
-    bobY: -3,
-    headTiltX: -6,
-    headTiltY: -5,
-    frontArmX: 5,
-    frontArmY: -17,
-    backArmX: -7,
-    backArmY: -15,
-    barrelLen: 3,
-    barrelThick: 2,
-    barrelAngle: 'up',
-    stanceSpread: 5,
-    squashX: 0.84,
-    squashY: 1.18,
+    hipX: -5, hipY: -14, torsoLean: -6, torsoTiltY: -1, headX: -11, headY: -33,
+    bKneeX: -8, bKneeY: -7, bFootX: -9, bFootY: 0,
+    fKneeX: 4, fKneeY: -7, fFootX: 7, fFootY: 0,
+    bHandX: -12, bHandY: -28, fHandX: 7, fHandY: -30,
+    gunStyle: 'none', barrelAngle: 'up', squashX: 0.9, squashY: 1.1,
   },
   ko_air_up: {
-    leanX: -4,
-    bobY: -4,
-    headTiltX: -5,
-    headTiltY: -3,
-    frontArmX: 6,
-    frontArmY: -10,
-    backArmX: -7,
-    backArmY: -9,
-    barrelLen: 2,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 2,
-    squashX: 0.9,
-    squashY: 1.12,
+    hipX: 0, hipY: -14, torsoLean: 0, torsoTiltY: 0, headX: 0, headY: -30,
+    bKneeX: 0, bKneeY: 0, bFootX: 0, bFootY: 0,
+    fKneeX: 0, fKneeY: 0, fFootX: 0, fFootY: 0,
+    bHandX: 0, bHandY: 0, fHandX: 0, fHandY: 0,
+    gunStyle: 'none', barrelAngle: 'low', squashX: 1, squashY: 1,
   },
   ko_air_apex: {
-    leanX: -3,
-    bobY: 0,
-    headTiltX: -6,
-    headTiltY: 1,
-    frontArmX: 5,
-    frontArmY: -6,
-    backArmX: -7,
-    backArmY: -6,
-    barrelLen: 2,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 5,
-    squashX: 1.15,
-    squashY: 0.85,
+    hipX: 0, hipY: -14, torsoLean: 0, torsoTiltY: 0, headX: 0, headY: -30,
+    bKneeX: 0, bKneeY: 0, bFootX: 0, bFootY: 0,
+    fKneeX: 0, fKneeY: 0, fFootX: 0, fFootY: 0,
+    bHandX: 0, bHandY: 0, fHandX: 0, fHandY: 0,
+    gunStyle: 'none', barrelAngle: 'low', squashX: 1, squashY: 1,
   },
   ko_crumple: {
-    leanX: -6,
-    bobY: 3,
-    headTiltX: 3,
-    headTiltY: 4,
-    frontArmX: 2,
-    frontArmY: -8,
-    backArmX: -3,
-    backArmY: -7,
-    barrelLen: 2,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 4,
-    squashX: 0.92,
-    squashY: 0.9,
+    hipX: -6, hipY: -12, torsoLean: 3, torsoTiltY: 3, headX: 4, headY: -23,
+    bKneeX: -7, bKneeY: -6, bFootX: -6, bFootY: 0,
+    fKneeX: 3, fKneeY: -6, fFootX: 4, fFootY: 0,
+    bHandX: -1, bHandY: -15, fHandX: 6, fHandY: -16,
+    gunStyle: 'none', barrelAngle: 'low', squashX: 0.96, squashY: 0.92,
   },
   ko_stagger_l: {
-    leanX: -5,
-    bobY: 0,
-    headTiltX: -5,
-    headTiltY: -2,
-    frontArmX: 6,
-    frontArmY: -14,
-    backArmX: -6,
-    backArmY: -12,
-    barrelLen: 3,
-    barrelThick: 2,
-    barrelAngle: 'up',
-    stanceSpread: 5,
-    squashX: 0.9,
-    squashY: 1.06,
+    hipX: -5, hipY: -13, torsoLean: -5, torsoTiltY: 0, headX: -10, headY: -29,
+    bKneeX: -8, bKneeY: -7, bFootX: -9, bFootY: 0,
+    fKneeX: 5, fKneeY: -7, fFootX: 7, fFootY: 0,
+    bHandX: -11, bHandY: -24, fHandX: 8, fHandY: -26,
+    gunStyle: 'none', barrelAngle: 'up', squashX: 0.94, squashY: 1.04,
   },
   ko_stagger_r: {
-    leanX: -3,
-    bobY: 2,
-    headTiltX: 3,
-    headTiltY: 1,
-    frontArmX: -2,
-    frontArmY: -12,
-    backArmX: 6,
-    backArmY: -15,
-    barrelLen: 3,
-    barrelThick: 2,
-    barrelAngle: 'up',
-    stanceSpread: 6,
-    squashX: 1.06,
-    squashY: 0.94,
+    hipX: -2, hipY: -12, torsoLean: 4, torsoTiltY: 1, headX: 6, headY: -27,
+    bKneeX: -6, bKneeY: -6, bFootX: -8, bFootY: 0,
+    fKneeX: 6, fKneeY: -6, fFootX: 9, fFootY: 0,
+    bHandX: -7, bHandY: -25, fHandX: 11, fHandY: -22,
+    gunStyle: 'none', barrelAngle: 'up', squashX: 1.04, squashY: 0.96,
   },
   ko_kneel: {
-    leanX: -2,
-    bobY: 7,
-    headTiltX: 3,
-    headTiltY: 6,
-    frontArmX: 4,
-    frontArmY: -3,
-    backArmX: -4,
-    backArmY: -4,
-    barrelLen: 2,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 4,
-    squashX: 1.08,
-    squashY: 0.82,
+    hipX: -3, hipY: -6, torsoLean: 3, torsoTiltY: 3, headX: 5, headY: -17,
+    bKneeX: -4, bKneeY: -1, bFootX: -10, bFootY: 0,
+    fKneeX: 3, fKneeY: -1, fFootX: -4, fFootY: 0,
+    bHandX: -3, bHandY: -7, fHandX: 8, fHandY: -6,
+    gunStyle: 'none', barrelAngle: 'low', squashX: 1.06, squashY: 0.88,
   },
   ko_frozen: {
-    leanX: -2,
-    bobY: 0,
-    headTiltX: -1,
-    headTiltY: 1,
-    frontArmX: 5,
-    frontArmY: -7,
-    backArmX: -2,
-    backArmY: -7,
-    barrelLen: 3,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 3,
-    squashX: 0.98,
-    squashY: 1.01,
+    hipX: -2, hipY: -13, torsoLean: -1, torsoTiltY: 0, headX: -2, headY: -28,
+    bKneeX: -5, bKneeY: -7, bFootX: -6, bFootY: 0,
+    fKneeX: 5, fKneeY: -7, fFootX: 6, fFootY: 0,
+    bHandX: -4, bHandY: -15, fHandX: 6, fHandY: -15,
+    gunStyle: 'none', barrelAngle: 'low', squashX: 0.98, squashY: 1.01,
   },
   ko_standing_ko: {
-    leanX: -3,
-    bobY: 0,
-    headTiltX: -5,
-    headTiltY: -4,
-    frontArmX: 2,
-    frontArmY: -3,
-    backArmX: -4,
-    backArmY: -4,
-    barrelLen: 2,
-    barrelThick: 2,
-    barrelAngle: 'low',
-    stanceSpread: 3,
-    squashX: 0.96,
-    squashY: 1.04,
+    hipX: -3, hipY: -13, torsoLean: -4, torsoTiltY: 0, headX: -9, headY: -31,
+    bKneeX: -5, bKneeY: -7, bFootX: -6, bFootY: 0,
+    fKneeX: 5, fKneeY: -7, fFootX: 6, fFootY: 0,
+    bHandX: -7, bHandY: -11, fHandX: 2, fHandY: -10,
+    gunStyle: 'none', barrelAngle: 'low', squashX: 0.96, squashY: 1.03,
   },
   ko_spin_back: {
-    leanX: 0,
-    bobY: -2,
-    headTiltX: 0,
-    headTiltY: -2,
-    frontArmX: -7,
-    frontArmY: -12,
-    backArmX: 7,
-    backArmY: -10,
-    barrelLen: 2,
-    barrelThick: 2,
-    barrelAngle: 'flat',
-    stanceSpread: 4,
-    squashX: 0.94,
-    squashY: 1.04,
+    hipX: 0, hipY: -14, torsoLean: 0, torsoTiltY: 0, headX: 0, headY: -30,
+    bKneeX: -6, bKneeY: -7, bFootX: -8, bFootY: 0,
+    fKneeX: 6, fKneeY: -7, fFootX: 8, fFootY: 0,
+    bHandX: -12, bHandY: -22, fHandX: 12, fHandY: -20,
+    gunStyle: 'none', barrelAngle: 'flat', squashX: 0.96, squashY: 1.03,
   },
   ko_down: {
-    leanX: 0,
-    bobY: 0,
-    headTiltX: 0,
-    headTiltY: 0,
-    frontArmX: 0,
-    frontArmY: 0,
-    backArmX: 0,
-    backArmY: 0,
-    barrelLen: 0,
-    barrelThick: 0,
-    barrelAngle: 'flat',
-    stanceSpread: 0,
-    squashX: 1,
-    squashY: 1,
+    hipX: 0, hipY: 0, torsoLean: 0, torsoTiltY: 0, headX: 0, headY: 0,
+    bKneeX: 0, bKneeY: 0, bFootX: 0, bFootY: 0,
+    fKneeX: 0, fKneeY: 0, fFootX: 0, fFootY: 0,
+    bHandX: 0, bHandY: 0, fHandX: 0, fHandY: 0,
+    gunStyle: 'none', barrelAngle: 'flat', squashX: 1, squashY: 1,
   },
 };
 
 function pxRect(
   ctx: CanvasRenderingContext2D,
-  ox: number,
-  oy: number,
   px: number,
   x: number,
   y: number,
@@ -644,18 +452,11 @@ function pxRect(
   color: string,
 ): void {
   ctx.fillStyle = color;
-  ctx.fillRect(
-    Math.round(ox + x * px),
-    Math.round(oy + y * px),
-    Math.round(w * px),
-    Math.round(h * px),
-  );
+  ctx.fillRect(Math.round(x * px), Math.round(y * px), Math.round(w * px), Math.round(h * px));
 }
 
-function outlinedBox(
+function box3(
   ctx: CanvasRenderingContext2D,
-  ox: number,
-  oy: number,
   px: number,
   x: number,
   y: number,
@@ -663,12 +464,52 @@ function outlinedBox(
   h: number,
   fill: string,
   ink: string,
-  highlight?: string,
+  hi?: string,
+  dark?: string,
 ): void {
-  pxRect(ctx, ox, oy, px, x - 1, y - 1, w + 2, h + 2, ink);
-  pxRect(ctx, ox, oy, px, x, y, w, h, fill);
-  if (highlight && w >= 2 && h >= 2) {
-    pxRect(ctx, ox, oy, px, x, y, w, 1, highlight);
+  pxRect(ctx, px, x - 1, y - 1, w + 2, h + 2, ink);
+  pxRect(ctx, px, x, y, w, h, fill);
+  if (hi && w >= 2 && h >= 2) {
+    pxRect(ctx, px, x, y, w, 1, hi);
+  }
+  if (dark && w >= 2 && h >= 3) {
+    pxRect(ctx, px, x, y + h - 1, w, 1, dark);
+  }
+}
+
+/**
+ * Draws an articulated pixel limb between two joints with crisp 1px ink outline + 2-tone shading.
+ */
+function pxLimb(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  thickness: number,
+  fill: string,
+  ink: string,
+  hi?: string,
+): void {
+  const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1)));
+  const half = Math.floor(thickness / 2);
+  // Pass 1: ink outline
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = Math.round(x1 + (x2 - x1) * t);
+    const cy = Math.round(y1 + (y2 - y1) * t);
+    pxRect(ctx, px, cx - half - 1, cy - half - 1, thickness + 2, thickness + 2, ink);
+  }
+  // Pass 2: inner fill + top highlight
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const cx = Math.round(x1 + (x2 - x1) * t);
+    const cy = Math.round(y1 + (y2 - y1) * t);
+    pxRect(ctx, px, cx - half, cy - half, thickness, thickness, fill);
+    if (hi && thickness >= 3) {
+      pxRect(ctx, px, cx - half, cy - half, thickness, 1, hi);
+    }
   }
 }
 
@@ -678,25 +519,27 @@ export function drawKoProp(
   x: number,
   y: number,
   rot: number,
-  px = 3,
+  px = 2,
 ): void {
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.rotate(rot);
-  const ink = '#120d14';
+  const ink = '#0d0910';
 
   if (kind === 'spartan_helm') {
-    outlinedBox(ctx, 0, 0, px, -4, -3, 8, 5, '#d97706', ink, '#fde68a');
-    outlinedBox(ctx, 0, 0, px, -5, -7, 8, 4, '#991b1b', ink, '#f87171');
-    pxRect(ctx, 0, 0, px, 0, -1, 3, 2, ink);
+    box3(ctx, px, -6, -4, 12, 8, '#d97706', ink, '#fde68a', '#92400e');
+    box3(ctx, px, -8, -10, 13, 6, '#b91c1c', ink, '#f87171', '#7f1d1d');
+    pxRect(ctx, px, 1, -1, 4, 3, ink); // T-visor
   } else if (kind === 'samurai_kasa') {
-    outlinedBox(ctx, 0, 0, px, -7, -1, 14, 3, '#92400e', ink, '#fcd34d');
-    outlinedBox(ctx, 0, 0, px, -4, -3, 8, 2, '#92400e', ink, '#fde68a');
+    box3(ctx, px, -11, -1, 22, 4, '#92400e', ink, '#fcd34d', '#78350f');
+    box3(ctx, px, -7, -4, 14, 3, '#b45309', ink, '#fde68a', '#78350f');
+    pxRect(ctx, px, -3, -6, 6, 2, '#92400e');
   } else if (kind === 'king_crown') {
-    outlinedBox(ctx, 0, 0, px, -4, -3, 8, 4, '#f5b82e', ink, '#fef08a');
-    pxRect(ctx, 0, 0, px, -3, -5, 2, 2, '#f5b82e');
-    pxRect(ctx, 0, 0, px, 1, -5, 2, 2, '#f5b82e');
-    pxRect(ctx, 0, 0, px, -1, -1, 2, 1, '#dc2626');
+    box3(ctx, px, -6, -4, 12, 6, '#f5b82e', ink, '#fef08a', '#b45309');
+    pxRect(ctx, px, -6, -7, 3, 3, '#f5b82e');
+    pxRect(ctx, px, -1, -8, 3, 4, '#fef08a');
+    pxRect(ctx, px, 3, -7, 3, 3, '#f5b82e');
+    pxRect(ctx, px, -1, -2, 3, 2, '#dc2626');
   }
   ctx.restore();
 }
@@ -709,57 +552,80 @@ function drawKoDownLayout(
   flashWhite: boolean,
   headgearOff: boolean,
 ): void {
-  const ink = flashWhite ? '#ffffff' : pal.ink;
-  const skin = flashWhite ? '#ffffff' : pal.skin;
-  const skinDark = flashWhite ? '#ffffff' : pal.skinDark;
-  const hair = flashWhite ? '#ffffff' : pal.hair;
-  const gear = flashWhite ? '#ffffff' : pal.gear;
-  const gearHi = flashWhite ? '#ffffff' : pal.gearHi;
-  const shorts = flashWhite ? '#ffffff' : pal.shorts;
-  const trim = flashWhite ? '#ffffff' : pal.trim;
-  const glove = flashWhite ? '#ffffff' : pal.glove;
-  const gloveHi = flashWhite ? '#ffffff' : pal.gloveHi;
-  const boots = flashWhite ? '#ffffff' : pal.boots;
+  const c = (col: string) => (flashWhite ? '#ffffff' : col);
+  const ink = c(pal.ink);
+  const skinHi = c(pal.skinHi);
+  const skin = c(pal.skin);
+  const skinDark = c(pal.skinDark);
+  const hair = c(pal.hair);
+  const hairHi = c(pal.hairHi);
+  const gearHi = c(pal.gearHi);
+  const gear = c(pal.gear);
+  const gearDark = c(pal.gearDark);
+  const shorts = c(pal.shorts);
+  const shortsDark = c(pal.shortsDark);
+  const trim = c(pal.trim);
+  const gloveHi = c(pal.gloveHi);
+  const glove = c(pal.glove);
+  const gloveDark = c(pal.gloveDark);
+  const boots = c(pal.boots);
+  const bootsDark = c(pal.bootsDark);
 
-  // Flat on the boxing canvas mat! Head on left (-11), torso center (-4), legs & boots right (+6..+13)
-  // Legs & boots stretched out
-  outlinedBox(ctx, 0, 0, px, 4, -5, 6, 3, skinDark, ink);
-  outlinedBox(ctx, 0, 0, px, 9, -6, 4, 4, boots, ink, trim);
-  outlinedBox(ctx, 0, 0, px, 5, -3, 5, 3, skin, ink);
-  outlinedBox(ctx, 0, 0, px, 10, -4, 4, 3, boots, ink, trim);
+  const isSpartan = spriteId === 'spartan';
+  const isSamurai = spriteId === 'samurai';
+  const isPhilosopher = spriteId === 'philosopher';
+  const isKing = spriteId === 'king';
+  const isPlayer = spriteId === 'player';
 
-  // Shorts / Lower outfit
-  outlinedBox(ctx, 0, 0, px, 0, -6, 6, 5, shorts, ink, trim);
+  // Stretched-out legs & laced boxing boots (right side: +5..+22)
+  pxLimb(ctx, px, 6, -5, 16, -6, 3, skinDark, ink);
+  box3(ctx, px, 15, -9, 6, 5, bootsDark, ink, boots, ink);
+  pxLimb(ctx, px, 6, -3, 17, -3, 4, skin, ink, skinHi);
+  box3(ctx, px, 16, -6, 6, 5, boots, ink, trim, bootsDark);
 
-  // Torso lying flat on back
-  const torsoCol = spriteId === 'spartan' ? gear : spriteId === 'samurai' || spriteId === 'philosopher' ? shorts : skin;
-  outlinedBox(ctx, 0, 0, px, -7, -6, 8, 5, torsoCol, ink, spriteId === 'spartan' ? gearHi : undefined);
+  // Shorts / Hakama / Toga
+  box3(ctx, px, -1, -8, 9, 7, shorts, ink, trim, shortsDark);
+  pxRect(ctx, px, 0, -8, 2, 7, trim);
 
-  // Arms sprawled limply
-  outlinedBox(ctx, 0, 0, px, -5, -9, 4, 3, glove, ink, gloveHi);
-  outlinedBox(ctx, 0, 0, px, -3, -2, 4, 3, glove, ink, gloveHi);
+  // Torso lying flat on back (-12..0)
+  const torsoCol = isSpartan ? gear : isSamurai || isPhilosopher ? shorts : skin;
+  const torsoHi = isSpartan ? gearHi : isSamurai || isPhilosopher ? trim : skinHi;
+  const torsoDk = isSpartan ? gearDark : isSamurai || isPhilosopher ? shortsDark : skinDark;
+  box3(ctx, px, -12, -8, 12, 7, torsoCol, ink, torsoHi, torsoDk);
+  if (!isSpartan && !isSamurai && !isPhilosopher) {
+    // Chest & ab shading on flat torso
+    pxRect(ctx, px, -8, -7, 1, 5, skinDark);
+    pxRect(ctx, px, -4, -6, 1, 4, skinDark);
+  }
+  if (isSamurai) pxRect(ctx, px, -3, -8, 3, 7, gear);
 
-  // Head resting flat on mat with X-eyes!
-  outlinedBox(ctx, 0, 0, px, -13, -6, 6, 5, skin, ink);
-  pxRect(ctx, 0, 0, px, -13, -2, 6, 1, skinDark);
-  // X knocked-out eye
-  pxRect(ctx, 0, 0, px, -11, -5, 1, 1, ink);
-  pxRect(ctx, 0, 0, px, -9, -5, 1, 1, ink);
-  pxRect(ctx, 0, 0, px, -10, -4, 1, 1, ink);
-  pxRect(ctx, 0, 0, px, -11, -3, 1, 1, ink);
-  pxRect(ctx, 0, 0, px, -9, -3, 1, 1, ink);
+  // Sprawled arms & gloves
+  pxLimb(ctx, px, -8, -8, -5, -12, 3, skin, ink, skinHi);
+  box3(ctx, px, -7, -14, 6, 5, glove, ink, gloveHi, gloveDark);
+  pxLimb(ctx, px, -6, -3, -2, -2, 3, skinDark, ink);
+  box3(ctx, px, -3, -4, 6, 4, glove, ink, gloveHi, gloveDark);
 
-  // Hair (headgear knocked off if boss prop detached!)
-  if (spriteId === 'philosopher') {
-    outlinedBox(ctx, 0, 0, px, -14, -7, 5, 2, hair, ink, '#ffffff');
-    outlinedBox(ctx, 0, 0, px, -9, -7, 4, 2, hair, ink, '#ffffff');
-  } else if (spriteId === 'player') {
-    outlinedBox(ctx, 0, 0, px, -14, -7, 5, 2, hair, ink);
-    pxRect(ctx, 0, 0, px, -13, -5, 2, 1, gear);
-  } else if (!headgearOff) {
-    outlinedBox(ctx, 0, 0, px, -14, -7, 5, 2, hair, ink);
+  // Head resting flat on mat (-21..-12) with X-knocked-out eye!
+  box3(ctx, px, -20, -9, 9, 8, skin, ink, skinHi, skinDark);
+  // Crisp X-eye
+  pxRect(ctx, px, -17, -7, 1, 1, ink);
+  pxRect(ctx, px, -15, -7, 1, 1, ink);
+  pxRect(ctx, px, -16, -6, 1, 1, ink);
+  pxRect(ctx, px, -17, -5, 1, 1, ink);
+  pxRect(ctx, px, -15, -5, 1, 1, ink);
+  // Open groggy mouth
+  pxRect(ctx, px, -14, -3, 2, 2, '#7f1d1d');
+
+  if (isPhilosopher) {
+    box3(ctx, px, -22, -10, 7, 4, hair, ink, hairHi);
+    box3(ctx, px, -14, -10, 5, 3, hair, ink, hairHi);
+  } else if (isPlayer) {
+    box3(ctx, px, -22, -10, 8, 4, hair, ink, hairHi);
+    pxRect(ctx, px, -20, -8, 3, 2, gear);
+  } else if (isKing && !headgearOff) {
+    box3(ctx, px, -22, -10, 6, 4, gear, ink, gearHi);
   } else {
-    pxRect(ctx, 0, 0, px, -13, -6, 2, 4, '#27202b');
+    box3(ctx, px, -21, -10, 5, 4, '#241c29', ink, '#3b3042');
   }
 }
 
@@ -772,61 +638,200 @@ function drawKoAirLayout(
   flashWhite: boolean,
   headgearOff: boolean,
 ): void {
-  const ink = flashWhite ? '#ffffff' : pal.ink;
-  const skin = flashWhite ? '#ffffff' : pal.skin;
-  const skinDark = flashWhite ? '#ffffff' : pal.skinDark;
-  const hair = flashWhite ? '#ffffff' : pal.hair;
-  const gear = flashWhite ? '#ffffff' : pal.gear;
-  const gearHi = flashWhite ? '#ffffff' : pal.gearHi;
-  const shorts = flashWhite ? '#ffffff' : pal.shorts;
-  const trim = flashWhite ? '#ffffff' : pal.trim;
-  const glove = flashWhite ? '#ffffff' : pal.glove;
-  const gloveHi = flashWhite ? '#ffffff' : pal.gloveHi;
-  const boots = flashWhite ? '#ffffff' : pal.boots;
-  const torsoCol = spriteId === 'spartan' ? gear : spriteId === 'samurai' || spriteId === 'philosopher' ? shorts : skin;
+  const c = (col: string) => (flashWhite ? '#ffffff' : col);
+  const ink = c(pal.ink);
+  const skinHi = c(pal.skinHi);
+  const skin = c(pal.skin);
+  const skinDark = c(pal.skinDark);
+  const hair = c(pal.hair);
+  const hairHi = c(pal.hairHi);
+  const gearHi = c(pal.gearHi);
+  const gear = c(pal.gear);
+  const gearDark = c(pal.gearDark);
+  const shorts = c(pal.shorts);
+  const shortsDark = c(pal.shortsDark);
+  const trim = c(pal.trim);
+  const gloveHi = c(pal.gloveHi);
+  const glove = c(pal.glove);
+  const gloveDark = c(pal.gloveDark);
+  const boots = c(pal.boots);
+  const bootsDark = c(pal.bootsDark);
+
+  const isSpartan = spriteId === 'spartan';
+  const isSamurai = spriteId === 'samurai';
+  const isPhilosopher = spriteId === 'philosopher';
+  const torsoCol = isSpartan ? gear : isSamurai || isPhilosopher ? shorts : skin;
+  const torsoHi = isSpartan ? gearHi : isSamurai || isPhilosopher ? trim : skinHi;
+  const torsoDk = isSpartan ? gearDark : isSamurai || isPhilosopher ? shortsDark : skinDark;
 
   if (pose === 'ko_air_up') {
-    // Shot upward: chest arched up, head snapped back, legs & arms dangling limply below!
-    outlinedBox(ctx, 0, 0, px, -3, -6, 3, 5, skinDark, ink);
-    outlinedBox(ctx, 0, 0, px, -4, -2, 4, 3, boots, ink, trim);
-    outlinedBox(ctx, 0, 0, px, 1, -7, 3, 5, skin, ink);
-    outlinedBox(ctx, 0, 0, px, 2, -3, 4, 3, boots, ink, trim);
+    // Launched skyward: chest arched up, head snapped back, legs & arms dangling below!
+    pxLimb(ctx, px, -3, -12, -5, -4, 3, skinDark, ink);
+    box3(ctx, px, -8, -5, 5, 4, bootsDark, ink, boots);
+    pxLimb(ctx, px, 3, -12, 5, -3, 3, skin, ink, skinHi);
+    box3(ctx, px, 3, -4, 5, 4, boots, ink, trim, bootsDark);
 
-    outlinedBox(ctx, 0, 0, px, -4, -11, 8, 5, shorts, ink, trim);
-    outlinedBox(ctx, 0, 0, px, -5, -18, 8, 8, torsoCol, ink, spriteId === 'spartan' ? gearHi : undefined);
+    box3(ctx, px, -6, -18, 12, 7, shorts, ink, trim, shortsDark);
+    box3(ctx, px, -7, -28, 12, 11, torsoCol, ink, torsoHi, torsoDk);
 
-    // Dangling arms flailing outward
-    outlinedBox(ctx, 0, 0, px, 4, -14, 4, 4, glove, ink, gloveHi);
-    outlinedBox(ctx, 0, 0, px, -9, -15, 4, 4, glove, ink, gloveHi);
+    // Arms flailing limply downward/outward
+    pxLimb(ctx, px, -7, -24, -13, -17, 3, skinDark, ink);
+    box3(ctx, px, -16, -19, 6, 5, glove, ink, gloveHi, gloveDark);
+    pxLimb(ctx, px, 5, -24, 11, -18, 3, skin, ink, skinHi);
+    box3(ctx, px, 9, -20, 6, 5, glove, ink, gloveHi, gloveDark);
 
-    // Head snapped violently backward (chin pointed skyward!)
-    outlinedBox(ctx, 0, 0, px, -8, -24, 6, 6, skin, ink);
-    pxRect(ctx, 0, 0, px, -8, -20, 6, 2, skinDark);
-    // Wide shocked eye
-    pxRect(ctx, 0, 0, px, -4, -22, 2, 2, '#ffffff');
-    pxRect(ctx, 0, 0, px, -3, -22, 1, 1, ink);
-    if (!headgearOff && spriteId === 'philosopher') {
-      outlinedBox(ctx, 0, 0, px, -9, -25, 6, 3, hair, ink, '#ffffff');
+    // Head violently snapped backward (chin pointed skyward!)
+    box3(ctx, px, -11, -37, 9, 9, skin, ink, skinHi, skinDark);
+    pxRect(ctx, px, -5, -34, 3, 3, '#ffffff'); // wide shocked eye
+    pxRect(ctx, px, -4, -34, 1, 1, ink);
+    pxRect(ctx, px, -5, -30, 3, 2, '#7f1d1d'); // shouting mouth
+    if (!headgearOff && isPhilosopher) {
+      box3(ctx, px, -12, -39, 9, 4, hair, ink, hairHi);
+    } else if (spriteId === 'player') {
+      box3(ctx, px, -13, -39, 9, 4, hair, ink, hairHi);
+      pxRect(ctx, px, -11, -36, 8, 2, gear);
     }
   } else {
-    // Apex zero-G arch: torso horizontal belly-up, head drooping left, legs drooping right!
-    outlinedBox(ctx, 0, 0, px, 5, -10, 5, 4, skinDark, ink);
-    outlinedBox(ctx, 0, 0, px, 9, -7, 4, 4, boots, ink, trim);
-    outlinedBox(ctx, 0, 0, px, 4, -8, 5, 3, skin, ink);
+    // Zero-G Apex Arch: horizontal belly-up hang, head drooping left, legs drooping right!
+    pxLimb(ctx, px, 6, -17, 13, -11, 3, skinDark, ink);
+    box3(ctx, px, 12, -12, 6, 5, bootsDark, ink, boots);
+    pxLimb(ctx, px, 5, -15, 11, -9, 4, skin, ink, skinHi);
+    box3(ctx, px, 10, -10, 6, 5, boots, ink, trim, bootsDark);
 
-    outlinedBox(ctx, 0, 0, px, 0, -14, 6, 5, shorts, ink, trim);
-    outlinedBox(ctx, 0, 0, px, -7, -15, 8, 6, torsoCol, ink, spriteId === 'spartan' ? gearHi : undefined);
+    box3(ctx, px, -1, -22, 9, 8, shorts, ink, trim, shortsDark);
+    box3(ctx, px, -11, -23, 12, 9, torsoCol, ink, torsoHi, torsoDk);
 
-    // Arms hanging straight down in slow motion!
-    outlinedBox(ctx, 0, 0, px, -4, -8, 4, 4, glove, ink, gloveHi);
-    outlinedBox(ctx, 0, 0, px, 1, -7, 4, 4, glove, ink, gloveHi);
+    // Arms hanging limp straight down in slow motion!
+    pxLimb(ctx, px, -7, -15, -8, -8, 3, skin, ink, skinHi);
+    box3(ctx, px, -10, -9, 6, 5, glove, ink, gloveHi, gloveDark);
+    pxLimb(ctx, px, 0, -15, 2, -8, 3, skinDark, ink);
+    box3(ctx, px, 0, -9, 6, 5, glove, ink, gloveHi, gloveDark);
 
-    // Head drooping down on left side
-    outlinedBox(ctx, 0, 0, px, -13, -12, 6, 6, skin, ink);
-    pxRect(ctx, 0, 0, px, -11, -10, 2, 1, ink);
-    if (!headgearOff && spriteId === 'philosopher') {
-      outlinedBox(ctx, 0, 0, px, -14, -13, 5, 2, hair, ink, '#ffffff');
+    // Head drooping down on left
+    box3(ctx, px, -19, -19, 9, 8, skin, ink, skinHi, skinDark);
+    pxRect(ctx, px, -16, -16, 3, 1, ink); // closed dizzy eye
+    if (spriteId === 'player') {
+      box3(ctx, px, -21, -20, 7, 4, hair, ink, hairHi);
+      pxRect(ctx, px, -19, -18, 4, 2, gear);
+    } else if (isPhilosopher) {
+      box3(ctx, px, -20, -21, 8, 4, hair, ink, hairHi);
     }
+  }
+}
+
+function drawWeaponGlove(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  x: number,
+  y: number,
+  cfg: ArticulatedPose,
+  pose: FighterPose,
+  spriteId: FighterSpriteId,
+  pal: FighterPalette,
+  flashWhite: boolean,
+  isFront: boolean,
+): void {
+  const c = (col: string) => (flashWhite ? '#ffffff' : col);
+  const ink = c(pal.ink);
+  const gloveHi = c(pal.gloveHi);
+  const glove = c(pal.glove);
+  const gloveDark = c(pal.gloveDark);
+  const steelHi = c(pal.steelHi);
+  const steel = c(pal.steel);
+  const steelDark = c(pal.steelDark);
+  const gearHi = c(pal.gearHi);
+  const gear = c(pal.gear);
+  const gearDark = c(pal.gearDark);
+
+  if (spriteId === 'philosopher') {
+    // Bare martial arts palm + glowing zen qi aura!
+    box3(ctx, px, x - 3, y - 3, 6, 5, c(pal.skin), ink, c(pal.skinHi), c(pal.skinDark));
+    if (isFront && pose !== 'idle_a' && pose !== 'idle_b' && !pose.startsWith('ko_')) {
+      pxRect(ctx, px, x + 3, y - 3, 2, 5, gear);
+      pxRect(ctx, px, x + 4, y - 2, 1, 3, gearHi);
+    }
+    return;
+  }
+
+  if (spriteId === 'spartan') {
+    box3(ctx, px, x - 3, y - 3, 6, 5, glove, ink, gloveHi, gloveDark);
+    if (isFront && !pose.startsWith('ko_')) {
+      // Bronze Spear
+      const spearLen = pose === 'jab' || pose === 'cross' ? 24 : 16;
+      box3(ctx, px, x - 5, y - 1, spearLen, 2, '#78350f', ink, '#b45309');
+      box3(ctx, px, x + spearLen - 5, y - 2, 6, 4, steel, ink, steelHi, steelDark);
+      // Circular Hoplon Shield with crimson lambda crest!
+      const sx = pose === 'guard' ? x + 2 : x - 2;
+      const sy = pose === 'guard' ? y - 8 : y - 6;
+      box3(ctx, px, sx, sy, 6, 16, gear, ink, gearHi, gearDark);
+      pxRect(ctx, px, sx + 2, sy + 5, 2, 6, '#991b1b');
+      pxRect(ctx, px, sx + 1, sy + 2, 4, 1, gearHi);
+    }
+    return;
+  }
+
+  if (spriteId === 'samurai') {
+    box3(ctx, px, x - 3, y - 3, 5, 5, glove, ink, gloveHi, gloveDark);
+    if (!isFront || pose.startsWith('ko_')) return;
+    if (
+      pose === 'guard' ||
+      pose === 'windup' ||
+      pose === 'idle_a' ||
+      pose === 'idle_b' ||
+      pose === 'upper_crouch'
+    ) {
+      // Sheathed katana at waist
+      box3(ctx, px, -6, -15, 16, 3, '#111827', ink, gear, '#020617');
+      pxRect(ctx, px, 7, -16, 2, 5, '#f5b82e'); // tsuba guard
+    } else if (pose === 'upper' || pose === 'upper_jump' || pose === 'upper_land') {
+      // Sky Cleave upward blade!
+      box3(ctx, px, x, y - 18, 4, 18, steel, ink, steelHi, steelDark);
+      pxRect(ctx, px, x + 2, y - 18, 1, 17, '#ffffff');
+      pxRect(ctx, px, x - 1, y - 1, 6, 2, '#f5b82e');
+    } else {
+      // Horizontal Iaido Flash blade!
+      box3(ctx, px, x + 2, y - 1, 22, 3, steel, ink, steelHi, steelDark);
+      pxRect(ctx, px, x + 3, y - 1, 20, 1, '#ffffff');
+      pxRect(ctx, px, x + 1, y - 3, 2, 6, '#f5b82e');
+    }
+    return;
+  }
+
+  // Gun-Glove Boxers (Player / Rookie / Magnum King) — distinct weapon attachments!
+  const isKing = spriteId === 'king';
+  const gw = isKing ? 9 : 7;
+  const gh = isKing ? 7 : 6;
+  // White/gold cuff bandage + thick 3-tone boxing glove!
+  box3(ctx, px, x - 4, y - 2, 3, gh - 1, '#e2e8f0', ink, '#ffffff', '#94a3b8');
+  box3(ctx, px, x - 2, y - 3, gw, gh, glove, ink, gloveHi, gloveDark);
+  pxRect(ctx, px, x, y - 2, gw - 3, 2, gloveHi);
+
+  if (!isFront || cfg.gunStyle === 'none') return;
+
+  if (cfg.gunStyle === 'shotgun' || cfg.barrelAngle === 'up') {
+    // Heavy double-barrel shotgun muzzle pointing UP!
+    box3(ctx, px, x + 1, y - 11, 5, 8, steel, ink, steelHi, steelDark);
+    pxRect(ctx, px, x + 2, y - 10, 1, 6, '#f97316'); // hot vent!
+  } else if (cfg.gunStyle === 'sniper') {
+    // Long sniper barrel + scope on top!
+    const bLen = isKing ? 15 : 13;
+    box3(ctx, px, x + gw - 2, y - 1, bLen, 3, steel, ink, steelHi, steelDark);
+    box3(ctx, px, x + gw, y - 4, 6, 2, '#38bdf8', ink, '#e0f2fe'); // scope
+    pxRect(ctx, px, x + gw - 2 + bLen - 1, y - 1, 2, 3, '#38bdf8');
+  } else if (cfg.gunStyle === 'smg') {
+    // Compact SMG barrel + vertical extended mag!
+    box3(ctx, px, x + gw - 2, y - 1, 9, 3, steel, ink, steelHi, steelDark);
+    box3(ctx, px, x + gw + 1, y + 2, 3, 5, steelDark, ink, steel); // magazine
+    pxRect(ctx, px, x + gw + 6, y - 1, 2, 3, '#a78bfa');
+  } else {
+    // Classic Pistol slide mounted on knuckles!
+    const bLen = isKing ? 10 : 7;
+    box3(ctx, px, x + gw - 2, y - 1, bLen, 3, steel, ink, steelHi, steelDark);
+    pxRect(ctx, px, x + gw - 2 + bLen - 1, y - 1, 1, 3, '#fef08a');
+  }
+
+  if (pose === 'guard') {
+    box3(ctx, px, x + gw - 1, y - 9, 4, 17, steel, ink, steelHi, steelDark);
   }
 }
 
@@ -845,8 +850,11 @@ export function drawFighterSprite(
   headgearOff = false,
   scaleXMult = 1,
 ): void {
+  // High-density unit size: scale relative to legacy pixelSize (legacy 3 -> high-density 2)
+  const px = Math.max(1.5, (pixelSize * 2) / 3);
   const pal = PALETTES[spriteId];
   const cfg = POSES[pose];
+
   const isSpartan = spriteId === 'spartan';
   const isSamurai = spriteId === 'samurai';
   const isPhilosopher = spriteId === 'philosopher';
@@ -861,13 +869,13 @@ export function drawFighterSprite(
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = `rgba(0, 0, 0, ${0.48 * shadowScale})`;
-  const shadowBase = pose === 'ko_down' ? 24 : isKing || isSpartan ? 17 : 14;
-  const shadowW = Math.round(shadowBase * pixelSize * shadowScale);
+  const shadowBase = pose === 'ko_down' ? 38 : isKing || isSpartan ? 26 : 22;
+  const shadowW = Math.round(shadowBase * px * shadowScale);
   ctx.fillRect(
     Math.round(centerX - shadowW / 2),
-    Math.round(shadowY - pixelSize),
+    Math.round(shadowY - px * 1.4),
     shadowW,
-    Math.round(pixelSize * 2.2),
+    Math.round(px * 3),
   );
   ctx.restore();
 
@@ -883,264 +891,211 @@ export function drawFighterSprite(
     ctx.translate(Math.round(centerX), Math.round(footY));
     if (facingLeft) ctx.scale(-1, 1);
     if (pose === 'ko_down') {
-      drawKoDownLayout(ctx, pixelSize, pal, spriteId, flashWhite, headgearOff);
+      drawKoDownLayout(ctx, px, pal, spriteId, flashWhite, headgearOff);
     } else {
-      drawKoAirLayout(ctx, pixelSize, pal, spriteId, pose, flashWhite, headgearOff);
+      drawKoAirLayout(ctx, px, pal, spriteId, pose, flashWhite, headgearOff);
     }
     ctx.restore();
     return;
   }
 
-  const ink = flashWhite ? '#ffffff' : pal.ink;
-  const skin = flashWhite ? '#ffffff' : pal.skin;
-  const skinDark = flashWhite ? '#ffffff' : pal.skinDark;
-  const hair = flashWhite ? '#ffffff' : pal.hair;
-  const gear = flashWhite ? '#ffffff' : pal.gear;
-  const gearHi = flashWhite ? '#ffffff' : pal.gearHi;
-  const shorts = flashWhite ? '#ffffff' : pal.shorts;
-  const trim = flashWhite ? '#ffffff' : pal.trim;
-  const glove = flashWhite ? '#ffffff' : pal.glove;
-  const gloveHi = flashWhite ? '#ffffff' : pal.gloveHi;
-  const steel = flashWhite ? '#ffffff' : pal.steel;
-  const steelHi = flashWhite ? '#ffffff' : pal.steelHi;
-  const boots = flashWhite ? '#ffffff' : pal.boots;
+  const c = (col: string) => (flashWhite ? '#ffffff' : col);
+  const ink = c(pal.ink);
+  const skinHi = c(pal.skinHi);
+  const skin = c(pal.skin);
+  const skinDark = c(pal.skinDark);
+  const hairHi = c(pal.hairHi);
+  const hair = c(pal.hair);
+  const gearHi = c(pal.gearHi);
+  const gear = c(pal.gear);
+  const gearDark = c(pal.gearDark);
+  const shorts = c(pal.shorts);
+  const shortsDark = c(pal.shortsDark);
+  const trim = c(pal.trim);
+  const boots = c(pal.boots);
+  const bootsDark = c(pal.bootsDark);
 
   ctx.save();
   ctx.globalAlpha = alpha;
-
   ctx.translate(Math.round(centerX), Math.round(footY));
   if (angleRad !== 0) {
-    ctx.translate(0, -11 * pixelSize);
+    ctx.translate(0, -16 * px);
     ctx.rotate(angleRad);
-    ctx.translate(0, 11 * pixelSize);
+    ctx.translate(0, 16 * px);
   }
   if (facingLeft) ctx.scale(-1, 1);
   ctx.scale(cfg.squashX * scaleXMult, cfg.squashY);
 
-  const px = pixelSize;
-  const ox = cfg.leanX * px;
-  const oy = cfg.bobY * px;
+  const hipX = cfg.hipX;
+  const hipY = cfg.hipY;
+  const shoulderX = hipX + cfg.torsoLean;
+  const shoulderY = hipY - 10 + cfg.torsoTiltY;
+  const torsoW = isKing ? 13 : isSpartan ? 11 : 10;
+  const torsoH = isKing ? 13 : 11;
+  const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
+  const torsoY = shoulderY - 1;
 
-  const torsoW = isKing ? 9 : isSpartan ? 8 : 7;
-  const torsoH = isKing ? 9 : 8;
-  const torsoX = -Math.floor(torsoW / 2);
-  const torsoY = -15;
-
-  // Flowing Cape behind Spartan or Magnum King!
+  // 0. Flowing Cape behind Spartan or Magnum King!
   if (isSpartan || isKing) {
-    const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' ? 1 : 0;
-    outlinedBox(ctx, ox, oy, px, torsoX - 5 - wave, torsoY + 1, 5, 11, shorts, ink, trim);
+    const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
+    box3(ctx, px, torsoX - 8 - wave, torsoY + 1, 8, 17, shortsDark, ink, shorts, ink);
+    pxRect(ctx, px, torsoX - 7 - wave, torsoY + 2, 5, 14, shorts);
+    pxRect(ctx, px, torsoX - 8 - wave, torsoY + 16, 8, 2, trim);
   }
 
-  // 1. Legs & Boots
-  const legSpread = cfg.stanceSpread;
-  outlinedBox(ctx, ox, oy, px, -legSpread - 2, -6, 3, 4, skinDark, ink);
-  outlinedBox(ctx, ox, oy, px, -legSpread - 2, -3, 4, 3, boots, ink, trim);
-  outlinedBox(ctx, ox, oy, px, legSpread - 1, -6, 3, 4, skin, ink);
-  outlinedBox(ctx, ox, oy, px, legSpread - 1, -3, 4, 3, boots, ink, trim);
+  // 1. Back Leg (Thigh -> Knee -> Shin -> Laced Boot)
+  pxLimb(ctx, px, hipX - 2, hipY, cfg.bKneeX, cfg.bKneeY, 4, skinDark, ink);
+  pxLimb(ctx, px, cfg.bKneeX, cfg.bKneeY, cfg.bFootX, cfg.bFootY - 3, 3, skinDark, ink);
+  box3(ctx, px, cfg.bFootX - 3, cfg.bFootY - 5, 6, 5, bootsDark, ink, boots, ink);
+  pxRect(ctx, px, cfg.bFootX - 2, cfg.bFootY - 1, 5, 1, '#f4ecd8'); // sole
 
-  // 2. Rear Arm
-  if (isPhilosopher) {
-    outlinedBox(ctx, ox, oy, px, cfg.backArmX - 1, cfg.backArmY - 1, 3, 3, skin, ink, gearHi);
-  } else {
-    outlinedBox(ctx, ox, oy, px, cfg.backArmX - 2, cfg.backArmY - 2, 4, 4, glove, ink, gloveHi);
-  }
+  // 2. Back Arm (Shoulder -> Elbow -> Hand/Glove)
+  const bElbowX = Math.round((shoulderX - 2 + cfg.bHandX) / 2) - 2;
+  const bElbowY = Math.round((shoulderY + 2 + cfg.bHandY) / 2) + 2;
+  pxLimb(ctx, px, shoulderX - 2, shoulderY + 2, bElbowX, bElbowY, 3, skinDark, ink);
+  pxLimb(ctx, px, bElbowX, bElbowY, cfg.bHandX, cfg.bHandY, 3, skinDark, ink);
+  drawWeaponGlove(ctx, px, cfg.bHandX, cfg.bHandY, cfg, pose, spriteId, pal, flashWhite, false);
 
-  // 3. Lower Outfit (Shorts / Hakama / Toga)
-  if (isSamurai || isPhilosopher) {
-    outlinedBox(ctx, ox, oy, px, torsoX - 2, -9, torsoW + 4, 6, shorts, ink, trim);
-  } else {
-    outlinedBox(ctx, ox, oy, px, torsoX - 1, -9, torsoW + 2, 4, shorts, ink, trim);
-    pxRect(ctx, ox, oy, px, torsoX, -9, torsoW, 1, trim);
-  }
+  // 3. Front Leg (Thigh -> Knee -> Shin -> Laced Boot)
+  pxLimb(ctx, px, hipX + 2, hipY, cfg.fKneeX, cfg.fKneeY, 4, skin, ink, skinHi);
+  pxLimb(ctx, px, cfg.fKneeX, cfg.fKneeY, cfg.fFootX, cfg.fFootY - 3, 3, skin, ink, skinHi);
+  box3(ctx, px, cfg.fFootX - 3, cfg.fFootY - 5, 7, 5, boots, ink, trim, bootsDark);
+  pxRect(ctx, px, cfg.fFootX - 1, cfg.fFootY - 4, 2, 2, '#f4ecd8'); // laces
+  pxRect(ctx, px, cfg.fFootX - 2, cfg.fFootY - 1, 6, 1, '#f4ecd8'); // sole
 
-  // 4. Torso
+  // 4. Lower Outfit (Boxing Trunks / Hakama / Toga)
   if (isSamurai) {
-    outlinedBox(ctx, ox, oy, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, steel);
-    pxRect(ctx, ox, oy, px, torsoX, torsoY + 3, torsoW, 2, gear); // crimson obi sash
+    box3(ctx, px, hipX - 7, hipY - 3, 14, 9, shorts, ink, '#334155', shortsDark);
+    pxRect(ctx, px, hipX - 2, hipY - 1, 1, 7, shortsDark); // hakama pleat
+    pxRect(ctx, px, hipX + 3, hipY - 1, 1, 7, shortsDark);
   } else if (isPhilosopher) {
-    outlinedBox(ctx, ox, oy, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, trim);
-    // Diagonal draped toga sash
-    pxRect(ctx, ox, oy, px, torsoX, torsoY, 3, 3, skin);
-    pxRect(ctx, ox, oy, px, torsoX + 2, torsoY + 2, torsoW - 2, 2, trim);
+    box3(ctx, px, hipX - 7, hipY - 3, 14, 9, shorts, ink, '#ffffff', shortsDark);
+    pxRect(ctx, px, hipX - 6, hipY + 4, 12, 1, trim);
+  } else {
+    box3(ctx, px, hipX - 6, hipY - 3, 12, 7, shorts, ink, trim, shortsDark);
+    pxRect(ctx, px, hipX - 6, hipY - 3, 12, 2, trim); // championship waistband
+    pxRect(ctx, px, hipX - 1, hipY - 3, 3, 2, '#ffffff'); // belt buckle
+  }
+
+  // 5. Torso (3-tone shaded anatomy / armor / gi)
+  if (isSamurai) {
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#475569', shortsDark);
+    // Crossed kimono lapel + crimson obi sash
+    pxRect(ctx, px, torsoX + 2, torsoY + 1, 2, 5, '#e2e8f0');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 3, gear);
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 1, gearHi);
+  } else if (isPhilosopher) {
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#ffffff', shortsDark);
+    pxRect(ctx, px, torsoX, torsoY, 4, 4, skin); // bare shoulder
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, torsoW - 2, 2, trim);
+    pxRect(ctx, px, torsoX + 4, torsoY + 5, torsoW - 4, 2, shortsDark);
   } else if (isSpartan) {
-    // Bronze cuirass
-    outlinedBox(ctx, ox, oy, px, torsoX, torsoY, torsoW, torsoH, gear, ink, gearHi);
-    pxRect(ctx, ox, oy, px, torsoX + 1, torsoY + 4, torsoW - 2, 2, skinDark);
+    // Sculpted bronze muscle cuirass!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, gear, ink, gearHi, gearDark);
+    pxRect(ctx, px, torsoX + 2, torsoY + 3, 3, 2, gearHi); // pec highlight
+    pxRect(ctx, px, torsoX + 6, torsoY + 3, 3, 2, gearHi);
+    pxRect(ctx, px, torsoX + 2, torsoY + 7, torsoW - 4, 2, gearDark);
+  } else if (isRookie) {
+    // Street boxer tank top
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#1e293b', ink, '#475569', '#0f172a');
+    pxRect(ctx, px, torsoX + 2, torsoY + 3, torsoW - 4, 2, gear); // chest stripe
   } else {
-    outlinedBox(ctx, ox, oy, px, torsoX, torsoY, torsoW, torsoH, skin, ink);
-    pxRect(ctx, ox, oy, px, torsoX, torsoY + torsoH - 2, torsoW, 2, skinDark);
-    pxRect(ctx, ox, oy, px, torsoX + torsoW - 2, torsoY, 2, torsoH, skinDark);
+    // Muscular shirtless boxer torso (Player / Magnum King)
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, skin, ink, skinHi, skinDark);
+    // Pecs & abs definition!
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, torsoW - 4, 2, skinHi);
+    pxRect(ctx, px, torsoX + 2, torsoY + 5, torsoW - 4, 1, skinDark);
+    pxRect(ctx, px, torsoX + torsoW - 3, torsoY + 1, 3, torsoH - 1, skinDark);
+    pxRect(ctx, px, torsoX + Math.floor(torsoW / 2), torsoY + 6, 1, 4, skinDark);
     if (isKing) {
-      outlinedBox(ctx, ox, oy, px, torsoX - 2, torsoY - 1, 3, 3, gear, ink, gearHi);
+      // Golden spiked championship pauldron!
+      box3(ctx, px, torsoX - 3, torsoY - 2, 5, 5, gear, ink, gearHi, gearDark);
+      pxRect(ctx, px, torsoX - 2, torsoY - 4, 2, 2, gearHi);
     }
   }
 
-  // 5. Head & Signature Genre Headgear!
-  const hx = -3 + cfg.headTiltX;
-  const hy = torsoY - 7 + cfg.headTiltY;
-  const headW = isKing ? 7 : 6;
-  outlinedBox(ctx, ox, oy, px, hx, hy, headW, 6, skin, ink);
-  pxRect(ctx, ox, oy, px, hx, hy + 4, headW, 2, skinDark);
+  // 6. Head & Signature Genre Headgear / Expressions
+  const headW = isKing ? 10 : 9;
+  const headH = 9;
+  const hx = Math.round(cfg.headX - headW / 2);
+  const hy = Math.round(cfg.headY - headH / 2);
 
-  if (isSpartan && !headgearOff) {
-    // Corinthian bronze helmet + tall red crest plume!
-    outlinedBox(ctx, ox, oy, px, hx - 1, hy - 1, headW + 2, 6, gear, ink, gearHi);
-    pxRect(ctx, ox, oy, px, hx + 3, hy + 2, 3, 2, ink); // T-visor slit
-    outlinedBox(ctx, ox, oy, px, hx - 2, hy - 5, headW + 2, 4, hair, ink, '#f87171');
-  } else if (isSamurai && !headgearOff) {
-    // Iconic wide woven straw Kasa hat!
-    pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 3, 1, 1, ink);
-    outlinedBox(ctx, ox, oy, px, hx - 4, hy - 1, headW + 8, 3, hair, ink, '#fcd34d');
-    outlinedBox(ctx, ox, oy, px, hx - 1, hy - 3, headW + 2, 2, hair, ink, '#fde68a');
-  } else if (isPhilosopher) {
-    // Wise white hair + flowing white beard!
-    pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 1, ink);
-    outlinedBox(ctx, ox, oy, px, hx - 1, hy - 2, headW + 2, 3, hair, ink, '#ffffff');
-    outlinedBox(ctx, ox, oy, px, hx + 1, hy + 4, headW, 4, hair, ink, '#ffffff');
-  } else if (isKing && !headgearOff) {
-    // Eyes + tall Golden Championship Crown!
-    pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 2, ink);
-    pxRect(ctx, ox, oy, px, hx + headW - 4, hy + 2, 1, 2, ink);
-    outlinedBox(ctx, ox, oy, px, hx - 1, hy - 4, headW + 2, 4, gear, ink, gearHi);
-    pxRect(ctx, ox, oy, px, hx + 1, hy - 2, 2, 1, '#dc2626'); // crown ruby
+  if (pose === 'ko_spin_back') {
+    // Dedicated rear head view during whirlwind hook spin!
+    box3(ctx, px, hx, hy, headW, headH, isSpartan ? gear : hair, ink, hairHi);
+    if (isPlayer) pxRect(ctx, px, hx, hy + 3, headW, 2, gear);
   } else {
-    if (pose === 'ko_spin_back') {
-      // Back of head during whirlwind hook spin!
-      outlinedBox(ctx, ox, oy, px, hx - 1, hy - 2, headW + 2, 6, hair, ink);
-      if (isPlayer) {
-        pxRect(ctx, ox, oy, px, hx - 1, hy + 1, headW + 2, 1, gear);
-      }
-    } else if (pose === 'ko_chin_snap' || pose === 'ko_frozen' || pose === 'ko_standing_ko') {
-      // Knocked-out blank/X eyes while chin is snapped skyward!
-      if (pose === 'ko_standing_ko') {
-        pxRect(ctx, ox, oy, px, hx + headW - 3, hy + 1, 2, 2, '#ffffff');
-        pxRect(ctx, ox, oy, px, hx + headW - 3, hy + 1, 1, 1, ink);
-        pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 1, ink);
-        pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 1, 2, '#38bdf8'); // sweat drop
-      } else {
-        pxRect(ctx, ox, oy, px, hx + headW - 3, hy + 2, 2, 2, '#ffffff');
-        pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 1, ink);
-        if (pose === 'ko_frozen') {
-          pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 1, 2, '#38bdf8');
+    box3(ctx, px, hx, hy, headW, headH, skin, ink, skinHi, skinDark);
+    pxRect(ctx, px, hx, hy + headH - 2, headW, 2, skinDark); // jawline shadow
+
+    if (isSpartan && !headgearOff) {
+      // Corinthian Bronze Helmet + Tall Flowing Red Plume!
+      box3(ctx, px, hx - 1, hy - 1, headW + 2, headH, gear, ink, gearHi, gearDark);
+      pxRect(ctx, px, hx + 5, hy + 3, 4, 3, ink); // T-visor
+      pxRect(ctx, px, hx + 6, hy + 4, 2, 1, pal.eye); // glowing eye in visor
+      box3(ctx, px, hx - 3, hy - 7, headW + 3, 6, hair, ink, hairHi, '#7f1d1d');
+    } else if (isSamurai && !headgearOff) {
+      // Wide Straw Kasa Hat + Shadowed Face with Crimson Glint!
+      pxRect(ctx, px, hx, hy + 2, headW, 4, '#181322');
+      pxRect(ctx, px, hx + headW - 3, hy + 4, 2, 1, pal.eye); // fierce red eye glint!
+      box3(ctx, px, hx - 6, hy - 2, headW + 12, 4, hair, ink, hairHi, '#78350f');
+      box3(ctx, px, hx - 2, hy - 5, headW + 4, 3, '#b45309', ink, '#fde68a');
+    } else if (isPhilosopher) {
+      // Wise White Hair + Flowing Beard + Focused Eyes
+      pxRect(ctx, px, hx + headW - 3, hy + 3, 2, 2, pal.eye);
+      box3(ctx, px, hx - 1, hy - 3, headW + 2, 4, hair, ink, hairHi);
+      box3(ctx, px, hx + 2, hy + 6, headW, 6, hair, ink, hairHi, '#94a3b8');
+    } else if (isKing && !headgearOff) {
+      // Stern Eyes + Tall Ruby Golden Crown!
+      pxRect(ctx, px, hx + headW - 3, hy + 3, 2, 2, ink);
+      pxRect(ctx, px, hx + headW - 6, hy + 3, 2, 2, ink);
+      pxRect(ctx, px, hx + headW - 6, hy + 2, 6, 1, '#78350f'); // thick brow
+      box3(ctx, px, hx - 1, hy - 6, headW + 2, 6, gear, ink, gearHi, gearDark);
+      pxRect(ctx, px, hx + 3, hy - 3, 3, 2, '#dc2626'); // crown ruby
+    } else {
+      // Expressive face (focused / hit grimace / standing KO / sweat drop)
+      if (pose === 'ko_standing_ko' || pose === 'ko_chin_snap' || pose === 'ko_frozen') {
+        pxRect(ctx, px, hx + headW - 4, hy + 3, 3, 3, '#ffffff');
+        pxRect(ctx, px, hx + headW - 3, hy + 4, 1, 1, ink);
+        if (pose === 'ko_standing_ko' || pose === 'ko_frozen') {
+          pxRect(ctx, px, hx - 1, hy + 2, 2, 3, '#38bdf8'); // sweat drop
         }
+        pxRect(ctx, px, hx + headW - 4, hy + 7, 3, 1, '#7f1d1d');
+      } else if (pose === 'hit' || pose === 'ko_stagger_l' || pose === 'ko_stagger_r') {
+        pxRect(ctx, px, hx + headW - 4, hy + 3, 3, 1, ink); // wincing eye
+        pxRect(ctx, px, hx + headW - 4, hy + 6, 3, 2, '#7f1d1d'); // open mouth
+      } else {
+        // Fierce arcade eyes + brow
+        pxRect(ctx, px, hx + headW - 3, hy + 3, 2, 2, ink);
+        pxRect(ctx, px, hx + headW - 6, hy + 3, 2, 2, ink);
+        pxRect(ctx, px, hx + headW - 6, hy + 2, 5, 1, hair);
+        pxRect(ctx, px, hx + headW - 4, hy + 6, 3, 1, skinDark);
       }
-    } else {
-      pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 2, ink);
-      pxRect(ctx, ox, oy, px, hx + headW - 4, hy + 2, 1, 2, ink);
-    }
-    if (pose !== 'ko_spin_back') {
+
       if (isPlayer) {
-        outlinedBox(ctx, ox, oy, px, hx - 1, hy - 2, headW + 2, 3, hair, ink);
-        pxRect(ctx, ox, oy, px, hx, hy + 1, headW, 1, gear);
-        const tailWave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' ? 1 : 0;
-        outlinedBox(ctx, ox, oy, px, hx - 4, hy + 1 + tailWave, 4, 2, gear, ink, gearHi);
+        // Spiky black hair + red ninja headband with 2 trailing tails!
+        box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
+        pxRect(ctx, px, hx - 3, hy - 5, 3, 3, hair);
+        pxRect(ctx, px, hx + 2, hy - 5, 3, 2, hairHi);
+        pxRect(ctx, px, hx - 1, hy + 1, headW + 1, 2, gear);
+        pxRect(ctx, px, hx, hy + 1, headW - 1, 1, gearHi);
+        const tw = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'upper_jump' ? 2 : 0;
+        box3(ctx, px, hx - 7, hy + 1 + tw, 6, 2, gear, ink, gearHi, gearDark);
+        box3(ctx, px, hx - 6, hy + 3 + tw, 4, 2, gearDark, ink, gear);
       } else if (isRookie) {
-        outlinedBox(ctx, ox, oy, px, hx - 1, hy - 1, headW + 2, 3, gear, ink, gearHi);
-        pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 2, 4, gear);
+        // Yellow sparring headgear
+        box3(ctx, px, hx - 1, hy - 2, headW + 2, 4, gear, ink, gearHi, gearDark);
+        pxRect(ctx, px, hx - 1, hy + 2, 3, 5, gear);
       }
     }
   }
 
-  // 6. Signature Weapon / Bare-Hand / Gun-Glove!
-  const armStartX = torsoX + torsoW - 1;
-  const armStartY = torsoY + 2;
-  const gloveX = cfg.frontArmX;
-  const gloveY = cfg.frontArmY;
-
-  if (gloveX - armStartX > 2) {
-    outlinedBox(
-      ctx,
-      ox,
-      oy,
-      px,
-      armStartX,
-      Math.min(armStartY, gloveY + 1),
-      gloveX - armStartX + 1,
-      3,
-      skin,
-      ink,
-    );
-  }
-
-  if (isSpartan) {
-    // Long Bronze Spear + Circular Hoplon Shield!
-    const spearLen = pose === 'jab' || pose === 'cross' ? 16 : 11;
-    outlinedBox(ctx, ox, oy, px, gloveX - 3, gloveY, spearLen, 2, '#78350f', ink);
-    outlinedBox(ctx, ox, oy, px, gloveX + spearLen - 3, gloveY - 1, 4, 3, steel, ink, steelHi);
-    // Hoplon Shield
-    const shieldX = pose === 'guard' ? gloveX + 2 : gloveX - 1;
-    const shieldY = pose === 'guard' ? torsoY - 3 : torsoY;
-    outlinedBox(ctx, ox, oy, px, shieldX, shieldY, 4, 11, gear, ink, gearHi);
-    pxRect(ctx, ox, oy, px, shieldX + 1, shieldY + 4, 2, 3, '#991b1b');
-  } else if (isSamurai) {
-    // Katana! Sheathed during guard/windup, gleaming drawn steel blade during slashes!
-    if (
-      pose === 'guard' ||
-      pose === 'windup' ||
-      pose === 'idle_a' ||
-      pose === 'idle_b' ||
-      pose === 'upper_crouch'
-    ) {
-      outlinedBox(ctx, ox, oy, px, -3, torsoY + 5, 11, 2, '#111827', ink, gear);
-      outlinedBox(ctx, ox, oy, px, gloveX - 2, gloveY, 3, 3, glove, ink, gloveHi);
-    } else if (pose === 'upper' || pose === 'upper_jump' || pose === 'upper_land') {
-      // Sky Cleave upward blade!
-      outlinedBox(ctx, ox, oy, px, gloveX, gloveY - 12, 3, 13, steel, ink, steelHi);
-      outlinedBox(ctx, ox, oy, px, gloveX - 1, gloveY, 4, 3, glove, ink, gear);
-    } else {
-      // Horizontal Iaido Flash blade!
-      outlinedBox(ctx, ox, oy, px, gloveX + 2, gloveY, 15, 2, steel, ink, steelHi);
-      outlinedBox(ctx, ox, oy, px, gloveX - 1, gloveY - 1, 4, 4, glove, ink, gear);
-    }
-  } else if (isPhilosopher) {
-    // Bare-hand martial arts palm with subtle qi glow!
-    outlinedBox(ctx, ox, oy, px, gloveX - 1, gloveY - 1, 4, 4, skin, ink, gearHi);
-    if (pose !== 'idle_a' && pose !== 'idle_b') {
-      pxRect(ctx, ox, oy, px, gloveX + 3, gloveY - 1, 2, 4, gear);
-    }
-  } else {
-    // Gun-Glove Boxers (Player / Rookie / Magnum King)
-    const gw = isKing ? 6 : 5;
-    const gh = isKing ? 5 : 4;
-    outlinedBox(ctx, ox, oy, px, gloveX - 1, gloveY - 1, gw, gh, glove, ink, gloveHi);
-
-    if (cfg.barrelAngle === 'up') {
-      outlinedBox(
-        ctx,
-        ox,
-        oy,
-        px,
-        gloveX + 1,
-        gloveY - cfg.barrelLen - 1,
-        cfg.barrelThick,
-        cfg.barrelLen,
-        steel,
-        ink,
-        steelHi,
-      );
-    } else {
-      const bLen = isKing ? cfg.barrelLen + 2 : cfg.barrelLen;
-      outlinedBox(
-        ctx,
-        ox,
-        oy,
-        px,
-        gloveX + gw - 1,
-        gloveY,
-        bLen,
-        cfg.barrelThick,
-        steel,
-        ink,
-        steelHi,
-      );
-      pxRect(ctx, ox, oy, px, gloveX + gw - 1 + bLen - 1, gloveY, 1, cfg.barrelThick, gearHi);
-    }
-
-    if (pose === 'guard') {
-      outlinedBox(ctx, ox, oy, px, gloveX + 3, torsoY - 4, 3, 12, steel, ink, steelHi);
-    }
-  }
+  // 7. Front Arm (Shoulder -> Elbow -> Foreground Weapon/Glove!)
+  const fElbowX = Math.round((shoulderX + 2 + cfg.fHandX) / 2);
+  const fElbowY = Math.round((shoulderY + 2 + cfg.fHandY) / 2) + 2;
+  pxLimb(ctx, px, shoulderX + 2, shoulderY + 2, fElbowX, fElbowY, 4, skin, ink, skinHi);
+  pxLimb(ctx, px, fElbowX, fElbowY, cfg.fHandX, cfg.fHandY, 3, skin, ink, skinHi);
+  drawWeaponGlove(ctx, px, cfg.fHandX, cfg.fHandY, cfg, pose, spriteId, pal, flashWhite, true);
 
   ctx.restore();
 }

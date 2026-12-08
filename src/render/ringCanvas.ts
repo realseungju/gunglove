@@ -1846,7 +1846,7 @@ export class RingCanvas {
 
     // 5b. Detached Boss KO Props (Helm / Kasa / Crown)
     for (const prop of this.koProps) {
-      drawKoProp(ctx, prop.kind, prop.x, prop.y, prop.rot, 3);
+      drawKoProp(ctx, prop.kind, prop.x, prop.y, prop.rot, 2);
     }
 
     // 6. Shockwave Rings
