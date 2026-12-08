@@ -31,6 +31,8 @@ export type FighterPose =
   | 'ko_stagger_r'
   | 'ko_kneel'
   | 'ko_frozen'
+  | 'ko_standing_ko'
+  | 'ko_spin_back'
   | 'ko_down';
 
 export type KoPropKind = 'spartan_helm' | 'samurai_kasa' | 'king_crown';
@@ -580,6 +582,38 @@ const POSES: Record<FighterPose, PoseConfig> = {
     squashX: 0.98,
     squashY: 1.01,
   },
+  ko_standing_ko: {
+    leanX: -3,
+    bobY: 0,
+    headTiltX: -5,
+    headTiltY: -4,
+    frontArmX: 2,
+    frontArmY: -3,
+    backArmX: -4,
+    backArmY: -4,
+    barrelLen: 2,
+    barrelThick: 2,
+    barrelAngle: 'low',
+    stanceSpread: 3,
+    squashX: 0.96,
+    squashY: 1.04,
+  },
+  ko_spin_back: {
+    leanX: 0,
+    bobY: -2,
+    headTiltX: 0,
+    headTiltY: -2,
+    frontArmX: -7,
+    frontArmY: -12,
+    backArmX: 7,
+    backArmY: -10,
+    barrelLen: 2,
+    barrelThick: 2,
+    barrelAngle: 'flat',
+    stanceSpread: 4,
+    squashX: 0.94,
+    squashY: 1.04,
+  },
   ko_down: {
     leanX: 0,
     bobY: 0,
@@ -809,6 +843,7 @@ export function drawFighterSprite(
   angleRad = 0,
   groundShadowY?: number,
   headgearOff = false,
+  scaleXMult = 1,
 ): void {
   const pal = PALETTES[spriteId];
   const cfg = POSES[pose];
@@ -880,7 +915,7 @@ export function drawFighterSprite(
     ctx.translate(0, 11 * pixelSize);
   }
   if (facingLeft) ctx.scale(-1, 1);
-  ctx.scale(cfg.squashX, cfg.squashY);
+  ctx.scale(cfg.squashX * scaleXMult, cfg.squashY);
 
   const px = pixelSize;
   const ox = cfg.leanX * px;
@@ -970,26 +1005,40 @@ export function drawFighterSprite(
     outlinedBox(ctx, ox, oy, px, hx - 1, hy - 4, headW + 2, 4, gear, ink, gearHi);
     pxRect(ctx, ox, oy, px, hx + 1, hy - 2, 2, 1, '#dc2626'); // crown ruby
   } else {
-    if (pose === 'ko_chin_snap' || pose === 'ko_frozen') {
-      // Shocked / blank white eyes
-      pxRect(ctx, ox, oy, px, hx + headW - 3, hy + 2, 2, 2, '#ffffff');
-      pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 1, ink);
-      if (pose === 'ko_frozen') {
-        // Blue sweat drop on cheek!
-        pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 1, 2, '#38bdf8');
+    if (pose === 'ko_spin_back') {
+      // Back of head during whirlwind hook spin!
+      outlinedBox(ctx, ox, oy, px, hx - 1, hy - 2, headW + 2, 6, hair, ink);
+      if (isPlayer) {
+        pxRect(ctx, ox, oy, px, hx - 1, hy + 1, headW + 2, 1, gear);
+      }
+    } else if (pose === 'ko_chin_snap' || pose === 'ko_frozen' || pose === 'ko_standing_ko') {
+      // Knocked-out blank/X eyes while chin is snapped skyward!
+      if (pose === 'ko_standing_ko') {
+        pxRect(ctx, ox, oy, px, hx + headW - 3, hy + 1, 2, 2, '#ffffff');
+        pxRect(ctx, ox, oy, px, hx + headW - 3, hy + 1, 1, 1, ink);
+        pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 1, ink);
+        pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 1, 2, '#38bdf8'); // sweat drop
+      } else {
+        pxRect(ctx, ox, oy, px, hx + headW - 3, hy + 2, 2, 2, '#ffffff');
+        pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 1, ink);
+        if (pose === 'ko_frozen') {
+          pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 1, 2, '#38bdf8');
+        }
       }
     } else {
       pxRect(ctx, ox, oy, px, hx + headW - 2, hy + 2, 1, 2, ink);
       pxRect(ctx, ox, oy, px, hx + headW - 4, hy + 2, 1, 2, ink);
     }
-    if (isPlayer) {
-      outlinedBox(ctx, ox, oy, px, hx - 1, hy - 2, headW + 2, 3, hair, ink);
-      pxRect(ctx, ox, oy, px, hx, hy + 1, headW, 1, gear);
-      const tailWave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' ? 1 : 0;
-      outlinedBox(ctx, ox, oy, px, hx - 4, hy + 1 + tailWave, 4, 2, gear, ink, gearHi);
-    } else if (isRookie) {
-      outlinedBox(ctx, ox, oy, px, hx - 1, hy - 1, headW + 2, 3, gear, ink, gearHi);
-      pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 2, 4, gear);
+    if (pose !== 'ko_spin_back') {
+      if (isPlayer) {
+        outlinedBox(ctx, ox, oy, px, hx - 1, hy - 2, headW + 2, 3, hair, ink);
+        pxRect(ctx, ox, oy, px, hx, hy + 1, headW, 1, gear);
+        const tailWave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' ? 1 : 0;
+        outlinedBox(ctx, ox, oy, px, hx - 4, hy + 1 + tailWave, 4, 2, gear, ink, gearHi);
+      } else if (isRookie) {
+        outlinedBox(ctx, ox, oy, px, hx - 1, hy - 1, headW + 2, 3, gear, ink, gearHi);
+        pxRect(ctx, ox, oy, px, hx - 1, hy + 1, 2, 4, gear);
+      }
     }
   }
 

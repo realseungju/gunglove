@@ -128,6 +128,9 @@ interface KoChoreo {
   victimStartPos: number;
   victimHeadgearOff: boolean;
   dizzyActive: boolean;
+  dizzyStanding: boolean;
+  victimScaleX: number;
+  lastGhostT: number;
 }
 
 interface KoProp {
@@ -735,6 +738,9 @@ export class RingCanvas {
       victimStartPos: victimPos,
       victimHeadgearOff: false,
       dizzyActive: false,
+      dizzyStanding: false,
+      victimScaleX: 1,
+      lastGhostT: 0,
     };
 
     this.dramaticDim = 0.65;
@@ -775,16 +781,19 @@ export class RingCanvas {
       this.spawnParticles(targetX, chestY, dir, 10, '#c084fc', 'spark');
       this.shake = 7;
     } else {
-      // Jab cool snap: immediate flash impact + spinning hero shell!
-      this.slowMoTimer = 2.2;
-      this.slowMoScale = 0.18;
-      this.hitstop = 0.16;
-      this.impactFrameTimer = 0.08;
-      this.impactFlash = 0.2;
+      // Jab chin-snap standing KO: lightning step-in snap + chin snapped skyward!
+      this.slowMoTimer = 2.3;
+      this.slowMoScale = 0.17;
+      this.hitstop = 0.2;
+      this.impactFrameTimer = 0.09;
+      this.impactFlash = 0.22;
       setPose(ev.actor, 'jab');
-      setPose(ev.target, 'ko_frozen');
-      this.shake = 10;
-      this.punchZoom(targetX, chestY, 1.22);
+      setPose(ev.target, 'ko_chin_snap');
+      this.shake = 12;
+      this.punchZoom(targetX, chestY - 12, 1.26);
+      this.spawnHandSmokeBurst(this.tileCenterX(attackerPos) + dir * 24, chestY - 6, dir, 0.78);
+      this.spawnParticles(targetX, chestY - 16, dir, 14, '#f5b82e', 'spark');
+      this.spawnParticles(targetX, chestY - 18, dir, 5, '#ffffff', 'shard');
       this.particles.push({
         x: this.tileCenterX(attackerPos),
         y: chestY - 12,
@@ -799,8 +808,8 @@ export class RingCanvas {
         kind: 'shell',
         heroShell: true,
       });
-      this.spawnRing(targetX, chestY, 54, '#f5b82e');
-      this.spawnBanner('CLEAN SNAP K.O.!!', '#f5b82e');
+      this.spawnRing(targetX, chestY - 12, 58, '#f5b82e');
+      this.spawnBanner('CHIN SNAP K.O.!!', '#f5b82e');
       this.flushPendingFatalPopup(targetX, chestY);
     }
 
@@ -833,6 +842,8 @@ export class RingCanvas {
 
     const triggerMatSlam = (x: number) => {
       c.dizzyActive = true;
+      c.dizzyStanding = false;
+      c.victimScaleX = 1;
       this.shake = 14;
       this.ropeWobble = 1.4;
       this.spawnDust(x, fy, 0, 14);
@@ -1008,11 +1019,11 @@ export class RingCanvas {
 
     if (c.move === 'hook') {
       const vx = this.tileCenterX(getPos(c.victim));
-      if (t < 0.16) {
+      if (t < 0.14) {
         setPose(c.attacker, 'hook_left');
         setPose(c.victim, 'ko_stagger_l');
         this.punchZoom(vx, chestY, 1.12);
-      } else if (t < 0.34) {
+      } else if (t < 0.28) {
         setPose(c.attacker, 'hook_right');
         setPose(c.victim, 'ko_stagger_r');
         if (c.phase < 1) {
@@ -1022,32 +1033,65 @@ export class RingCanvas {
           this.spawnParticles(vx, chestY, dir, 14, '#c084fc', 'spark');
           this.spawnRing(vx, chestY, 42, '#c084fc');
         }
-      } else if (t < 0.72) {
+      } else if (t < 0.46) {
         setPose(c.attacker, 'hook');
         setPose(c.victim, 'ko_chin_snap');
         if (c.phase < 2) {
           c.phase = 2;
           c.victimHeadgearOff = true;
-          this.hitstop = 0.2;
+          this.hitstop = 0.22;
           this.impactFrameTimer = 0.1;
-          this.impactFlash = 0.22;
-          this.speedLinesTimer = 0.5;
-          this.shake = 15;
+          this.impactFlash = 0.24;
+          this.speedLinesTimer = 0.55;
+          this.speedLinesHorizontal = true;
+          this.shake = 16;
           this.punchZoom(vx, chestY, 1.28);
-          this.spawnBossKoProp(victimState, vx, chestY - 12, dir);
+          this.spawnBossKoProp(victimState, vx, chestY - 12, dir * 1.35);
+          this.spawnHandSmokeBurst(vx - dir * 10, chestY - 6, dir, 1.25);
           this.spawnParticles(vx, chestY, dir, 22, '#c084fc', 'shard');
-          this.spawnRing(vx, chestY, 66, '#c084fc');
-          this.spawnBanner('RAPID BARRAGE K.O.!!', '#c084fc');
+          this.spawnRing(vx, chestY, 68, '#c084fc');
+          this.spawnBanner('WHIRLWIND HOOK K.O.!!', '#c084fc');
           this.flushPendingFatalPopup(vx, chestY);
         }
-      } else if (t < 1.48) {
-        const u = (t - 0.72) / 0.76;
-        const drift = Math.max(0.4, Math.min(5.6, c.victimStartPos + dir * 0.75 * u));
-        setPos(c.victim, drift);
-        setPose(c.victim, u < 0.45 ? 'ko_stagger_l' : 'ko_kneel');
+      } else if (t < 1.52) {
+        // SIDEWAYS WHIRLWIND SPIN LAUNCH: Victim whips around 1.5 vertical-axis turns through the air!
+        const u = (t - 0.46) / 1.06;
+        const spinTarget = Math.max(0.3, Math.min(5.7, c.victimStartPos + dir * 1.35));
+        const eased = 1 - Math.pow(1 - u, 1.8);
+        setPos(c.victim, c.victimStartPos + (spinTarget - c.victimStartPos) * eased);
+        const airY = -38 * Math.sin(u * Math.PI);
+        setAirY(c.victim, airY);
         setPose(c.attacker, 'idle_a');
+
+        // Smooth 3D-like vertical-axis body spin (front -> edge -> back -> edge -> front)
+        const spinAngle = u * Math.PI * 3.0;
+        const cosA = Math.cos(spinAngle);
+        c.victimScaleX = Math.max(0.26, Math.abs(cosA));
+        const spinPose: FighterPose = cosA < -0.15 ? 'ko_spin_back' : u < 0.55 ? 'ko_chin_snap' : 'ko_stagger_r';
+        setPose(c.victim, spinPose);
+
+        // Leave crisp afterimages as they whip around!
+        if (t - c.lastGhostT > 0.16 && victimState) {
+          c.lastGhostT = t;
+          this.spawnGhost(
+            victimState.spriteId,
+            spinPose,
+            this.tileCenterX(getPos(c.victim)),
+            fy + 4 + airY,
+            c.victim === 'enemy',
+          );
+        }
+        this.punchZoom(this.tileCenterX(getPos(c.victim)), fy + airY - 22, 1.2);
       } else {
+        // Crash onto mat & slide slightly!
+        c.victimScaleX = 1;
         setPose(c.victim, 'ko_down');
+        const bt = t - 1.52;
+        if (bt < 0.24) {
+          setAirY(c.victim, -9 * Math.sin((bt / 0.24) * Math.PI));
+        } else {
+          setAirY(c.victim, 0);
+        }
         if (c.phase < 3) {
           c.phase = 3;
           triggerMatSlam(this.tileCenterX(getPos(c.victim)));
@@ -1056,20 +1100,28 @@ export class RingCanvas {
       return;
     }
 
-    // JAB / CLEAN SNAP K.O.: Cool turn-away while victim freezes, then drops like timber!
-    if (t < 0.24) {
+    // JAB / CHIN-SNAP STANDING K.O.: Chin snaps skyward -> stands knocked out cold -> drops like timber!
+    if (t < 0.22) {
       setPose(c.attacker, 'jab');
-      setPose(c.victim, 'ko_frozen');
-    } else if (t < 1.22) {
+      setPose(c.victim, 'ko_chin_snap');
+      setAirY(c.victim, -6 * Math.sin((t / 0.22) * Math.PI));
+    } else if (t < 1.26) {
       setPose(c.attacker, 'cool_turn');
-      setPose(c.victim, 'ko_frozen');
+      setPose(c.victim, 'ko_standing_ko');
+      setAirY(c.victim, 0);
+      // Subtle swaying on wobbly legs while standing unconscious!
+      const sway = Math.sin((t - 0.22) * 14) * 0.05;
+      setPos(c.victim, c.victimStartPos + sway);
       if (c.phase < 1) {
         c.phase = 1;
-        this.punchZoom(this.tileCenterX(c.victimStartPos), chestY, 1.18);
+        c.dizzyActive = true;
+        c.dizzyStanding = true;
+        this.punchZoom(this.tileCenterX(c.victimStartPos), chestY - 14, 1.22);
       }
-    } else if (t < 1.56) {
+    } else if (t < 1.48) {
       setPose(c.attacker, 'cool_turn');
       setPose(c.victim, 'ko_kneel');
+      setPos(c.victim, c.victimStartPos);
       if (c.phase < 2) {
         c.phase = 2;
         c.victimHeadgearOff = true;
@@ -1722,6 +1774,8 @@ export class RingCanvas {
       const pose = this.playerPose === 'idle_a' ? idleFrame : this.playerPose;
       const playerHeadOff =
         Boolean(this.koChoreo && this.koChoreo.victim === 'player' && this.koChoreo.victimHeadgearOff);
+      const playerScaleX =
+        this.koChoreo && this.koChoreo.victim === 'player' ? this.koChoreo.victimScaleX : 1;
       drawFighterSprite(
         ctx,
         this.playerState.spriteId,
@@ -1735,10 +1789,13 @@ export class RingCanvas {
         0,
         fy + 4,
         playerHeadOff,
+        playerScaleX,
       );
       if (this.playerState.markStacks > 0) this.drawCrosshair(ctx, px, py - 34);
       if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'player') {
-        this.drawDizzyStars(ctx, px - 28, fy - 18);
+        const starX = this.koChoreo.dizzyStanding ? px - 12 : px - 28;
+        const starY = this.koChoreo.dizzyStanding ? py - 74 : fy - 18;
+        this.drawDizzyStars(ctx, starX, starY);
       }
       this.drawStatusBadges(ctx, this.playerState, px, Math.min(py, fy + 4) - 78);
     }
@@ -1761,6 +1818,8 @@ export class RingCanvas {
 
       const enemyHeadOff =
         Boolean(this.koChoreo && this.koChoreo.victim === 'enemy' && this.koChoreo.victimHeadgearOff);
+      const enemyScaleX =
+        this.koChoreo && this.koChoreo.victim === 'enemy' ? this.koChoreo.victimScaleX : 1;
       drawFighterSprite(
         ctx,
         this.enemyState.spriteId,
@@ -1774,10 +1833,13 @@ export class RingCanvas {
         0,
         fy + 4,
         enemyHeadOff,
+        enemyScaleX,
       );
       if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34);
       if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'enemy') {
-        this.drawDizzyStars(ctx, ex + 28, fy - 18);
+        const starX = this.koChoreo.dizzyStanding ? ex + 12 : ex + 28;
+        const starY = this.koChoreo.dizzyStanding ? ey - 74 : fy - 18;
+        this.drawDizzyStars(ctx, starX, starY);
       }
       this.drawStatusBadges(ctx, this.enemyState, ex, Math.min(ey, fy + 4) - 78);
     }
