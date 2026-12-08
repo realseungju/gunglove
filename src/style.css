@@ -128,6 +128,12 @@ body {
   box-shadow: none;
 }
 
+.league-toggle-btn {
+  background: #2f2318;
+  color: var(--brass);
+  border-color: var(--brass);
+}
+
 /* Fighting Game VS Health Header */
 .vs-hud {
   display: grid;
@@ -489,6 +495,22 @@ body {
 .beat-slot.hidden-beat {
   background: #231730;
   box-shadow: inset 0 0 0 1.5px var(--purple), 0 2px 0 var(--ink);
+}
+
+@keyframes feintShimmer {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-0.7px); }
+  75% { transform: translateX(0.7px); }
+}
+
+.beat-slot.feint-tell {
+  box-shadow: inset 0 0 0 1.5px #c084fc, 0 2px 0 var(--ink);
+  animation: feintShimmer 2.4s ease-in-out infinite;
+}
+
+.beat-slot.feint-exposed {
+  background: #331624;
+  box-shadow: inset 0 0 0 2px #fb7185, 0 2px 0 var(--ink);
 }
 
 .beat-num {

@@ -25,5 +25,14 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
       expect(r.avgTurns).toBeGreaterThan(0);
       expect(r.avgTurns).toBeLessThan(120);
     }
+
+    const legendReport = simulateStrategy('smart_reader', 200, 100, 'legends');
+    const lRounds = legendReport.roundWinRates
+      .map((w, idx) => `L${idx + 1}:${String(w).padStart(5)}%`)
+      .join(' ');
+    console.log(
+      `legends/smart_read | Clear:${String(legendReport.clearRate).padStart(5)}% | ${lRounds} | AvgTurns:${legendReport.avgTurns}`,
+    );
+    expect(legendReport.avgTurns).toBeGreaterThan(0);
   });
 });

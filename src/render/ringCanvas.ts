@@ -104,6 +104,14 @@ interface CutInBanner {
   maxLife: number;
 }
 
+interface MegaCutIn {
+  text: string;
+  subText: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
 export interface RangePreview {
   side: Side;
   minRange: number;
@@ -202,6 +210,7 @@ export class RingCanvas {
   private crowdFlashes: CameraFlash[] = [];
   private glints: ReloadGlint[] = [];
   private banner: CutInBanner | null = null;
+  private megaCutIn: MegaCutIn | null = null;
   private replayBadge: string | null = null;
   private replayRightTag = 'SLOW-MO';
 
@@ -232,6 +241,7 @@ export class RingCanvas {
     this.rings = [];
     this.ghosts = [];
     this.banner = null;
+    this.megaCutIn = null;
     this.slowMoTimer = 0;
     this.slowMoScale = 1;
     this.camZoom = 1;
@@ -280,6 +290,7 @@ export class RingCanvas {
     this.ghosts = [];
     this.popups = [];
     this.banner = null;
+    this.megaCutIn = null;
     this.laser = null;
     this.hitstop = 0;
     this.slowMoTimer = 0;
@@ -377,12 +388,23 @@ export class RingCanvas {
       return;
     }
 
+    if (ev.wasFeint) {
+      this.spawnPopup(actorX, chestY - 46, 'FEINT!!', '#c084fc', 1.3);
+    }
+    if (ev.cutInText) {
+      this.spawnMegaCutIn(
+        ev.cutInText,
+        ev.isExecution ? 'EXECUTION K.O.!!' : 'SIGNATURE SKILL',
+        ev.cutInColor ?? '#f5b82e',
+      );
+    }
+
     if (ev.type === 'phase_shift') {
-      this.hitstop = 0.1;
+      this.hitstop = 0.14;
       this.shake = 12;
-      this.dramaticDim = 0.5;
-      this.impactFlash = 0.16;
-      this.punchZoom(actorX, chestY, 1.14);
+      this.dramaticDim = 0.55;
+      this.impactFlash = 0.18;
+      this.punchZoom(actorX, chestY, 1.15);
       this.spawnRing(actorX, chestY, 64, '#f5b82e');
       this.spawnParticles(actorX, chestY, 0, 22, '#f5b82e', 'spark');
       this.spawnCrowdFlashes(6);
@@ -450,11 +472,22 @@ export class RingCanvas {
 
     // Attack pose & muzzle/weapon VFX
     const attackPose: FighterPose =
-      ev.move === 'upper' || ev.move === 'iaido_cleave'
+      ev.move === 'upper' ||
+      ev.move === 'iaido_cleave' ||
+      ev.move === 'peekaboo_upper' ||
+      ev.move === 'wrecking_upper'
         ? 'upper'
-        : ev.move === 'cross' || ev.move === 'iaido_slash' || ev.move === 'spear_thrust'
+        : ev.move === 'cross' ||
+            ev.move === 'iaido_slash' ||
+            ev.move === 'spear_thrust' ||
+            ev.move === 'heavy_cross' ||
+            ev.move === 'pull_counter' ||
+            ev.move === 'butterfly_sting'
           ? 'cross'
-          : ev.move === 'hook' || ev.move === 'dialectic_flurry' || ev.move === 'magnum_rush'
+          : ev.move === 'hook' ||
+              ev.move === 'dialectic_flurry' ||
+              ev.move === 'magnum_rush' ||
+              ev.move === 'blitz_flurry'
             ? 'hook'
             : 'jab';
     if (actorIsPlayer) this.playerPose = attackPose;
@@ -717,11 +750,21 @@ export class RingCanvas {
     this.koProps = [];
 
     const style: KoChoreo['move'] =
-      ev.move === 'upper' || ev.move === 'iaido_cleave'
+      ev.move === 'upper' ||
+      ev.move === 'iaido_cleave' ||
+      ev.move === 'peekaboo_upper' ||
+      ev.move === 'wrecking_upper'
         ? 'upper'
-        : ev.move === 'cross' || ev.move === 'iaido_slash'
+        : ev.move === 'cross' ||
+            ev.move === 'iaido_slash' ||
+            ev.move === 'heavy_cross' ||
+            ev.move === 'butterfly_sting' ||
+            ev.move === 'pull_counter'
           ? 'cross'
-          : ev.move === 'hook' || ev.move === 'magnum_rush' || ev.move === 'dialectic_flurry'
+          : ev.move === 'hook' ||
+              ev.move === 'magnum_rush' ||
+              ev.move === 'dialectic_flurry' ||
+              ev.move === 'blitz_flurry'
             ? 'hook'
             : 'jab';
 
@@ -1147,6 +1190,10 @@ export class RingCanvas {
     this.banner = { text, color, life: 0.72, maxLife: 0.72 };
   }
 
+  private spawnMegaCutIn(text: string, subText: string, color: string): void {
+    this.megaCutIn = { text, subText, color, life: 1.45, maxLife: 1.45 };
+  }
+
   private spawnGunVfx(
     move: MoveId,
     x1: number,
@@ -1213,10 +1260,29 @@ export class RingCanvas {
         delay: 0,
       });
       this.spawnRing(x2, y2, 26, '#fbbf24');
-    } else if (move === 'palm_strike' || move === 'dialectic_flurry') {
-      // Bare-hand zen shockwave ripple!
-      this.spawnRing(x2, y2, 34, '#2dd4bf');
-      this.spawnRing(x2, y2, 20, '#fde047');
+    } else if (
+      move === 'palm_strike' ||
+      move === 'dialectic_flurry' ||
+      move === 'butterfly_sting' ||
+      move === 'flicker_jab' ||
+      move === 'pull_counter' ||
+      move === 'blitz_flurry' ||
+      move === 'heavy_cross' ||
+      move === 'peekaboo_upper' ||
+      move === 'wrecking_upper'
+    ) {
+      // Pure boxing / martial shockwave burst (no gun bullets!)
+      const col =
+        move === 'butterfly_sting'
+          ? '#f5b82e'
+          : move === 'peekaboo_upper' || move === 'wrecking_upper' || move === 'heavy_cross'
+            ? '#f97316'
+            : move === 'blitz_flurry'
+              ? '#38bdf8'
+              : '#fde047';
+      this.spawnRing(x2, y2, move === 'butterfly_sting' || move === 'peekaboo_upper' ? 52 : 34, col);
+      this.spawnRing(x2, y2, 22, '#ffffff');
+      this.spawnParticles(x2, y2, dir, move === 'butterfly_sting' ? 16 : 10, col, 'spark');
     } else if (move === 'magnum_rush') {
       // Twin golden magnum blast!
       [-7, 7].forEach((off) => {
@@ -1392,6 +1458,10 @@ export class RingCanvas {
     if (this.banner) {
       this.banner.life -= rawDt;
       if (this.banner.life <= 0) this.banner = null;
+    }
+    if (this.megaCutIn) {
+      this.megaCutIn.life -= rawDt;
+      if (this.megaCutIn.life <= 0) this.megaCutIn = null;
     }
 
     // Camera zoom elastic recovery
@@ -1805,6 +1875,17 @@ export class RingCanvas {
       const ey = fy + 4 + this.enemyAirY;
       const pose = this.enemyPose === 'idle_a' ? enemyIdleFrame : this.enemyPose;
 
+      // Ali golden butterfly sparkles around his footwork!
+      if (this.enemyState.spriteId === 'ali') {
+        for (let i = 0; i < 4; i++) {
+          const a = this.time * 3.8 + (i * Math.PI) / 2;
+          const bx = ex + Math.cos(a) * 24;
+          const by = ey - 38 + Math.sin(a * 2) * 12;
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#38bdf8';
+          ctx.fillRect(Math.round(bx), Math.round(by), 3, 2);
+        }
+      }
+
       // Samurai glowing crimson charge embers proportional to iaidoCharge (1..3)!
       if (this.enemyState.iaidoCharge > 0) {
         for (let i = 0; i < this.enemyState.iaidoCharge * 3; i++) {
@@ -1970,7 +2051,38 @@ export class RingCanvas {
       ctx.restore();
     }
 
-    // 14. Broadcast Instant Replay Overlay (subtle scanlines + blinking REC pill)
+    // 14. Full-Width Signature Quote Cut-In Banner (e.g. "FLOAT LIKE A BUTTERFLY, STING LIKE A BEE!!")
+    if (this.megaCutIn) {
+      const m = this.megaCutIn;
+      const prog = 1 - m.life / m.maxLife;
+      const fade = prog < 0.12 ? prog / 0.12 : prog > 0.8 ? (1 - prog) / 0.2 : 1;
+      const slideX = prog < 0.14 ? (1 - prog / 0.14) * -90 : prog > 0.82 ? ((prog - 0.82) / 0.18) * 110 : 0;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+      const barY = 38;
+      const barH = 38;
+      ctx.fillStyle = 'rgba(8, 4, 12, 0.92)';
+      ctx.fillRect(0, barY, this.width, barH);
+      ctx.fillStyle = m.color;
+      ctx.fillRect(0, barY, this.width, 2);
+      ctx.fillRect(0, barY + barH - 2, this.width, 2);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = m.color;
+      ctx.font = 'bold 8px "Galmuri11", monospace';
+      ctx.fillText(m.subText, this.width / 2 + slideX * 0.4, barY + 12);
+
+      // Fit long quotes cleanly across 396px width
+      const fontSize = m.text.length > 32 ? 10 : m.text.length > 22 ? 11 : 13;
+      ctx.font = `900 ${fontSize}px "Galmuri11", monospace`;
+      ctx.fillStyle = '#09060a';
+      ctx.fillText(m.text, this.width / 2 + slideX + 2, barY + 29);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(m.text, this.width / 2 + slideX, barY + 27);
+      ctx.restore();
+    }
+
+    // 15. Broadcast Instant Replay Overlay (subtle scanlines + blinking REC pill)
     if (this.replayBadge) {
       ctx.save();
       ctx.fillStyle = 'rgba(10, 6, 14, 0.14)';

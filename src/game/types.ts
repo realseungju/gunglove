@@ -1,12 +1,20 @@
 export type Side = 'player' | 'enemy';
 
+export type LeagueId = 'arena' | 'legends';
+
 export type FighterSpriteId =
   | 'player'
   | 'rookie'
   | 'spartan'
   | 'samurai'
   | 'philosopher'
-  | 'king';
+  | 'king'
+  // League 3: Boxing Legends
+  | 'floyd'
+  | 'pacman'
+  | 'foreman'
+  | 'tyson'
+  | 'ali';
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -31,7 +39,20 @@ export type MoveId =
   | 'flow_step'
   | 'dialectic_flurry'
   // Champion Phase 2 move
-  | 'magnum_rush';
+  | 'magnum_rush'
+  // Boxing Legends unique moves
+  | 'shoulder_roll'
+  | 'pull_counter'
+  | 'blitz_flurry'
+  | 'heavy_cross'
+  | 'wrecking_upper'
+  | 'peekaboo_step'
+  | 'peekaboo_slip'
+  | 'peekaboo_upper'
+  | 'ali_shuffle'
+  | 'flicker_jab'
+  | 'rope_a_dope'
+  | 'butterfly_sting';
 
 export type PerkId =
   // Sniper Build
@@ -68,8 +89,12 @@ export interface MoveDef {
   recoilAfter: number;
   knockback: number;
   guardBreak?: boolean;
+  guardPierce?: boolean;
   marksTarget?: boolean;
   requiresIaido?: boolean;
+  executeThreshold?: number; // e.g. 0.20 => instant execution KO if target HP < 20% maxHp!
+  cutInText?: string;
+  cutInColor?: string;
   playerSelectable: boolean;
   accent: string;
   desc: string;
@@ -99,6 +124,8 @@ export interface FighterState {
   guarding: boolean;
   guardReflect: boolean; // Spartan phalanx shield reflect
   slipping: boolean;
+  peekabooSlipping: boolean; // Tyson: no empty-slip whiff penalty, advances on whiff!
+  shoulderRolling: boolean; // Floyd: deflects straight jab/cross & loads counter!
   flowing: boolean; // Philosopher flow_step dodge+soft-counter
   iaidoCharge: number; // Samurai 0..3 charge stacks!
   iaidoStanceActive: boolean; // Samurai -2 dmg & breakable this beat
@@ -111,6 +138,9 @@ export interface FighterState {
 
 export interface PlannedBeat {
   move: MoveId;
+  displayMove?: MoveId; // Disguised telegraph move when isFeint=true
+  isFeint?: boolean;
+  feintRevealed?: boolean; // True once player scouts through the feint
   hidden?: boolean;
   scouted?: boolean;
 }
@@ -153,6 +183,10 @@ export interface BeatEvent {
   actorAmmoAfter: number;
   targetAmmoAfter: number;
   iaidoChargeAfter?: number;
+  cutInText?: string;
+  cutInColor?: string;
+  isExecution?: boolean;
+  wasFeint?: boolean;
   summary: string;
 }
 
@@ -165,6 +199,7 @@ export interface EnemyArchetype {
   styleTip: string;
   passiveDesc: string;
   hideOneBeat: boolean;
+  feintChance?: number; // 0..0.4 probability a turn includes 1 feint slot
   patterns: MoveId[][];
   phase2Patterns?: MoveId[][];
 }

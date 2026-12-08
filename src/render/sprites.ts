@@ -200,6 +200,122 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     bootsDark: '#1f030b',
     eye: '#fef08a',
   },
+  // === BOXING LEGENDS PALETTES ===
+  floyd: {
+    ink: '#0d0910',
+    skinHi: '#b57b52',
+    skin: '#8c5835',
+    skinDark: '#5e381f',
+    hairHi: '#3f3f46',
+    hair: '#18181b',
+    gearHi: '#fef08a',
+    gear: '#eab308',
+    gearDark: '#854d0e',
+    shorts: '#18181b', // luxury black & gold trunks
+    shortsDark: '#09090b',
+    trim: '#f5b82e',
+    gloveHi: '#6ee7b7', // money emerald-gold gloves
+    glove: '#10b981',
+    gloveDark: '#065f46',
+    steelHi: '#fef08a',
+    steel: '#f5b82e',
+    steelDark: '#92400e',
+    boots: '#18181b',
+    bootsDark: '#09090b',
+    eye: '#0d0910',
+  },
+  pacman: {
+    ink: '#0d0910',
+    skinHi: '#ebb98d',
+    skin: '#cc9162',
+    skinDark: '#966139',
+    hairHi: '#334155',
+    hair: '#0f172a',
+    gearHi: '#fef08a',
+    gear: '#ef4444',
+    gearDark: '#991b1b',
+    shorts: '#1d4ed8', // crimson/blue/gold flame shorts
+    shortsDark: '#1e3a8a',
+    trim: '#facc15',
+    gloveHi: '#60a5fa',
+    glove: '#2563eb',
+    gloveDark: '#1e3a8a',
+    steelHi: '#e2e8f0',
+    steel: '#64748b',
+    steelDark: '#334155',
+    boots: '#dc2626',
+    bootsDark: '#7f1d1d',
+    eye: '#0d0910',
+  },
+  foreman: {
+    ink: '#0d0910',
+    skinHi: '#a46b44',
+    skin: '#7c4c2b',
+    skinDark: '#523019',
+    hairHi: '#3f3f46',
+    hair: '#18181b',
+    gearHi: '#fca5a5',
+    gear: '#dc2626',
+    gearDark: '#7f1d1d',
+    shorts: '#b91c1c', // classic crimson heavyweight trunks
+    shortsDark: '#7f1d1d',
+    trim: '#f4ecd8',
+    gloveHi: '#52525b',
+    glove: '#27272a',
+    gloveDark: '#09090b',
+    steelHi: '#e4e4e7',
+    steel: '#71717a',
+    steelDark: '#27272a',
+    boots: '#27272a',
+    bootsDark: '#09090b',
+    eye: '#0d0910',
+  },
+  tyson: {
+    ink: '#0d0910',
+    skinHi: '#9d6742',
+    skin: '#754829',
+    skinDark: '#4d2d18',
+    hairHi: '#27272a',
+    hair: '#09090b',
+    gearHi: '#fb923c',
+    gear: '#ea580c',
+    gearDark: '#9a3412',
+    shorts: '#111114', // iconic all-black trunks!
+    shortsDark: '#050507',
+    trim: '#27272a',
+    gloveHi: '#f87171',
+    glove: '#991b1b',
+    gloveDark: '#450a0a',
+    steelHi: '#fdba74',
+    steel: '#ea580c',
+    steelDark: '#7c2d12',
+    boots: '#09090b', // iconic sockless black boots!
+    bootsDark: '#020203',
+    eye: '#0d0910',
+  },
+  ali: {
+    ink: '#0d0910',
+    skinHi: '#c48a5f',
+    skin: '#9c6640',
+    skinDark: '#6b4225',
+    hairHi: '#3f3f46',
+    hair: '#18181b',
+    gearHi: '#fef08a',
+    gear: '#f5b82e',
+    gearDark: '#b45309',
+    shorts: '#f8fafc', // iconic pure white trunks with black stripe!
+    shortsDark: '#cbd5e1',
+    trim: '#0f172a',
+    gloveHi: '#f87171',
+    glove: '#dc2626', // classic red boxing gloves!
+    gloveDark: '#7f1d1d',
+    steelHi: '#fef08a',
+    steel: '#f5b82e',
+    steelDark: '#b45309',
+    boots: '#f8fafc', // iconic white tasseled boots!
+    bootsDark: '#94a3b8',
+    eye: '#0d0910',
+  },
 };
 
 /**
@@ -797,6 +913,25 @@ function drawWeaponGlove(
     return;
   }
 
+  // Pure Classic Boxing Legends (Floyd / Pacman / Foreman / Tyson / Ali) — classic laced boxing gloves!
+  if (
+    spriteId === 'floyd' ||
+    spriteId === 'pacman' ||
+    spriteId === 'foreman' ||
+    spriteId === 'tyson' ||
+    spriteId === 'ali'
+  ) {
+    const gw = spriteId === 'foreman' || spriteId === 'tyson' ? 9 : 8;
+    const gh = spriteId === 'foreman' || spriteId === 'tyson' ? 7 : 6;
+    box3(ctx, px, x - 4, y - 2, 3, gh - 1, '#f8fafc', ink, '#ffffff', '#94a3b8'); // crisp wrist tape
+    box3(ctx, px, x - 2, y - 3, gw, gh, glove, ink, gloveHi, gloveDark);
+    pxRect(ctx, px, x, y - 2, gw - 3, 2, gloveHi);
+    if (spriteId === 'ali' && isFront) {
+      pxRect(ctx, px, x - 3, y - 1, 2, 2, '#f5b82e'); // golden championship trim
+    }
+    return;
+  }
+
   // Armored Gun-Gauntlet Boxers (Player / Rookie / Magnum King) — integrated mechanical gauntlets!
   const isKing = spriteId === 'king';
   const gw = isKing ? 10 : 8;
@@ -872,6 +1007,7 @@ export function drawFighterSprite(
   const isKing = spriteId === 'king';
   const isRookie = spriteId === 'rookie';
   const isPlayer = spriteId === 'player';
+  const isHeavy = isKing || spriteId === 'foreman' || spriteId === 'tyson';
 
   const shadowY = groundShadowY ?? footY;
   const airLift = Math.max(0, shadowY - footY);
@@ -880,7 +1016,7 @@ export function drawFighterSprite(
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = `rgba(0, 0, 0, ${0.48 * shadowScale})`;
-  const shadowBase = pose === 'ko_down' ? 38 : isKing || isSpartan ? 26 : 22;
+  const shadowBase = pose === 'ko_down' ? 38 : isHeavy || isSpartan ? 26 : 22;
   const shadowW = Math.round(shadowBase * px * shadowScale);
   ctx.fillRect(
     Math.round(centerX - shadowW / 2),
@@ -941,8 +1077,8 @@ export function drawFighterSprite(
   const hipY = cfg.hipY;
   const shoulderX = hipX + cfg.torsoLean;
   const shoulderY = hipY - 10 + cfg.torsoTiltY;
-  const torsoW = isKing ? 13 : isSpartan ? 11 : 10;
-  const torsoH = isKing ? 13 : 11;
+  const torsoW = isKing || spriteId === 'foreman' ? 13 : isSpartan || spriteId === 'tyson' ? 11 : 10;
+  const torsoH = isKing || spriteId === 'foreman' ? 13 : 11;
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
   const torsoY = shoulderY - 1;
 
@@ -1097,6 +1233,23 @@ export function drawFighterSprite(
         // Yellow sparring headgear
         box3(ctx, px, hx - 1, hy - 2, headW + 2, 4, gear, ink, gearHi, gearDark);
         pxRect(ctx, px, hx - 1, hy + 2, 3, 5, gear);
+      } else if (spriteId === 'tyson') {
+        // Iconic close-cropped buzz cut + facial tribal tattoo pixel mark!
+        pxRect(ctx, px, hx, hy, headW - 1, 2, hair);
+        pxRect(ctx, px, hx + headW - 5, hy + 4, 2, 2, '#18181b'); // iconic eye tattoo!
+      } else if (spriteId === 'ali') {
+        // Iconic 60s clean fade hair + sharp brows!
+        box3(ctx, px, hx - 1, hy - 2, headW + 1, 3, hair, ink, hairHi);
+      } else if (spriteId === 'pacman') {
+        // Thick dark hair + goatee!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, 4, hair, ink, hairHi);
+        pxRect(ctx, px, hx + headW - 4, hy + 7, 3, 2, hair);
+      } else if (spriteId === 'floyd') {
+        // Shaved head + sharp chin beard!
+        pxRect(ctx, px, hx + headW - 4, hy + 7, 3, 2, hair);
+      } else if (spriteId === 'foreman') {
+        // Classic 70s short afro!
+        box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
       }
     }
   }
@@ -1208,6 +1361,31 @@ export function moveIconSvg(moveId: string, color: string): string {
           `<rect x="1" y="7" width="10" height="3" fill="${color}"/>` +
           `<rect x="9" y="2" width="3" height="2" fill="#ffffff"/>` +
           `<rect x="9" y="7" width="3" height="2" fill="#ffffff"/>`,
+      );
+    case 'butterfly_sting':
+      return s(
+        `<rect x="2" y="2" width="3" height="4" fill="${color}"/>` +
+          `<rect x="7" y="2" width="3" height="4" fill="${color}"/>` +
+          `<rect x="5" y="4" width="2" height="6" fill="#ffffff"/>` +
+          `<rect x="3" y="6" width="2" height="3" fill="#38bdf8"/>` +
+          `<rect x="7" y="6" width="2" height="3" fill="#38bdf8"/>`,
+      );
+    case 'peekaboo_upper':
+    case 'wrecking_upper':
+      return s(
+        `<rect x="4" y="2" width="5" height="5" fill="${color}"/>` +
+          `<rect x="5" y="1" width="3" height="2" fill="#fef08a"/>` +
+          `<rect x="2" y="7" width="5" height="4" fill="#7c2d12"/>`,
+      );
+    case 'peekaboo_step':
+    case 'peekaboo_slip':
+    case 'ali_shuffle':
+    case 'shoulder_roll':
+    case 'rope_a_dope':
+      return s(
+        `<rect x="2" y="3" width="8" height="2" fill="${color}"/>` +
+          `<rect x="4" y="6" width="6" height="2" fill="#ffffff"/>` +
+          `<rect x="2" y="9" width="8" height="2" fill="${color}"/>`,
       );
     default:
       return s(

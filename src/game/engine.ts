@@ -27,6 +27,8 @@ export function createPlayer(perks: PerkId[] = []): FighterState {
     guarding: false,
     guardReflect: false,
     slipping: false,
+    peekabooSlipping: false,
+    shoulderRolling: false,
     flowing: false,
     iaidoCharge: 0,
     iaidoStanceActive: false,
@@ -54,6 +56,8 @@ export function createEnemy(archetype: EnemyArchetype): FighterState {
     guarding: false,
     guardReflect: false,
     slipping: false,
+    peekabooSlipping: false,
+    shoulderRolling: false,
     flowing: false,
     iaidoCharge: 0,
     iaidoStanceActive: false,
@@ -90,7 +94,13 @@ export function projectAmmoTimeline(
     let gain = def.ammoGain;
     if (m === 'slip') {
       const eBeat = enemyPlan?.[i];
-      if (!eBeat || eBeat.hidden || MOVES[eBeat.move].kind === 'attack') {
+      const shownMove =
+        eBeat && !eBeat.hidden
+          ? eBeat.isFeint && !eBeat.feintRevealed && eBeat.displayMove
+            ? eBeat.displayMove
+            : eBeat.move
+          : null;
+      if (!eBeat || eBeat.hidden || (shownMove && MOVES[shownMove].kind === 'attack')) {
         gain = 2;
       } else {
         gain = 0;
@@ -169,6 +179,7 @@ export function resolveExchange(
   playerPlan: MoveId[],
   enemyPlan: MoveId[],
   playerPerks: PerkId[] = [],
+  enemyFeintFlags?: boolean[],
 ): ExchangeResult {
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
@@ -187,12 +198,16 @@ export function resolveExchange(
     player.guarding = false;
     player.guardReflect = false;
     player.slipping = false;
+    player.peekabooSlipping = false;
+    player.shoulderRolling = false;
     player.flowing = false;
     player.iaidoStanceActive = false;
 
     enemy.guarding = false;
     enemy.guardReflect = false;
     enemy.slipping = false;
+    enemy.peekabooSlipping = false;
+    enemy.shoulderRolling = false;
     enemy.flowing = false;
     enemy.iaidoStanceActive = false;
 
@@ -218,6 +233,7 @@ export function resolveExchange(
       const { actor, target, move } = step;
       const isPlayer = actor.side === 'player';
       const stats = getEffectiveMoveStats(move, playerPerks, isPlayer);
+      const isFeintStep = !isPlayer && Boolean(enemyFeintFlags?.[beatIndex]);
 
       const actorPosBefore = actor.pos;
       const targetPosBefore = target.pos;
@@ -291,7 +307,29 @@ export function resolveExchange(
             move,
             type: 'slip_ready',
             damage: 0,
-            bonusTags: ['회피 대기'],
+            bonusTags: isFeintStep ? ['페인트!', '회피 대기'] : ['회피 대기'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: actor.ammo,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 위빙 태세 (공격 회피 시 +2탄)`,
+          });
+        } else if (move === 'peekaboo_slip') {
+          actor.slipping = true;
+          actor.peekabooSlipping = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'slip_ready',
+            damage: 0,
+            bonusTags: isFeintStep ? ['페인트!', '피카부 위빙'] : ['피카부 위빙', '무패널티'],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -300,7 +338,74 @@ export function resolveExchange(
             targetHpAfter: target.hp,
             actorAmmoAfter: actor.ammo,
             targetAmmoAfter: target.ammo,
-            summary: `${actor.name} 위빙 태세 (공격 회피 시 +2탄)`,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 피카부 위빙! (헛위빙 패널티 0)`,
+          });
+        } else if (move === 'ali_shuffle') {
+          shiftFighter(actor, target, -1);
+          actor.slipping = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'slip_ready',
+            damage: 0,
+            bonusTags: isFeintStep ? ['페인트!', '알리 셔플'] : ['알리 셔플', '나비 회피'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 알리 셔플! (후퇴 + 나비 회피 태세)`,
+          });
+        } else if (move === 'shoulder_roll') {
+          actor.shoulderRolling = true;
+          actor.guarding = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep ? ['페인트!', '필리 쉘'] : ['숄더 롤', '직선 방어'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 필리 쉘 숄더 롤! (직선 흘리기·카운터)`,
+          });
+        } else if (move === 'rope_a_dope') {
+          shiftFighter(actor, target, -1);
+          actor.guarding = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep ? ['페인트!', '로프 어 도프'] : ['로프 어 도프', '+2탄'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 로프 어 도프! (로프 가드 +2탄)`,
           });
         } else if (move === 'iaido_stance') {
           actor.iaidoCharge = Math.min(3, actor.iaidoCharge + 1);
@@ -527,6 +632,75 @@ export function resolveExchange(
         continue;
       }
 
+      // Case B0.5: Muhammad Alian passive — auto-evades slow (speed <= 1) non-counter attacks!
+      const actorEffSpeed = getEffectiveSpeed(actor, target, move, playerPerks);
+      if (
+        isPlayer &&
+        target.spriteId === 'ali' &&
+        actorEffSpeed <= 1 &&
+        !actor.counterReady
+      ) {
+        applyRecoil();
+        actor.exposed = true;
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        target.counterReady = true;
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'attack_dodged',
+          damage: 0,
+          bonusTags: ['알리 셔플 회피!', '느린 공격 무효'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          summary: `${target.name} 나비처럼 자동 회피! (느린 공격 무효 · 셋업/카운터 필수)`,
+        });
+        continue;
+      }
+
+      // Case B0.6: Floyd Shoulder Roll deflects straight jab/cross completely & loads counter!
+      if (
+        isPlayer &&
+        target.shoulderRolling &&
+        (move === 'jab' || move === 'cross') &&
+        !actor.counterReady &&
+        !stats.guardPierce
+      ) {
+        applyRecoil();
+        actor.exposed = true;
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        target.shoulderRolling = false;
+        target.counterReady = true;
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'attack_dodged',
+          damage: 0,
+          bonusTags: ['숄더 롤 흘리기!', '카운터 장전'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          summary: `${target.name} 숄더 롤로 직선 타격 흘리기! (어퍼·훅으로 파훼)`,
+        });
+        continue;
+      }
+
       // Case B1: Target is slipping -> DODGED + Reload +2 + Counter Ready!
       if (target.slipping) {
         applyRecoil();
@@ -624,6 +798,9 @@ export function resolveExchange(
       let pierceGuard = stats.guardPierce;
       const wasCounter = actor.counterReady;
       const bonusTags: string[] = [];
+      if (isFeintStep) {
+        bonusTags.push('페인트 기습!');
+      }
 
       // Samurai Iaido charge scaling!
       if (move === 'iaido_slash' && iaidoUsed > 0) {
@@ -759,6 +936,25 @@ export function resolveExchange(
         target.adaptedMoves[move] = Math.min(2, adaptLv + 1);
       }
 
+      // Floyd passive Philly Shell: straight jab/cross reduced by 1 & arms counter (hooks/uppers ignore!)
+      if (
+        isPlayer &&
+        target.spriteId === 'floyd' &&
+        (move === 'jab' || move === 'cross') &&
+        !wasCounter &&
+        !pierceGuard
+      ) {
+        damage = Math.max(1, damage - 1);
+        target.counterReady = true;
+        bonusTags.push('필리 쉘 (-1)');
+      }
+
+      // Foreman Super Armor: ignores light knockback (<= 1)
+      if (target.spriteId === 'foreman' && knockback === 1) {
+        knockback = 0;
+        bonusTags.push('슈퍼아머!');
+      }
+
       // Knockback & Corner Wall Slam
       let wallSlammed = false;
       if (knockback > 0) {
@@ -771,6 +967,19 @@ export function resolveExchange(
       }
       if (philosopherRetaliated) {
         shiftFighter(target, actor, -1);
+      }
+
+      // Signature Execution Check (Ali Butterfly Sting <20% HP, Tyson Peekaboo Upper wall-slam <25% HP!)
+      let executed = false;
+      if (stats.executeThreshold && target.hp > 0) {
+        const preRatio = target.hp / target.maxHp;
+        const postRatio = Math.max(0, target.hp - damage) / target.maxHp;
+        const wallConditionOk = move !== 'peekaboo_upper' || wallSlammed;
+        if (wallConditionOk && (preRatio < stats.executeThreshold || postRatio < stats.executeThreshold)) {
+          executed = true;
+          damage = Math.max(damage, target.hp);
+          bonusTags.push('EXECUTION 처형!!');
+        }
       }
 
       // Apply recoil after firing
@@ -816,7 +1025,13 @@ export function resolveExchange(
         actorAmmoAfter: actor.ammo,
         targetAmmoAfter: target.ammo,
         iaidoChargeAfter: target.iaidoCharge,
-        summary: `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
+        cutInText: stats.cutInText,
+        cutInColor: stats.cutInColor,
+        isExecution: executed,
+        wasFeint: isFeintStep,
+        summary: executed
+          ? `${actor.name} ${stats.shortLabel} 즉사 처형!! (-${damage} HP)`
+          : `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
       });
 
       // Check target KO
@@ -829,7 +1044,7 @@ export function resolveExchange(
           move,
           type: 'ko',
           damage: 0,
-          bonusTags: ['K.O.!'],
+          bonusTags: executed ? ['EXECUTION K.O.!!'] : ['K.O.!'],
           actorPosBefore: actor.pos,
           actorPosAfter: actor.pos,
           targetPosBefore: target.pos,
@@ -838,7 +1053,12 @@ export function resolveExchange(
           targetHpAfter: 0,
           actorAmmoAfter: actor.ammo,
           targetAmmoAfter: target.ammo,
-          summary: `${target.name} K.O.! ${actor.name} 승리!`,
+          cutInText: stats.cutInText,
+          cutInColor: stats.cutInColor,
+          isExecution: executed,
+          summary: executed
+            ? `${actor.name} 시그니처 처형 K.O.!!`
+            : `${target.name} K.O.! ${actor.name} 승리!`,
         });
         break;
       }
@@ -867,23 +1087,24 @@ export function resolveExchange(
         break;
       }
 
-      // Check Magnum King Phase 2 Awakening (HP <= 50%)!
+      // Check Phase 2 Awakening (Magnum King & Muhammad Alian at HP <= 50%)!
       if (
-        target.spriteId === 'king' &&
+        (target.spriteId === 'king' || target.spriteId === 'ali') &&
         !target.enraged &&
         target.hp > 0 &&
         target.hp <= Math.ceil(target.maxHp / 2)
       ) {
         target.enraged = true;
         target.ammo = target.maxAmmo;
+        const isAli = target.spriteId === 'ali';
         events.push({
           beatIndex,
           actor: target.side,
           target: actor.side,
-          move: 'magnum_rush',
+          move: isAli ? 'butterfly_sting' : 'magnum_rush',
           type: 'phase_shift',
           damage: 0,
-          bonusTags: ['2페이즈 각성!', '전 공격 +1'],
+          bonusTags: isAli ? ['로프 어 도프 각성!', '전 공격 +1'] : ['2페이즈 각성!', '전 공격 +1'],
           actorPosBefore: target.pos,
           actorPosAfter: target.pos,
           targetPosBefore: actor.pos,
@@ -892,7 +1113,11 @@ export function resolveExchange(
           targetHpAfter: actor.hp,
           actorAmmoAfter: target.ammo,
           targetAmmoAfter: actor.ammo,
-          summary: `${target.name} 2페이즈 각성! 탄창 풀충전 · 매그넘 러시 해금!`,
+          cutInText: isAli ? 'FLOAT LIKE A BUTTERFLY, STING LIKE A BEE!!' : 'BOW TO THE KING!!',
+          cutInColor: '#f5b82e',
+          summary: isAli
+            ? `${target.name} 2페이즈 각성! 로프 어 도프 & 버터플라이 스팅 해방!`
+            : `${target.name} 2페이즈 각성! 탄창 풀충전 · 매그넘 러시 해금!`,
         });
       }
     }
@@ -905,25 +1130,50 @@ export function resolveExchange(
       ] as [FighterState, FighterState][]) {
         if (slipper.slipping) {
           slipper.slipping = false;
-          slipper.exposed = true;
-          events.push({
-            beatIndex,
-            actor: slipper.side,
-            target: opp.side,
-            move: 'slip',
-            type: 'slip_whiff',
-            damage: 0,
-            bonusTags: ['헛위빙!', '빈틈'],
-            actorPosBefore: slipper.pos,
-            actorPosAfter: slipper.pos,
-            targetPosBefore: opp.pos,
-            targetPosAfter: opp.pos,
-            actorHpAfter: slipper.hp,
-            targetHpAfter: opp.hp,
-            actorAmmoAfter: slipper.ammo,
-            targetAmmoAfter: opp.ammo,
-            summary: `${slipper.name} 헛위빙! (공격 없음 → 장전 실패·빈틈)`,
-          });
+          if (slipper.peekabooSlipping) {
+            // Tyson Peek-a-Boo Slip: ZERO empty-slip penalty, steps forward 1 tile instead!
+            slipper.peekabooSlipping = false;
+            const before = slipper.pos;
+            shiftFighter(slipper, opp, 1);
+            events.push({
+              beatIndex,
+              actor: slipper.side,
+              target: opp.side,
+              move: 'peekaboo_slip',
+              type: 'move_step',
+              damage: 0,
+              bonusTags: ['피카부 무패널티!', '전진 +1'],
+              actorPosBefore: before,
+              actorPosAfter: slipper.pos,
+              targetPosBefore: opp.pos,
+              targetPosAfter: opp.pos,
+              actorHpAfter: slipper.hp,
+              targetHpAfter: opp.hp,
+              actorAmmoAfter: slipper.ammo,
+              targetAmmoAfter: opp.ammo,
+              summary: `${slipper.name} 피카부 전진! (헛위빙 빈틈 없음)`,
+            });
+          } else {
+            slipper.exposed = true;
+            events.push({
+              beatIndex,
+              actor: slipper.side,
+              target: opp.side,
+              move: 'slip',
+              type: 'slip_whiff',
+              damage: 0,
+              bonusTags: ['헛위빙!', '빈틈'],
+              actorPosBefore: slipper.pos,
+              actorPosAfter: slipper.pos,
+              targetPosBefore: opp.pos,
+              targetPosAfter: opp.pos,
+              actorHpAfter: slipper.hp,
+              targetHpAfter: opp.hp,
+              actorAmmoAfter: slipper.ammo,
+              targetAmmoAfter: slipper.ammo,
+              summary: `${slipper.name} 헛위빙! (공격 없음 → 장전 실패·빈틈)`,
+            });
+          }
         }
       }
     }
@@ -935,6 +1185,8 @@ export function resolveExchange(
   player.guarding = false;
   player.guardReflect = false;
   player.slipping = false;
+  player.peekabooSlipping = false;
+  player.shoulderRolling = false;
   player.flowing = false;
   player.exposed = false;
   player.lastHitMove = null;
@@ -943,6 +1195,8 @@ export function resolveExchange(
   enemy.guarding = false;
   enemy.guardReflect = false;
   enemy.slipping = false;
+  enemy.peekabooSlipping = false;
+  enemy.shoulderRolling = false;
   enemy.flowing = false;
   enemy.iaidoStanceActive = false;
   enemy.exposed = false;
@@ -965,7 +1219,10 @@ export function detectPlannedCombos(
   const tags: string[] = [];
   for (let i = 0; i < plan.length; i++) {
     if (plan[i] === 'slip' && enemyPlan?.[i] && !enemyPlan[i].hidden) {
-      if (MOVES[enemyPlan[i].move].kind !== 'attack') {
+      const eBeat = enemyPlan[i];
+      const shownMove =
+        eBeat.isFeint && !eBeat.feintRevealed && eBeat.displayMove ? eBeat.displayMove : eBeat.move;
+      if (MOVES[shownMove].kind !== 'attack') {
         tags.push(`B${i + 1} 헛위빙 주의!`);
       }
     }

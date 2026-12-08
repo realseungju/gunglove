@@ -1,5 +1,5 @@
 import { MOVES } from './moves';
-import type { EnemyArchetype, EnemyScoutState, FighterState, MoveId, PlannedBeat } from './types';
+import type { EnemyArchetype, EnemyScoutState, FighterState, LeagueId, MoveId, PlannedBeat } from './types';
 
 export const ENEMIES: EnemyArchetype[] = [
   {
@@ -94,6 +94,120 @@ export const ENEMIES: EnemyArchetype[] = [
   },
 ];
 
+export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
+  {
+    id: 'floyd',
+    name: '플로이드 "머니 쉘"',
+    title: 'L2-1 · 필리 쉘 디펜스 마스터',
+    maxHp: 18,
+    maxAmmo: 4,
+    styleTip: '직선(잽·라이트)은 숄더 롤에 막힘! 어퍼컷·훅으로 껍질을 뚫으세요',
+    passiveDesc: '필리 쉘: 잽·라이트 피격 시 피해 -2 & 카운터 장전 (어퍼·훅은 정상 적중)',
+    hideOneBeat: false,
+    feintChance: 0.18,
+    patterns: [
+      ['shoulder_roll', 'pull_counter', 'backstep'],
+      ['step_in', 'shoulder_roll', 'pull_counter'],
+      ['jab', 'shoulder_roll', 'pull_counter'],
+      ['shoulder_roll', 'jab', 'backstep'],
+      ['step_in', 'pull_counter', 'shoulder_roll'],
+    ],
+  },
+  {
+    id: 'pacman',
+    name: '매니 "팩맨" 볼트',
+    title: 'L2-2 · 사우스포 초속 연타',
+    maxHp: 20,
+    maxAmmo: 4,
+    styleTip: '전진 연타 템포가 빠름! 위빙 카운터로 블리츠 리듬을 끊으세요',
+    passiveDesc: '사우스포 연타: 전진+연타 압박 · 페인트 스텝인 주의',
+    hideOneBeat: false,
+    feintChance: 0.24,
+    patterns: [
+      ['blitz_flurry', 'jab', 'backstep'],
+      ['step_in', 'blitz_flurry', 'hook'],
+      ['blitz_flurry', 'hook', 'backstep'],
+      ['jab', 'blitz_flurry', 'step_in'],
+      ['step_in', 'jab', 'blitz_flurry'],
+    ],
+  },
+  {
+    id: 'foreman',
+    name: '조지 "빅 슬래머"',
+    title: 'L2-3 · 헤비급 파괴전차 (중간보스)',
+    maxHp: 22,
+    maxAmmo: 4,
+    styleTip: '느리지만 맞으면 넉백 3칸 벽꿍! 위빙·잔상 백스텝으로 헛방 유도',
+    passiveDesc: '슈퍼아머(넉백 면역) · 넉백 3칸 강타 · 강공격 페인트 주의',
+    hideOneBeat: true,
+    feintChance: 0.22,
+    patterns: [
+      ['step_in', 'heavy_cross', 'guard'],
+      ['guard', 'wrecking_upper', 'backstep'],
+      ['step_in', 'wrecking_upper', 'heavy_cross'],
+      ['heavy_cross', 'guard', 'step_in'],
+    ],
+  },
+  {
+    id: 'tyson',
+    name: '아이언 "마이크" 타이거',
+    title: 'L2-4 · 피카부 초근접 괴물',
+    maxHp: 18,
+    maxAmmo: 4,
+    styleTip: '스텝인 2칸 돌진! 1칸 초근접 피카부 어퍼(25%↓ 처형)를 백스텝으로 피하세요',
+    passiveDesc: '피카부: 스텝인 2칸 · 헛위빙 패널티 0 · 1칸 전용 어퍼(가드관통·25%↓ 처형)',
+    hideOneBeat: true,
+    feintChance: 0.25,
+    patterns: [
+      ['peekaboo_step', 'peekaboo_upper', 'backstep'],
+      ['peekaboo_slip', 'peekaboo_upper', 'guard'],
+      ['peekaboo_step', 'hook', 'peekaboo_slip'],
+      ['peekaboo_slip', 'hook', 'peekaboo_upper'],
+    ],
+  },
+  {
+    id: 'ali',
+    name: '무하마드 알리안',
+    title: 'L2-FINAL · 나비와 벌의 전설',
+    maxHp: 22,
+    maxAmmo: 5,
+    styleTip: '느린 공격(속도1) 자동 회피! 잽 셋업·카운터로 때리고 HP 20%↓ 처형기 주의!',
+    passiveDesc: '알리 셔플: 속도1 공격 자동 회피 · HP 20%↓ 버터플라이 스팅 즉사 처형!',
+    hideOneBeat: true,
+    feintChance: 0.32,
+    patterns: [
+      ['ali_shuffle', 'flicker_jab', 'butterfly_sting'],
+      ['flicker_jab', 'ali_shuffle', 'flicker_jab'],
+      ['step_in', 'flicker_jab', 'ali_shuffle'],
+      ['ali_shuffle', 'butterfly_sting', 'backstep'],
+    ],
+    phase2Patterns: [
+      ['rope_a_dope', 'butterfly_sting', 'flicker_jab'],
+      ['ali_shuffle', 'butterfly_sting', 'ali_shuffle'],
+      ['rope_a_dope', 'flicker_jab', 'butterfly_sting'],
+      ['flicker_jab', 'butterfly_sting', 'rope_a_dope'],
+    ],
+  },
+];
+
+export const LEAGUES: Record<
+  LeagueId,
+  { id: LeagueId; name: string; shortLabel: string; enemies: EnemyArchetype[] }
+> = {
+  arena: {
+    id: 'arena',
+    name: '리그 1 · 이종 격투장',
+    shortLabel: '리그 1',
+    enemies: ENEMIES,
+  },
+  legends: {
+    id: 'legends',
+    name: '전설 복싱 챔피언 리그',
+    shortLabel: '복싱 전설',
+    enemies: BOXING_LEGENDS_ENEMIES,
+  },
+};
+
 export function createEnemyScoutState(): EnemyScoutState {
   return {
     seenMoves: new Set<MoveId>(),
@@ -101,15 +215,61 @@ export function createEnemyScoutState(): EnemyScoutState {
   };
 }
 
+function maybeAssignFeint(
+  beats: PlannedBeat[],
+  archetype: EnemyArchetype,
+  turnNumber: number,
+  rng: () => number,
+): void {
+  const chance = archetype.feintChance ?? 0;
+  if (chance <= 0 || turnNumber < 2) return;
+  if (rng() >= chance) return;
+
+  // Pick a revealed beat that makes sense to disguise as a feint
+  const candidates: { idx: number; disguise: MoveId }[] = [];
+  beats.forEach((b, idx) => {
+    if (b.hidden) return;
+    const def = MOVES[b.move];
+    // Attack feint: disguise fast attack as step_in / ali_shuffle / peekaboo_step!
+    if (def.kind === 'attack' && def.speed >= 2) {
+      const fakeMove: MoveId =
+        archetype.id === 'tyson'
+          ? 'peekaboo_step'
+          : archetype.id === 'ali'
+            ? 'ali_shuffle'
+            : 'step_in';
+      candidates.push({ idx, disguise: fakeMove });
+    } else if (def.kind === 'defense' || def.kind === 'move') {
+      // Bait-slip feint: disguise guard/shuffle as a heavy attack to bait empty slips!
+      const fakeAttack: MoveId =
+        archetype.id === 'foreman'
+          ? 'heavy_cross'
+          : archetype.id === 'ali'
+            ? 'butterfly_sting'
+            : archetype.id === 'tyson'
+              ? 'peekaboo_upper'
+              : 'hook';
+      candidates.push({ idx, disguise: fakeAttack });
+    }
+  });
+
+  if (candidates.length === 0) return;
+  const pick = candidates[Math.floor(rng() * candidates.length)];
+  beats[pick.idx].isFeint = true;
+  beats[pick.idx].displayMove = pick.disguise;
+  beats[pick.idx].feintRevealed = false;
+}
+
 /**
- * Applies progressive pattern-scouting visibility (7-A):
+ * Applies progressive pattern-scouting visibility (7-A) + progressive feints:
  * - Turn 1 starts fully hidden ('???') until enemy moves are actually observed.
  * - Any move observed in combat becomes visible on future turns.
- * - Active play (dodges / inducing whiffs) grants bonusReveals that unlock unseen beats early.
+ * - Active play (dodges / inducing whiffs) grants bonusReveals that unlock unseen beats OR see through feints!
  */
 function applyScoutVisibility(
   moves: MoveId[],
   archetype: EnemyArchetype,
+  turnNumber: number,
   scoutState?: EnemyScoutState,
   rng = Math.random,
 ): PlannedBeat[] {
@@ -129,7 +289,9 @@ function applyScoutVisibility(
     scouted: false,
   }));
 
-  // Spend earned bonusReveals (from dodges/whiffs) to unveil currently hidden beats!
+  maybeAssignFeint(beats, archetype, turnNumber, rng);
+
+  // Spend earned bonusReveals (from dodges/whiffs) to unveil hidden beats OR expose feints!
   if (scoutState.bonusReveals > 0) {
     let remaining = scoutState.bonusReveals;
     for (const beat of beats) {
@@ -138,6 +300,10 @@ function applyScoutVisibility(
         beat.hidden = false;
         beat.scouted = true;
         scoutState.seenMoves.add(beat.move);
+        remaining -= 1;
+      } else if (beat.isFeint && !beat.feintRevealed) {
+        beat.feintRevealed = true;
+        beat.scouted = true;
         remaining -= 1;
       }
     }
@@ -196,17 +362,24 @@ export function planEnemyBeats(
       }
     }
 
-    return applyScoutVisibility(moves, archetype, scoutState, rng);
+    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
   }
 
-  // Standard & Phase 2 patterns
+  // Standard & Phase 2 patterns (Magnum King & Muhammad Alian!)
   const basePool =
-    archetype.id === 'king' && enemy.enraged && archetype.phase2Patterns
+    (archetype.id === 'king' || archetype.id === 'ali') && enemy.enraged && archetype.phase2Patterns
       ? archetype.phase2Patterns
       : archetype.patterns;
 
   const candidates = basePool.filter((pat) => {
-    if (dist >= 4 && pat[0] !== 'step_in' && pat[0] !== 'phalanx_march' && pat[0] !== 'flow_step') {
+    if (
+      dist >= 4 &&
+      pat[0] !== 'step_in' &&
+      pat[0] !== 'phalanx_march' &&
+      pat[0] !== 'flow_step' &&
+      pat[0] !== 'peekaboo_step' &&
+      pat[0] !== 'blitz_flurry'
+    ) {
       return false;
     }
     if (dist <= 1 && (pat[0] === 'cross' || pat[0] === 'spear_thrust')) return false;
@@ -224,9 +397,19 @@ export function planEnemyBeats(
           ? 'phalanx_march'
           : archetype.id === 'philosopher'
             ? 'palm_strike'
-            : dist >= 3
-              ? 'step_in'
-              : 'guard';
+            : archetype.id === 'floyd'
+              ? 'shoulder_roll'
+              : archetype.id === 'tyson'
+                ? dist >= 2
+                  ? 'peekaboo_step'
+                  : 'peekaboo_slip'
+                : archetype.id === 'ali'
+                  ? enemy.enraged
+                    ? 'rope_a_dope'
+                    : 'ali_shuffle'
+                  : dist >= 3
+                    ? 'step_in'
+                    : 'guard';
       simAmmo = Math.min(enemy.maxAmmo, simAmmo + MOVES[fallback].ammoGain);
       return fallback;
     }
@@ -234,5 +417,5 @@ export function planEnemyBeats(
     return moveId;
   });
 
-  return applyScoutVisibility(repaired, archetype, scoutState, rng);
+  return applyScoutVisibility(repaired, archetype, turnNumber, scoutState, rng);
 }

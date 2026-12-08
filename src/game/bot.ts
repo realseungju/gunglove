@@ -1,4 +1,4 @@
-import { createEnemyScoutState, ENEMIES, planEnemyBeats } from './enemies';
+import { createEnemyScoutState, LEAGUES, planEnemyBeats } from './enemies';
 import {
   canAffordMoveAt,
   createEnemy,
@@ -7,7 +7,7 @@ import {
 } from './engine';
 import { MOVES } from './moves';
 import { pickRandomPerks } from './perks';
-import type { FighterState, MoveId, PerkId, PlannedBeat } from './types';
+import type { FighterState, LeagueId, MoveId, PerkId, PlannedBeat } from './types';
 
 export type BotStrategy = 'cross_slip_cheese' | 'jab_combo' | 'infighter' | 'smart_reader';
 
@@ -136,15 +136,18 @@ function chooseBotPlan(
 
     let prefs: MoveId[];
 
-    if (eMove === 'guard' || eMove === 'phalanx_march') {
-      // Break Spartan shield / guard with Hook!
-      prefs = simDist <= 2 ? ['hook', 'step_in', 'jab'] : ['step_in', 'jab', 'cross'];
+    if (eMove === 'guard' || eMove === 'phalanx_march' || eMove === 'shoulder_roll' || eMove === 'rope_a_dope') {
+      // Break Spartan shield / Floyd shoulder roll / Ali rope-a-dope with Hook!
+      prefs = simDist <= 2 ? ['hook', 'upper', 'step_in'] : ['step_in', 'jab', 'cross'];
     } else if (eMove === 'iaido_stance') {
       // Interrupt Samurai Iaido charge immediately with fast Jab!
       prefs = simDist <= 3 ? ['jab', 'hook', 'step_in'] : ['step_in', 'cross', 'jab'];
-    } else if (eMove === 'flow_step') {
-      // Do NOT blindly attack into Philosopher's flow_step counter -> footwork reload!
+    } else if (eMove === 'flow_step' || eMove === 'peekaboo_slip' || eMove === 'ali_shuffle') {
+      // Do NOT attack into dodge stances -> footwork reload!
       prefs = simDist >= 3 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
+    } else if (eMove === 'peekaboo_upper' && simDist <= 2) {
+      // Step out of Tyson's 1-tile execution range or slip!
+      prefs = ['backstep', 'slip', 'jab'];
     } else if (eDef && eDef.kind === 'attack' && eDef.damage >= 3) {
       prefs =
         simDist <= eDef.maxRange + eDef.advanceBefore
@@ -170,7 +173,10 @@ function chooseBotPlan(
       prefs = ['jab', 'hook', 'upper', 'backstep'];
     } else {
       // Against Philosopher, sort preferred attacks by least-adapted first!
-      const attacks: MoveId[] = ['jab', 'hook', 'upper', 'cross'];
+      const attacks: MoveId[] =
+        enemy.spriteId === 'ali'
+          ? ['jab', 'hook', 'step_in', 'backstep']
+          : ['jab', 'hook', 'upper', 'cross'];
       if (enemy.spriteId === 'philosopher') {
         attacks.sort((a, z) => (enemy.adaptedMoves[a] ?? 0) - (enemy.adaptedMoves[z] ?? 0));
       }
@@ -188,16 +194,23 @@ function chooseBotPlan(
 
     if (picked === 'step_in' || picked === 'upper') simDist = Math.max(1, simDist - 1);
     if (picked === 'backstep' || picked === 'cross') simDist = Math.min(6, simDist + 1);
+    if (eMove === 'peekaboo_step') {
+      simDist = Math.max(1, simDist - 2);
+    }
     if (
       eMove === 'step_in' ||
       eMove === 'upper' ||
       eMove === 'phalanx_march' ||
       eMove === 'flow_step' ||
-      eMove === 'magnum_rush'
+      eMove === 'magnum_rush' ||
+      eMove === 'blitz_flurry' ||
+      eMove === 'butterfly_sting'
     ) {
       simDist = Math.max(1, simDist - 1);
     }
-    if (eMove === 'backstep' || eMove === 'cross') simDist = Math.min(6, simDist + 1);
+    if (eMove === 'backstep' || eMove === 'cross' || eMove === 'ali_shuffle' || eMove === 'rope_a_dope') {
+      simDist = Math.min(6, simDist + 1);
+    }
   }
 
   return plan;
@@ -207,10 +220,12 @@ export function simulateStrategy(
   strategy: BotStrategy,
   runs = 200,
   baseSeed = 42,
+  leagueId: LeagueId = 'arena',
 ): StrategyReport {
+  const roster = LEAGUES[leagueId].enemies;
   let clears = 0;
   let totalTurns = 0;
-  const roundWins = ENEMIES.map(() => 0);
+  const roundWins = roster.map(() => 0);
 
   for (let i = 0; i < runs; i++) {
     const rng = makeRng(baseSeed + i * 7919);
@@ -218,8 +233,8 @@ export function simulateStrategy(
     let player = createPlayer(perks);
     let runTurns = 0;
 
-    for (let r = 0; r < ENEMIES.length; r++) {
-      const arch = ENEMIES[r];
+    for (let r = 0; r < roster.length; r++) {
+      const arch = roster[r];
       let enemy = createEnemy(arch);
       if (r > 0) {
         const nextMaxAmmo = perks.includes('drum_mag') ? 6 : 4;
@@ -265,7 +280,7 @@ export function simulateStrategy(
 
       if (winner === 'player') {
         roundWins[r]++;
-        if (r === ENEMIES.length - 1) {
+        if (r === roster.length - 1) {
           clears++;
         } else {
           const choices = pickRandomPerks(perks, 3, rng);

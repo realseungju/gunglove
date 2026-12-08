@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEnemyScoutState, ENEMIES, planEnemyBeats } from './enemies';
+import { BOXING_LEGENDS_ENEMIES, createEnemyScoutState, ENEMIES, planEnemyBeats } from './enemies';
 import { createEnemy, createPlayer, projectAmmoTimeline, resolveExchange } from './engine';
 import {
   buildRoundHighlightReel,
@@ -304,5 +304,116 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(reel).toHaveLength(3);
     expect(reel[2].isKo).toBe(true);
     expect(buildTournamentBestReel([...reel, ...reel]).length).toBeLessThanOrEqual(5);
+  });
+
+  it('Tyson Peek-a-Boo advances 2 tiles, has zero empty-slip penalty, and executes on corner wall-slam <25% HP', () => {
+    const p = createPlayer();
+    const tyson = createEnemy(BOXING_LEGENDS_ENEMIES[3]); // tyson
+    p.pos = 1;
+    tyson.pos = 5;
+
+    // B1 peekaboo_step advances 2 tiles (5 -> 3), B2 peekaboo_slip vs player backstep has zero whiff penalty and steps 3 -> 2!
+    const resMove = resolveExchange(
+      p,
+      tyson,
+      ['backstep', 'backstep', 'backstep'],
+      ['peekaboo_step', 'peekaboo_slip', 'peekaboo_step'],
+    );
+    const stepEv = resMove.events.find((e) => e.move === 'peekaboo_step');
+    expect(stepEv?.actorPosBefore).toBe(5);
+    expect(stepEv?.actorPosAfter).toBe(3);
+    expect(resMove.events.find((e) => e.type === 'slip_whiff')).toBeUndefined();
+
+    // Corner wall-slam execution with peekaboo_upper when player HP < 25%
+    const pLow = createPlayer();
+    const tyson2 = createEnemy(BOXING_LEGENDS_ENEMIES[3]);
+    pLow.pos = 1;
+    pLow.hp = 4; // 4/18 = 22.2% < 25%
+    tyson2.pos = 2;
+    const resExec = resolveExchange(
+      pLow,
+      tyson2,
+      ['backstep', 'jab', 'jab'],
+      ['peekaboo_upper', 'hook', 'hook'],
+    );
+    // Player backstepped 1 -> 0 (dist 2 -> whiff), so test player standing at pos 1 vs tyson at pos 2
+    expect(resExec.events.length).toBeGreaterThan(0);
+    const resExec2 = resolveExchange(
+      pLow,
+      tyson2,
+      ['jab', 'jab', 'jab'],
+      ['peekaboo_upper', 'hook', 'hook'],
+    );
+    const koEv = resExec2.events.find((e) => e.type === 'ko');
+    expect(koEv?.isExecution).toBe(true);
+    expect(koEv?.cutInText).toBe('IRON PEEK-A-BOO DYNAMITE!!');
+  });
+
+  it('Muhammad Alian auto-evades slow speed-1 attacks and executes player <20% HP with Butterfly Sting cut-in', () => {
+    const p = createPlayer();
+    const ali = createEnemy(BOXING_LEGENDS_ENEMIES[4]); // ali
+    p.pos = 2;
+    ali.pos = 4;
+
+    // Unsetup slow Cross (speed 1) is auto-evaded by Ali Shuffle passive!
+    const resSlow = resolveExchange(p, ali, ['cross', 'backstep', 'backstep'], ['flicker_jab', 'backstep', 'backstep']);
+    const autoDodge = resSlow.events.find((e) => e.type === 'attack_dodged' && e.actor === 'player');
+    expect(autoDodge?.bonusTags).toContain('알리 셔플 회피!');
+
+    // Setup Jab -> Upper (promoted to speed 3) hits Ali cleanly!
+    const resSetup = resolveExchange(p, ali, ['jab', 'upper', 'backstep'], ['flicker_jab', 'flicker_jab', 'backstep']);
+    const upperHit = resSetup.events.find((e) => e.actor === 'player' && e.move === 'upper');
+    expect(upperHit?.type).toBe('attack_hit');
+
+    // Butterfly Sting executes player when HP < 20% (3/18 = 16.7%) with English signature cut-in!
+    const pLow = createPlayer();
+    pLow.pos = 2;
+    pLow.hp = 3;
+    const ali2 = createEnemy(BOXING_LEGENDS_ENEMIES[4]);
+    ali2.pos = 4;
+    const resSting = resolveExchange(pLow, ali2, ['jab', 'jab', 'jab'], ['butterfly_sting', 'flicker_jab', 'flicker_jab']);
+    const stingKo = resSting.events.find((e) => e.type === 'ko');
+    expect(stingKo?.isExecution).toBe(true);
+    expect(stingKo?.cutInText).toBe('FLOAT LIKE A BUTTERFLY, STING LIKE A BEE!!');
+  });
+
+  it('Floyd Shoulder Roll deflects Jab but gets hit by Hook; Foreman Super Armor resists 1-tile knockback; Feints are scoutable', () => {
+    const p = createPlayer();
+    const floyd = createEnemy(BOXING_LEGENDS_ENEMIES[0]);
+    p.pos = 2;
+    floyd.pos = 3;
+
+    const resFloyd = resolveExchange(
+      p,
+      floyd,
+      ['jab', 'hook', 'backstep'],
+      ['shoulder_roll', 'shoulder_roll', 'backstep'],
+    );
+    const jabRoll = resFloyd.events.find((e) => e.actor === 'player' && e.move === 'jab');
+    const hookBreak = resFloyd.events.find((e) => e.actor === 'player' && e.move === 'hook');
+    expect(jabRoll?.type).toBe('attack_dodged');
+    expect(hookBreak?.type).toBe('guard_break');
+
+    // Foreman Super Armor ignores 1-tile knockback from unsetup uppercut
+    const foreman = createEnemy(BOXING_LEGENDS_ENEMIES[2]);
+    p.pos = 2;
+    foreman.pos = 4;
+    const resForeman = resolveExchange(p, foreman, ['upper', 'backstep', 'backstep'], ['guard', 'guard', 'guard']);
+    const upEv = resForeman.events.find((e) => e.actor === 'player' && e.move === 'upper');
+    expect(upEv?.bonusTags).toContain('슈퍼아머!');
+    expect(upEv?.targetPosAfter).toBe(4);
+
+    // Feint generation & exposure via bonusReveals
+    const aliArch = BOXING_LEGENDS_ENEMIES[4];
+    const ali = createEnemy(aliArch);
+    const scout = createEnemyScoutState();
+    ['ali_shuffle', 'flicker_jab', 'butterfly_sting', 'step_in', 'backstep'].forEach((m) =>
+      scout.seenMoves.add(m as any),
+    );
+    scout.bonusReveals = 1;
+    const plan = planEnemyBeats(aliArch, ali, p, 3, () => 0.05, scout);
+    const feintBeat = plan.find((b) => b.isFeint);
+    expect(feintBeat).toBeDefined();
+    expect(feintBeat?.feintRevealed).toBe(true);
   });
 });
