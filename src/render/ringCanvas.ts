@@ -163,6 +163,7 @@ export class RingCanvas {
   private koSide: Side | null = null;
   private koChoreo: KoChoreo | null = null;
   private koProps: KoProp[] = [];
+  private pendingFatalEv: BeatEvent | null = null;
 
   private playerState: FighterState | null = null;
   private enemyState: FighterState | null = null;
@@ -289,6 +290,7 @@ export class RingCanvas {
     this.ropeWobble = 0;
     this.koChoreo = null;
     this.koProps = [];
+    this.pendingFatalEv = null;
     this.syncFighters(prePlayer, preEnemy, true);
   }
 
@@ -335,7 +337,7 @@ export class RingCanvas {
     const prevActorX = this.tileCenterX(ev.actorPosBefore);
     const prevTargetX = this.tileCenterX(ev.targetPosBefore);
 
-    if (ev.actorPosBefore !== ev.actorPosAfter && this.playerState && this.enemyState) {
+    if (!options?.isFatalBlow && ev.actorPosBefore !== ev.actorPosAfter && this.playerState && this.enemyState) {
       const spriteId = actorIsPlayer ? this.playerState.spriteId : this.enemyState.spriteId;
       this.spawnGhost(
         spriteId,
@@ -433,6 +435,13 @@ export class RingCanvas {
     // 4 SIGNATURE K.O. FINISHERS!
     if (ev.type === 'ko') {
       this.triggerKoFinisher(ev, targetX, chestY, dir);
+      return;
+    }
+
+    // Fatal blow right before KO: hold VFX & damage popup so the 4-act KO choreography
+    // fires them cleanly ONCE at the exact impact moment (no awkward firing-in-place before diving in!).
+    if (options?.isFatalBlow) {
+      this.pendingFatalEv = ev;
       return;
     }
 
@@ -655,6 +664,43 @@ export class RingCanvas {
     }
   }
 
+  private spawnHandSmokeBurst(x: number, y: number, dir: number, intensity = 1): void {
+    const count = Math.round(14 * intensity);
+    const palette = ['#ffffff', '#e2e8f0', '#cbd5e1', '#fed7aa'];
+    for (let i = 0; i < count; i++) {
+      const spreadAngle = -Math.PI * 0.85 + Math.random() * Math.PI * 0.9;
+      const spd = (24 + Math.random() * 64) * intensity;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 10,
+        y: y + (Math.random() - 0.5) * 10,
+        vx: dir * Math.abs(Math.cos(spreadAngle)) * spd * 0.75 + (Math.random() - 0.5) * 42,
+        vy: Math.sin(spreadAngle) * spd - 20,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+        color: palette[i % palette.length],
+        size: i % 3 === 0 ? 8 : 6,
+        gravity: -28,
+        bounce: 0.1,
+        kind: 'smoke',
+      });
+    }
+    this.spawnRing(x, y, Math.round(34 * intensity), '#ffffff');
+    this.spawnRing(x, y, Math.round(52 * intensity), '#f97316');
+  }
+
+  private flushPendingFatalPopup(targetX: number, chestY: number): void {
+    const ev = this.pendingFatalEv;
+    this.pendingFatalEv = null;
+    if (!ev) return;
+    sfx.playEvent(ev);
+    if (ev.damage > 0) {
+      this.spawnPopup(targetX, chestY - 30, `-${ev.damage}`, '#f5b82e', 1.85);
+    }
+    ev.bonusTags.slice(0, 2).forEach((tag, i) => {
+      this.spawnPopup(targetX, chestY - 54 - i * 17, tag, '#f5b82e', 1.0);
+    });
+  }
+
   private triggerKoFinisher(ev: BeatEvent, targetX: number, chestY: number, dir: number): void {
     this.koSide = ev.target;
     this.playerVelY = 0;
@@ -749,6 +795,7 @@ export class RingCanvas {
       });
       this.spawnRing(targetX, chestY, 54, '#f5b82e');
       this.spawnBanner('CLEAN SNAP K.O.!!', '#f5b82e');
+      this.flushPendingFatalPopup(targetX, chestY);
     }
 
     this.spawnPopup(this.width / 2, 68, 'K.O.!!', '#f5b82e', 2.0);
@@ -807,6 +854,8 @@ export class RingCanvas {
           c.phase = 1;
           c.victimHeadgearOff = true;
           const vx = this.tileCenterX(c.victimStartPos);
+          const handX = this.tileCenterX(closePos) + dir * 20;
+          const handY = chestY - 24;
           this.hitstop = 0.2;
           this.impactFrameTimer = 0.1;
           this.impactFlash = 0.24;
@@ -815,11 +864,13 @@ export class RingCanvas {
           this.shake = 16;
           this.punchZoom(vx, chestY - 26, 1.28);
           this.spawnBossKoProp(victimState, vx, chestY - 12, dir);
-          this.spawnRing(vx, chestY - 12, 76, '#f97316');
-          this.spawnParticles(vx, chestY - 16, dir, 24, '#f97316', 'spark');
+          // Concussive shotgun-glove smoke & muzzle blast right from the rising fist!
+          this.spawnHandSmokeBurst(handX, handY, dir, 1.5);
+          this.spawnParticles(handX, handY, dir, 18, '#f97316', 'spark');
           this.spawnParticles(vx, chestY - 18, dir, 6, '#ffffff', 'shard'); // chin sparks!
           this.spawnParticles(this.tileCenterX(closePos), chestY, -dir, 7, '#f5b82e', 'shell');
           this.spawnBanner('SKY UPPERCUT K.O.!!', '#f97316');
+          this.flushPendingFatalPopup(vx, chestY);
         }
       } else if (t < 1.78) {
         // ACT 3 (0.38..1.78s): SLOW-MO SKY LAUNCH -> ZERO-G APEX -> HEAVY DROP!
@@ -915,6 +966,7 @@ export class RingCanvas {
           this.spawnRing(vx, chestY, 68, '#38bdf8');
           this.spawnParticles(vx, chestY, dir, 22, '#38bdf8', 'spark');
           this.spawnBanner('DEADEYE ROPE K.O.!!', '#38bdf8');
+          this.flushPendingFatalPopup(vx, chestY);
         }
         // Horizontal launch straight into the corner ropes!
         const u = Math.min(1, (t - 0.2) / 0.65);
@@ -980,6 +1032,7 @@ export class RingCanvas {
           this.spawnParticles(vx, chestY, dir, 22, '#c084fc', 'shard');
           this.spawnRing(vx, chestY, 66, '#c084fc');
           this.spawnBanner('RAPID BARRAGE K.O.!!', '#c084fc');
+          this.flushPendingFatalPopup(vx, chestY);
         }
       } else if (t < 1.48) {
         const u = (t - 0.72) / 0.76;
@@ -1126,21 +1179,9 @@ export class RingCanvas {
       this.spawnRing(x1 + dir * 12, y1, 24, '#38bdf8');
       this.spawnRing((x1 + x2) / 2, y1, 22, '#e0f2fe');
     } else if (move === 'upper') {
-      for (let i = -3; i <= 3; i++) {
-        this.beams.push({
-          x1,
-          y1: y1 + 2,
-          x2: x2 + (Math.random() - 0.5) * 10,
-          y2: y2 + i * 9 - 8,
-          color: '#f97316',
-          coreColor: '#fef08a',
-          width: 3.8,
-          life: 0.24,
-          maxLife: 0.24,
-          delay: 0,
-        });
-      }
-      this.spawnRing(x1 + dir * 6, y1, 30, '#fb923c');
+      // Close-range shotgun-glove smoke & concussive blast right out of the fist!
+      this.spawnHandSmokeBurst(x1 + dir * 4, y1 - 4, dir, 1.0);
+      this.spawnParticles(x1 + dir * 6, y1 - 4, dir, 10, '#f97316', 'spark');
     } else if (move === 'hook') {
       [-5, 0, 5].forEach((offY, idx) => {
         this.beams.push({

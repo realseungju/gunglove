@@ -400,11 +400,12 @@ class GungloveApp {
       this.renderUI();
 
       if (
-        ev.type === 'attack_hit' ||
-        ev.type === 'attack_whiff' ||
-        ev.type === 'attack_dodged' ||
-        ev.type === 'wall_slam' ||
-        ev.type === 'guard_break'
+        !isFatalBlow &&
+        (ev.type === 'attack_hit' ||
+          ev.type === 'attack_whiff' ||
+          ev.type === 'attack_dodged' ||
+          ev.type === 'wall_slam' ||
+          ev.type === 'guard_break')
       ) {
         const targetMarked =
           ev.actor === 'player' ? simEnemy.markStacks > 0 : simPlayer.markStacks > 0;
@@ -435,13 +436,14 @@ class GungloveApp {
       this.state.player = cloneFighter(simPlayer);
       this.state.enemy = cloneFighter(simEnemy);
       this.ringCanvas?.playBeatEvent(ev, simPlayer, simEnemy, { isFatalBlow });
-      sfx.playEvent(ev);
+      if (!isFatalBlow) sfx.playEvent(ev);
       this.renderUI();
 
-      // Seamless transition from fatal blow impact straight into 4-act KO choreography!
-      const pauseMs = isFatalBlow
-        ? 90
-        : ev.type === 'ko'
+      // Seamless jump straight into 4-act KO choreography without firing in place first!
+      if (isFatalBlow) continue;
+
+      const pauseMs =
+        ev.type === 'ko'
           ? ev.move === 'upper' || ev.move === 'iaido_cleave'
             ? 2800
             : 2450
@@ -561,19 +563,20 @@ class GungloveApp {
         const isFatalBlow = ev.type !== 'ko' && nextEv?.type === 'ko';
 
         if (
-          ev.type === 'attack_hit' ||
-          ev.type === 'attack_whiff' ||
-          ev.type === 'attack_dodged' ||
-          ev.type === 'wall_slam' ||
-          ev.type === 'guard_break'
+          !isFatalBlow &&
+          (ev.type === 'attack_hit' ||
+            ev.type === 'attack_whiff' ||
+            ev.type === 'attack_dodged' ||
+            ev.type === 'wall_slam' ||
+            ev.type === 'guard_break')
         ) {
           const targetMarked =
             ev.actor === 'player' ? simEnemy.markStacks > 0 : simPlayer.markStacks > 0;
           this.ringCanvas?.playWindup(ev.actor, ev.move, targetMarked);
-          if (isFatalBlow || ev.move === 'cross' || ev.move === 'upper') {
+          if (ev.move === 'cross' || ev.move === 'upper') {
             sfx.playWindup(ev.move, targetMarked);
           }
-          await this.sleep(isFatalBlow ? 200 : 95);
+          await this.sleep(95);
           if (token !== this.replayToken || this.state.mode !== 'ko_replay') return;
         }
 
@@ -584,12 +587,13 @@ class GungloveApp {
           isFatalBlow,
           highlightSlowMo: !clip.isKo,
         });
-        sfx.playEvent(ev);
+        if (!isFatalBlow) sfx.playEvent(ev);
         this.renderUI();
 
-        const pauseMs = isFatalBlow
-          ? 90
-          : ev.type === 'ko'
+        if (isFatalBlow) continue;
+
+        const pauseMs =
+          ev.type === 'ko'
             ? ev.move === 'upper' || ev.move === 'iaido_cleave'
               ? 2850
               : 2450
