@@ -1,6 +1,6 @@
 import { sfx } from '../audio/sfx';
 import { RING_TILES } from '../game/moves';
-import type { BeatEvent, FighterState, MoveId, Side } from '../game/types';
+import type { BeatEvent, FighterState, MoveId, PerkId, Side } from '../game/types';
 import {
   drawFighterSprite,
   drawKoProp,
@@ -60,6 +60,34 @@ interface Afterimage {
   x: number;
   y: number;
   facingLeft: boolean;
+  life: number;
+  maxLife: number;
+  delay?: number;
+  vx?: number;
+  tint?: string;
+  maxAlpha?: number;
+}
+
+interface SlashArc {
+  x: number;
+  y: number;
+  radius: number;
+  startAngle: number;
+  endAngle: number;
+  color: string;
+  coreColor: string;
+  width: number;
+  life: number;
+  maxLife: number;
+}
+
+interface WindStreak {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  color: string;
+  width: number;
   life: number;
   maxLife: number;
 }
@@ -124,6 +152,7 @@ export interface RangePreview {
 export interface BeatPlaybackOptions {
   isFatalBlow?: boolean;
   highlightSlowMo?: boolean;
+  playerPerks?: PerkId[];
 }
 
 interface KoChoreo {
@@ -178,7 +207,15 @@ export class RingCanvas {
 
   private playerState: FighterState | null = null;
   private enemyState: FighterState | null = null;
+  private playerPerks: PerkId[] = [];
   private preview: RangePreview | null = null;
+
+  // Dynamic Footwork / Evasion Motion Offsets
+  private playerSlideX = 0;
+  private enemySlideX = 0;
+  private playerTiltRad = 0;
+  private enemyTiltRad = 0;
+  private phantomAuraTimer = 0;
 
   // Cinematic Juice & Slow-Mo State
   private hitstop = 0;
@@ -205,6 +242,8 @@ export class RingCanvas {
   private beams: BeamEffect[] = [];
   private rings: ShockRing[] = [];
   private ghosts: Afterimage[] = [];
+  private slashArcs: SlashArc[] = [];
+  private windStreaks: WindStreak[] = [];
   private popups: FloatingText[] = [];
   private laser: LaserSight | null = null;
   private crowdFlashes: CameraFlash[] = [];
@@ -240,6 +279,13 @@ export class RingCanvas {
     this.beams = [];
     this.rings = [];
     this.ghosts = [];
+    this.slashArcs = [];
+    this.windStreaks = [];
+    this.playerSlideX = 0;
+    this.enemySlideX = 0;
+    this.playerTiltRad = 0;
+    this.enemyTiltRad = 0;
+    this.phantomAuraTimer = 0;
     this.banner = null;
     this.megaCutIn = null;
     this.slowMoTimer = 0;
@@ -275,6 +321,10 @@ export class RingCanvas {
     this.preview = preview;
   }
 
+  public setPlayerPerks(perks: PerkId[]): void {
+    this.playerPerks = [...perks];
+  }
+
   public setReplayBadge(label: string | null, rightTag = 'SLOW-MO'): void {
     this.replayBadge = label;
     this.replayRightTag = rightTag;
@@ -288,6 +338,13 @@ export class RingCanvas {
     this.beams = [];
     this.rings = [];
     this.ghosts = [];
+    this.slashArcs = [];
+    this.windStreaks = [];
+    this.playerSlideX = 0;
+    this.enemySlideX = 0;
+    this.playerTiltRad = 0;
+    this.enemyTiltRad = 0;
+    this.phantomAuraTimer = 0;
     this.popups = [];
     this.banner = null;
     this.megaCutIn = null;
@@ -322,21 +379,41 @@ export class RingCanvas {
     const dir = isPlayer ? 1 : -1;
 
     if (move === 'cross') {
+      const hasRail = isPlayer && this.playerPerks.includes('ap_railgun');
+      const hasQuickDraw = isPlayer && targetMarked && this.playerPerks.includes('quick_draw');
       this.laser = {
         x1: ax + dir * 20,
         y1: chestY,
         x2: isPlayer ? this.width - 16 : 16,
         y2: chestY,
-        life: 0.19,
-        color: targetMarked ? '#f5b82e' : '#ef4444',
+        life: hasQuickDraw ? 0.12 : 0.19,
+        color: hasRail ? '#38bdf8' : targetMarked ? '#f5b82e' : '#ef4444',
       };
+      if (hasQuickDraw) {
+        // Quick Draw horizontal flash streak + cyan afterimage!
+        this.spawnWindStreak(ax - 12, chestY, isPlayer ? this.width - 12 : 12, chestY, '#38bdf8', 3, 0.22);
+        this.spawnGhost(actorState.spriteId, 'cross', ax - dir * 10, this.floorY() + 4, !isPlayer, '#38bdf8', 0.24, 0, -25, 0.55);
+        this.spawnPopup(ax, chestY - 40, 'QUICK DRAW!', '#38bdf8', 1.1);
+      }
       if (targetMarked && targetState) {
         this.crosshairLockTimer = 0.24;
-        this.punchZoom(this.tileCenterX(targetState.pos), chestY, 1.09);
-        this.spawnPopup(this.tileCenterX(targetState.pos), chestY - 34, 'LOCK!', '#f5b82e', 1.15);
+        this.punchZoom(this.tileCenterX(targetState.pos), chestY, targetState.markStacks >= 2 ? 1.13 : 1.09);
+        this.spawnPopup(
+          this.tileCenterX(targetState.pos),
+          chestY - 34,
+          targetState.markStacks >= 2 ? '2× LOCK!!' : 'LOCK!',
+          '#f5b82e',
+          targetState.markStacks >= 2 ? 1.3 : 1.15,
+        );
       }
     } else if (move === 'upper') {
       this.spawnDust(ax, this.floorY(), -dir, 6);
+      if (isPlayer && this.playerPerks.includes('dragons_breath')) {
+        this.spawnParticles(ax + dir * 10, chestY + 6, dir, 6, '#f97316', 'spark');
+      }
+    } else if (move === 'hook' && isPlayer && this.playerPerks.includes('hammer_hook')) {
+      // Gravity charge ring around gauntlet before Hammer Hook!
+      this.spawnRing(ax + dir * 14, chestY - 2, 26, '#a78bfa');
     }
   }
 
@@ -348,19 +425,51 @@ export class RingCanvas {
   ): void {
     this.laser = null;
     const actorIsPlayer = ev.actor === 'player';
+    if (options?.playerPerks) {
+      this.playerPerks = [...options.playerPerks];
+    }
+    const perks = this.playerPerks;
+    const hasPerk = (p: PerkId) => actorIsPlayer && perks.includes(p);
+
     const prevActorX = this.tileCenterX(ev.actorPosBefore);
     const prevTargetX = this.tileCenterX(ev.targetPosBefore);
 
     if (!options?.isFatalBlow && ev.actorPosBefore !== ev.actorPosAfter && this.playerState && this.enemyState) {
       const spriteId = actorIsPlayer ? this.playerState.spriteId : this.enemyState.spriteId;
-      this.spawnGhost(
+      const moveAfterX = this.tileCenterX(ev.actorPosAfter);
+      const isPhantomStep = actorIsPlayer && ev.move === 'backstep' && perks.includes('phantom_backstep');
+      const isPeekabooRush = ev.move === 'peekaboo_step';
+      const isAliShuffle = ev.move === 'ali_shuffle';
+      const trailTint = isPhantomStep
+        ? '#2dd4bf'
+        : isPeekabooRush
+          ? '#ef4444'
+          : isAliShuffle
+            ? '#fef08a'
+            : undefined;
+      const trailPose: FighterPose = isPhantomStep
+        ? 'slip'
+        : isPeekabooRush
+          ? 'guard'
+          : isAliShuffle
+            ? 'slip'
+            : ev.move === 'upper'
+              ? 'upper'
+              : ev.move === 'cross'
+                ? 'cross'
+                : 'idle_a';
+      const steps = isPhantomStep || isPeekabooRush || isAliShuffle ? 5 : 2;
+      this.spawnGhostTrail(
         spriteId,
-        ev.move === 'upper' ? 'upper' : ev.move === 'cross' ? 'cross' : 'idle_a',
+        trailPose,
         prevActorX,
-        this.floorY() + 2,
+        moveAfterX,
+        this.floorY() + 4,
         !actorIsPlayer,
+        steps,
+        trailTint,
       );
-      this.spawnDust(prevActorX, this.floorY(), actorIsPlayer ? -1 : 1, 6);
+      this.spawnDust(prevActorX, this.floorY(), actorIsPlayer ? -1 : 1, isPhantomStep || isPeekabooRush ? 10 : 6);
     }
 
     this.playerState = { ...playerAfter };
@@ -413,16 +522,30 @@ export class RingCanvas {
     }
 
     if (ev.type === 'slip_ready') {
-      if (actorIsPlayer) this.playerPose = 'slip';
-      else this.enemyPose = 'slip';
-      this.spawnGhost(
-        actorIsPlayer ? playerAfter.spriteId : enemyAfter.spriteId,
-        'idle_a',
-        actorX,
-        this.floorY() + 2,
-        !actorIsPlayer,
-      );
-      this.spawnPopup(actorX, chestY - 26, '위빙 대기', '#4ade80', 0.95);
+      const sp = actorIsPlayer ? playerAfter.spriteId : enemyAfter.spriteId;
+      if (actorIsPlayer) {
+        this.playerPose = 'slip';
+        this.playerTiltRad = 0.14;
+      } else {
+        this.enemyPose = 'slip';
+        this.enemyTiltRad = -0.14;
+      }
+      if (ev.move === 'ali_shuffle') {
+        // Golden & Sky butterfly double shuffle afterimages!
+        this.spawnGhost(sp, 'slip', actorX - 18, this.floorY() + 4, !actorIsPlayer, '#fef08a', 0.36, 0, -28, 0.58);
+        this.spawnGhost(sp, 'idle_a', actorX + 14, this.floorY() + 4, !actorIsPlayer, '#38bdf8', 0.36, 0.05, 24, 0.52);
+        this.spawnWindStreak(actorX - 24, this.floorY() - 10, actorX + 24, this.floorY() - 10, '#fef08a', 2, 0.28);
+        this.spawnParticles(actorX, chestY, 0, 8, '#fef08a', 'spark');
+        this.spawnPopup(actorX, chestY - 28, '나비 셔플!', '#fef08a', 1.05);
+      } else if (ev.move === 'peekaboo_slip') {
+        this.spawnGhost(sp, 'slip', actorX - 10, this.floorY() + 4, !actorIsPlayer, '#fb923c', 0.3, 0, -18, 0.5);
+        this.spawnGhost(sp, 'slip', actorX + 10, this.floorY() + 4, !actorIsPlayer, '#ef4444', 0.3, 0.04, 18, 0.45);
+        this.spawnPopup(actorX, chestY - 28, '피카부 위빙', '#fb923c', 1.0);
+      } else {
+        this.spawnGhost(sp, 'idle_a', actorX - dir * 8, this.floorY() + 4, !actorIsPlayer, '#4ade80', 0.32, 0, -dir * 16, 0.5);
+        this.spawnGhost(sp, 'slip', actorX + dir * 4, this.floorY() + 4, !actorIsPlayer, '#4ade80', 0.28, 0.04, dir * 12, 0.42);
+        this.spawnPopup(actorX, chestY - 26, '위빙 대기', '#4ade80', 0.95);
+      }
       return;
     }
 
@@ -441,14 +564,39 @@ export class RingCanvas {
     }
 
     if (ev.type === 'move_step') {
-      this.spawnDust(prevActorX, this.floorY(), ev.move === 'step_in' ? -dir : dir, 6);
-      this.spawnPopup(
-        actorX,
-        chestY - 24,
-        ev.move === 'step_in' ? '스텝인 +1탄' : '백스텝 +1탄',
-        '#60a5fa',
-        0.9,
-      );
+      const isPhantomBack = actorIsPlayer && ev.move === 'backstep' && perks.includes('phantom_backstep');
+      const isPeekabooRush = ev.move === 'peekaboo_step';
+      this.spawnDust(prevActorX, this.floorY(), ev.move === 'step_in' ? -dir : dir, isPhantomBack || isPeekabooRush ? 10 : 6);
+      if (isPhantomBack) {
+        // Dynamic gliding Phantom Backstep slide + wind streaks + lingering mint aura!
+        this.playerPose = 'slip';
+        this.playerSlideX = -12;
+        this.playerTiltRad = -0.16;
+        this.phantomAuraTimer = 1.65;
+        for (let i = 0; i < 4; i++) {
+          const sy = this.floorY() - 8 - i * 14;
+          this.spawnWindStreak(prevActorX + 6, sy, actorX - 10, sy, '#2dd4bf', 2, 0.32);
+        }
+        this.spawnRing(prevActorX, chestY, 30, '#2dd4bf');
+        this.spawnPopup(actorX, chestY - 28, '잔상 백스텝 +1탄', '#2dd4bf', 1.02);
+      } else if (isPeekabooRush) {
+        this.enemyPose = 'guard';
+        this.enemySlideX = -10;
+        this.enemyTiltRad = -0.18;
+        for (let i = 0; i < 3; i++) {
+          const sy = this.floorY() - 10 - i * 16;
+          this.spawnWindStreak(prevActorX, sy, actorX - 8, sy, '#ef4444', 2.4, 0.3);
+        }
+        this.spawnPopup(actorX, chestY - 28, '피카부 돌진!', '#ef4444', 1.05);
+      } else {
+        this.spawnPopup(
+          actorX,
+          chestY - 24,
+          ev.move === 'step_in' ? '스텝인 +1탄' : '백스텝 +1탄',
+          '#60a5fa',
+          0.9,
+        );
+      }
       return;
     }
 
@@ -510,7 +658,7 @@ export class RingCanvas {
           : prevTargetX;
     const targetHitY = ev.type === 'attack_dodged' ? chestY - 22 : chestY;
 
-    this.spawnGunVfx(ev.move, muzzleX, muzzleY, targetHitX, targetHitY, dir);
+    this.spawnGunVfx(ev.move, muzzleX, muzzleY, targetHitX, targetHitY, dir, actorIsPlayer ? perks : []);
     const isGunMove =
       ev.move === 'jab' ||
       ev.move === 'cross' ||
@@ -518,11 +666,12 @@ export class RingCanvas {
       ev.move === 'hook' ||
       ev.move === 'magnum_rush';
     if (isGunMove) {
+      const extraDrumShells = hasPerk('drum_mag') ? 3 : 0;
       this.spawnParticles(
         muzzleX - dir * 10,
         muzzleY - 4,
         -dir,
-        ev.move === 'upper' || ev.move === 'magnum_rush' ? 6 : 3,
+        (ev.move === 'upper' || ev.move === 'magnum_rush' ? 6 : 3) + extraDrumShells,
         '#f5b82e',
         'shell',
       );
@@ -536,33 +685,118 @@ export class RingCanvas {
     }
 
     if (ev.type === 'attack_whiff') {
+      const hasPhantomReward = ev.bonusTags.some((t) => t.includes('잔상'));
+      if (hasPhantomReward && !actorIsPlayer) {
+        // Phantom Backstep whiff grace triggered -> shimmer mint decoy + reload glint!
+        this.spawnGhostTrail(playerAfter.spriteId, 'slip', targetX + 26, targetX, this.floorY() + 4, false, 4, '#2dd4bf');
+        this.glints.push({ x: targetX + 12, y: chestY + 4, life: 0.36, maxLife: 0.36 });
+        this.spawnRing(targetX, chestY - 6, 36, '#2dd4bf');
+        this.spawnPopup(targetX, chestY - 40, '잔상 간파! +2탄·카운터!', '#2dd4bf', 1.18);
+      }
       this.spawnPopup(actorX, chestY - 32, 'WHIFF! 헛격발', '#94a3b8', 1.15);
       return;
     }
 
-    // MICRO-CLIMAX 1: Bullet-Time Slip OR Phantom Backstep Dodge!
+    // MICRO-CLIMAX 1: Bullet-Time Slip OR Phantom Backstep Dodge OR Ali/Floyd Evasion!
     if (ev.type === 'attack_dodged') {
       const dodgerSprite = actorIsPlayer ? enemyAfter.spriteId : playerAfter.spriteId;
       const isPhantom = ev.bonusTags.some((t) => t.includes('잔상'));
-      const dodgeColor = isPhantom ? '#2dd4bf' : '#4ade80';
-      if (actorIsPlayer) this.enemyPose = 'slip';
-      else this.playerPose = 'slip';
-      // 3-layer ghost trail!
-      [-10, -5, 0].forEach((ox) => {
-        this.spawnGhost(dodgerSprite, 'idle_a', targetX + ox, this.floorY() + 2, actorIsPlayer);
-      });
+      const isAliDodge = ev.bonusTags.some((t) => t.includes('알리 셔플'));
+      const isShoulderRoll = ev.bonusTags.some((t) => t.includes('숄더 롤'));
+      const hasCounterHeal = !actorIsPlayer && ev.bonusTags.some((t) => t.includes('HP +2'));
+      const dodgeColor = isPhantom
+        ? '#2dd4bf'
+        : isAliDodge || isShoulderRoll
+          ? '#f5b82e'
+          : '#4ade80';
+      if (actorIsPlayer) {
+        this.enemyPose = isShoulderRoll ? 'guard' : 'slip';
+        this.enemySlideX = isAliDodge ? 14 : 9;
+        this.enemyTiltRad = isShoulderRoll ? 0.22 : -0.22;
+      } else {
+        this.playerPose = 'slip';
+        this.playerSlideX = isPhantom ? -18 : -10;
+        this.playerTiltRad = isPhantom ? -0.18 : 0.24;
+      }
+
+      if (isPhantom) {
+        // Shattering cyan decoy where the player used to stand + gliding afterimage ribbon!
+        const decoyX = targetX + 34;
+        this.spawnGhost(dodgerSprite, 'idle_a', decoyX, this.floorY() + 4, actorIsPlayer, '#2dd4bf', 0.44, 0, 12, 0.78);
+        this.spawnParticles(decoyX, chestY, -dir, 18, '#2dd4bf', 'shard');
+        this.spawnRing(decoyX, chestY, 38, '#5eead4');
+        this.spawnGhostTrail(dodgerSprite, 'slip', decoyX, targetX - 10, this.floorY() + 4, actorIsPlayer, 5, '#2dd4bf');
+        for (let i = 0; i < 4; i++) {
+          this.spawnWindStreak(decoyX + 8, chestY - 14 + i * 12, targetX - 18, chestY - 14 + i * 12, '#5eead4', 2.2, 0.36);
+        }
+        this.phantomAuraTimer = 1.1;
+      } else if (isAliDodge) {
+        // Ali butterfly double-step blur!
+        this.spawnGhost(dodgerSprite, 'slip', targetX - 20, this.floorY() + 4, actorIsPlayer, '#fef08a', 0.42, 0, -34, 0.62);
+        this.spawnGhost(dodgerSprite, 'idle_a', targetX + 16, this.floorY() + 4, actorIsPlayer, '#38bdf8', 0.42, 0.05, 30, 0.56);
+        this.spawnParticles(targetX, chestY, 0, 14, '#fef08a', 'spark');
+      } else {
+        // Bullet-time ducking sway + emerald 4-layer ghost ribbon + overhead bullet wind streak!
+        this.spawnGhostTrail(
+          dodgerSprite,
+          'slip',
+          targetX + (actorIsPlayer ? -16 : 16),
+          targetX + (actorIsPlayer ? 8 : -8),
+          this.floorY() + 4,
+          actorIsPlayer,
+          4,
+          dodgeColor,
+        );
+        this.spawnWindStreak(muzzleX, chestY - 22, targetX + dir * 40, chestY - 24, '#e2e8f0', 2.4, 0.34);
+      }
+
+      if (hasCounterHeal) {
+        // Counter Gloves perk: emerald healing sparks + HP +2 popup!
+        for (let i = 0; i < 10; i++) {
+          this.particles.push({
+            x: targetX + (Math.random() - 0.5) * 26,
+            y: this.floorY() - Math.random() * 24,
+            vx: (Math.random() - 0.5) * 18,
+            vy: -45 - Math.random() * 55,
+            life: 0.65,
+            maxLife: 0.65,
+            color: i % 2 === 0 ? '#4ade80' : '#bbf7d0',
+            size: 4,
+            gravity: -25,
+            bounce: 0,
+            kind: 'spark',
+          });
+        }
+        this.spawnPopup(targetX, chestY - 58, '카운터 글러브 HP +2!', '#4ade80', 1.05);
+      }
+
       this.hitstop = options?.highlightSlowMo ? 0.08 : 0.055;
       this.slowMoTimer = options?.highlightSlowMo ? 0.55 : 0.34;
       this.slowMoScale = options?.highlightSlowMo ? 0.35 : 0.28;
       this.dramaticDim = 0.35;
-      this.punchZoom(targetX, chestY, 1.1);
-      this.glints.push({ x: targetX + (actorIsPlayer ? -12 : 12), y: chestY + 6, life: 0.34, maxLife: 0.34 });
-      this.spawnRing(targetX, chestY - 8, 40, dodgeColor);
-      this.spawnBanner(isPhantom ? 'PHANTOM STEP! +2탄' : 'BULLET SLIP! +2탄', dodgeColor);
+      this.punchZoom(targetX, chestY, 1.11);
+      this.glints.push({ x: targetX + (actorIsPlayer ? -12 : 12), y: chestY + 6, life: 0.36, maxLife: 0.36 });
+      this.spawnRing(targetX, chestY - 8, 42, dodgeColor);
+      this.spawnBanner(
+        isPhantom
+          ? 'PHANTOM STEP! +2탄'
+          : isAliDodge
+            ? 'BUTTERFLY DODGE!'
+            : isShoulderRoll
+              ? 'SHOULDER ROLL!'
+              : 'BULLET SLIP! +2탄',
+        dodgeColor,
+      );
       this.spawnPopup(
         targetX,
         chestY - 38,
-        isPhantom ? '잔상 회피! 카운터!' : 'SLIP! 카운터 장전!',
+        isPhantom
+          ? '잔상 회피! 카운터!'
+          : isAliDodge
+            ? '나비 자동 회피!'
+            : isShoulderRoll
+              ? '숄더 롤 흘리기!'
+              : 'SLIP! 카운터 장전!',
         dodgeColor,
         1.25,
       );
@@ -631,11 +865,120 @@ export class RingCanvas {
       const wallX = ev.targetPosAfter === 0 ? 18 : this.width - 18;
       this.spawnRing(wallX, chestY, 56, '#f97316');
       this.spawnParticles(wallX, chestY, -dir, 16, '#f5b82e', 'spark');
+      if (hasPerk('dragons_breath') && ev.move === 'upper') {
+        // Dragon's Breath corner flame pillar explosion!
+        this.beams.push({
+          x1: wallX - dir * 6,
+          y1: this.floorY() + 8,
+          x2: wallX - dir * 6,
+          y2: chestY - 58,
+          color: '#f97316',
+          coreColor: '#fef08a',
+          width: 16,
+          life: 0.36,
+          maxLife: 0.36,
+          delay: 0,
+        });
+        this.spawnParticles(wallX - dir * 6, chestY, -dir, 16, '#ef4444', 'spark');
+      }
     }
 
     if (ev.type === 'guard_break') {
       this.spawnParticles(targetX, chestY, dir, 14, '#c084fc', 'shard');
       this.spawnRing(targetX, chestY, 46, '#c084fc');
+    }
+
+    // === PERK-UPGRADED IMPACT ACTIONS (ALL 12 PERKS!) ===
+    if (actorIsPlayer) {
+      // 1. Hammer Hook: massive violet gravity smash arc + floor skid dust + extra impact punch!
+      if (ev.move === 'hook' && hasPerk('hammer_hook')) {
+        this.spawnSlashArc(targetX - dir * 8, chestY, 34, -Math.PI * 0.72, Math.PI * 0.42, '#a78bfa', '#fef08a', 8, 0.28);
+        this.spawnRing(targetX, chestY, 52, '#a78bfa');
+        this.spawnDust(prevTargetX, this.floorY(), dir, 12);
+        this.hitstop = Math.max(this.hitstop, 0.11);
+        this.camKickX = dir * 13;
+        this.spawnPopup(targetX, chestY - 64, 'HAMMER HOOK!', '#c084fc', 1.15);
+      }
+
+      // 2. Guard Crusher: violet shard shatter + ammo siphon streak back to player glove!
+      if (ev.bonusTags.some((t) => t.includes('가드크러셔'))) {
+        this.spawnParticles(targetX, chestY, dir, 18, '#d8b4fe', 'shard');
+        this.spawnWindStreak(targetX, chestY, actorX + 12, chestY, '#f5b82e', 3, 0.3);
+        this.glints.push({ x: actorX + 14, y: chestY, life: 0.38, maxLife: 0.38 });
+        this.glints.push({ x: actorX + 4, y: chestY - 8, life: 0.32, maxLife: 0.32 });
+        this.spawnPopup(actorX, chestY - 38, '+2 AMMO!', '#f5b82e', 1.15);
+      }
+
+      // 3. Infight Rush: orange dash afterimage ribbon + rush wind streaks!
+      if (ev.bonusTags.some((t) => t.includes('인파이트'))) {
+        this.spawnGhostTrail(playerAfter.spriteId, attackPose, actorX - 30, actorX, this.floorY() + 4, false, 4, '#fb923c');
+        for (let i = 0; i < 3; i++) {
+          this.spawnWindStreak(actorX - 36, chestY - 10 + i * 10, targetX, chestY - 10 + i * 10, '#fb923c', 2.4, 0.28);
+        }
+        this.spawnPopup(actorX, chestY - 44, 'RUSH +2!', '#fb923c', 1.1);
+      }
+
+      // 4. Ricochet: bullet bounces off right corner wall and strikes target from behind!
+      if (ev.bonusTags.some((t) => t.includes('도탄'))) {
+        const wallX = this.width - 14;
+        const bounceY = chestY - 34;
+        this.beams.push({
+          x1: prevTargetX,
+          y1: chestY,
+          x2: wallX,
+          y2: bounceY,
+          color: '#60a5fa',
+          coreColor: '#ffffff',
+          width: 4,
+          life: 0.2,
+          maxLife: 0.2,
+          delay: 0.04,
+        });
+        this.beams.push({
+          x1: wallX,
+          y1: bounceY,
+          x2: targetX,
+          y2: chestY + 4,
+          color: '#38bdf8',
+          coreColor: '#fef08a',
+          width: 5.5,
+          life: 0.24,
+          maxLife: 0.24,
+          delay: 0.09,
+        });
+        this.spawnRing(wallX, bounceY, 22, '#60a5fa');
+        this.spawnParticles(wallX, bounceY, -1, 10, '#93c5fd', 'spark');
+        this.spawnPopup(wallX - 24, bounceY - 10, 'RICOCHET!', '#60a5fa', 1.1);
+      }
+
+      // 5. Double Mark 2-stack Snipe: golden cross-flare burst!
+      if (ev.bonusTags.some((t) => t.includes('원-투 스나이프 +6'))) {
+        this.spawnWindStreak(targetX - 38, chestY, targetX + 38, chestY, '#fef08a', 5, 0.34);
+        this.spawnWindStreak(targetX, chestY - 38, targetX, chestY + 38, '#f5b82e', 5, 0.34);
+        this.spawnRing(targetX, chestY, 58, '#fbbf24');
+        this.spawnBanner('DOUBLE SNIPE!!', '#fbbf24');
+      }
+
+      // 6. AP Railgun guard pierce callout
+      if (ev.move === 'cross' && hasPerk('ap_railgun') && ev.bonusTags.some((t) => t.includes('가드 관통'))) {
+        this.spawnPopup(targetX, chestY - 64, 'RAIL PIERCE!', '#38bdf8', 1.15);
+      }
+
+      // 7. Counter Gloves: emerald electric cross-slash on counter hit!
+      if (ev.bonusTags.some((t) => t.includes('COUNTER +4'))) {
+        this.spawnSlashArc(targetX, chestY, 34, -Math.PI * 0.85, Math.PI * 0.25, '#4ade80', '#ffffff', 6, 0.3);
+        this.spawnSlashArc(targetX, chestY, 30, Math.PI * 0.15, Math.PI * 1.15, '#22c55e', '#bbf7d0', 5, 0.3);
+        this.spawnParticles(targetX, chestY, dir, 14, '#4ade80', 'spark');
+      }
+
+      // 8. Clinch Punish: crimson X-critical shatter + punch zoom on exposed enemy!
+      if (ev.bonusTags.some((t) => t.includes('헛침 추격 +4'))) {
+        this.spawnWindStreak(targetX - 24, chestY - 24, targetX + 24, chestY + 24, '#f43f5e', 4.5, 0.3);
+        this.spawnWindStreak(targetX + 24, chestY - 24, targetX - 24, chestY + 24, '#fb7185', 4.5, 0.3);
+        this.spawnRing(targetX, chestY, 48, '#f43f5e');
+        this.punchZoom(targetX, chestY, 1.12);
+        this.spawnPopup(targetX, chestY - 64, 'PUNISH +4!', '#f43f5e', 1.15);
+      }
     }
 
     this.spawnRing(targetX, chestY, isMega ? 44 : 24, ev.damage >= 6 ? '#f5b82e' : '#f87171');
@@ -1201,6 +1544,7 @@ export class RingCanvas {
     x2: number,
     y2: number,
     dir: number,
+    activePerks: PerkId[] = [],
   ): void {
     if (move === 'iaido_slash') {
       // Wide silver-white katana horizontal flash!
@@ -1301,39 +1645,63 @@ export class RingCanvas {
       });
       this.spawnRing(x2, y2, 40, '#f5b82e');
     } else if (move === 'cross') {
+      const isRailgun = activePerks.includes('ap_railgun');
+      const beamEndX = isRailgun ? (dir > 0 ? this.width - 6 : 6) : x2;
       this.beams.push({
         x1,
         y1,
-        x2,
+        x2: beamEndX,
         y2,
-        color: '#38bdf8',
+        color: isRailgun ? '#0ea5e9' : '#38bdf8',
         coreColor: '#ffffff',
-        width: 9,
-        life: 0.3,
-        maxLife: 0.3,
+        width: isRailgun ? 14 : 9,
+        life: isRailgun ? 0.38 : 0.3,
+        maxLife: isRailgun ? 0.38 : 0.3,
         delay: 0,
       });
-      this.spawnRing(x1 + dir * 12, y1, 24, '#38bdf8');
-      this.spawnRing((x1 + x2) / 2, y1, 22, '#e0f2fe');
+      if (isRailgun) {
+        // Electromagnetic railgun coil rings down the firing path!
+        for (let i = 1; i <= 4; i++) {
+          const t = i / 5;
+          const rx = x1 + (beamEndX - x1) * t;
+          this.spawnRing(rx, y1, 20 + i * 5, i % 2 === 0 ? '#e0f2fe' : '#38bdf8');
+        }
+        this.spawnWindStreak(x1, y1 - 8, beamEndX, y2 - 8, '#7dd3fc', 1.8, 0.28);
+        this.spawnWindStreak(x1, y1 + 8, beamEndX, y2 + 8, '#7dd3fc', 1.8, 0.28);
+      } else {
+        this.spawnRing(x1 + dir * 12, y1, 24, '#38bdf8');
+        this.spawnRing((x1 + x2) / 2, y1, 22, '#e0f2fe');
+      }
     } else if (move === 'upper') {
       // Close-range shotgun-glove smoke & concussive blast right out of the fist!
-      this.spawnHandSmokeBurst(x1 + dir * 4, y1 - 4, dir, 1.0);
-      this.spawnParticles(x1 + dir * 6, y1 - 4, dir, 10, '#f97316', 'spark');
+      const isDragon = activePerks.includes('dragons_breath');
+      this.spawnHandSmokeBurst(x1 + dir * 4, y1 - 4, dir, isDragon ? 1.25 : 1.0);
+      this.spawnParticles(x1 + dir * 6, y1 - 4, dir, isDragon ? 16 : 10, '#f97316', 'spark');
+      if (isDragon) {
+        // Dragon's Breath incendiary flame cone & embers!
+        this.spawnSlashArc(x1 + dir * 8, y1 - 6, 36, -Math.PI * 0.9, -Math.PI * 0.1, '#ef4444', '#fef08a', 9, 0.32);
+        this.spawnParticles(x1 + dir * 10, y1 - 10, dir, 14, '#ef4444', 'spark');
+        this.spawnParticles(x1 + dir * 12, y1 - 12, dir, 10, '#fef08a', 'spark');
+      }
     } else if (move === 'hook') {
+      const isHammer = activePerks.includes('hammer_hook');
       [-5, 0, 5].forEach((offY, idx) => {
         this.beams.push({
           x1,
           y1: y1 + offY,
           x2,
           y2: y2 + offY * 1.4,
-          color: '#a78bfa',
-          coreColor: '#ffffff',
-          width: 3.2,
-          life: 0.15,
-          maxLife: 0.15,
-          delay: idx * 0.05,
+          color: isHammer ? '#c084fc' : '#a78bfa',
+          coreColor: isHammer ? '#fef08a' : '#ffffff',
+          width: isHammer ? 5.2 : 3.2,
+          life: isHammer ? 0.22 : 0.15,
+          maxLife: isHammer ? 0.22 : 0.15,
+          delay: idx * 0.04,
         });
       });
+      if (isHammer) {
+        this.spawnSlashArc(x1 + dir * 14, y1 - 4, 30, -Math.PI * 0.85, Math.PI * 0.35, '#a78bfa', '#ffffff', 7, 0.26);
+      }
     } else {
       this.beams.push({
         x1,
@@ -1390,6 +1758,11 @@ export class RingCanvas {
     x: number,
     y: number,
     facingLeft: boolean,
+    tint?: string,
+    duration = 0.28,
+    delay = 0,
+    vx = 0,
+    maxAlpha = 0.52,
   ): void {
     this.ghosts.push({
       spriteId,
@@ -1397,9 +1770,79 @@ export class RingCanvas {
       x,
       y,
       facingLeft,
-      life: 0.26,
-      maxLife: 0.26,
+      life: duration,
+      maxLife: duration,
+      delay,
+      vx,
+      tint,
+      maxAlpha,
     });
+  }
+
+  private spawnGhostTrail(
+    spriteId: FighterSpriteId,
+    pose: FighterPose,
+    startX: number,
+    endX: number,
+    y: number,
+    facingLeft: boolean,
+    count: number,
+    tint?: string,
+  ): void {
+    const driftDir = endX >= startX ? 1 : -1;
+    for (let i = 0; i < count; i++) {
+      const t = count <= 1 ? 0 : i / count;
+      const gx = startX + (endX - startX) * t;
+      this.spawnGhost(
+        spriteId,
+        pose,
+        gx,
+        y,
+        facingLeft,
+        tint,
+        0.3 + i * 0.045,
+        i * 0.022,
+        -driftDir * (14 + i * 4),
+        0.58 - i * 0.06,
+      );
+    }
+  }
+
+  private spawnSlashArc(
+    x: number,
+    y: number,
+    radius: number,
+    startAngle: number,
+    endAngle: number,
+    color: string,
+    coreColor: string,
+    width: number,
+    duration = 0.26,
+  ): void {
+    this.slashArcs.push({
+      x,
+      y,
+      radius,
+      startAngle,
+      endAngle,
+      color,
+      coreColor,
+      width,
+      life: duration,
+      maxLife: duration,
+    });
+  }
+
+  private spawnWindStreak(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    color: string,
+    width = 2,
+    duration = 0.28,
+  ): void {
+    this.windStreaks.push({ x1, y1, x2, y2, color, width, life: duration, maxLife: duration });
   }
 
   private spawnCrowdFlashes(count: number): void {
@@ -1473,6 +1916,16 @@ export class RingCanvas {
     this.camKickX *= Math.pow(0.001, rawDt);
     this.camKickY *= Math.pow(0.001, rawDt);
     if (this.shake > 0) this.shake = Math.max(0, this.shake - rawDt * 34);
+
+    // Smooth elastic spring return for footwork slides & evasion tilts!
+    const decay = Math.pow(0.0008, rawDt);
+    this.playerSlideX *= decay;
+    this.enemySlideX *= decay;
+    this.playerTiltRad *= decay;
+    this.enemyTiltRad *= decay;
+    if (this.phantomAuraTimer > 0) {
+      this.phantomAuraTimer = Math.max(0, this.phantomAuraTimer - rawDt);
+    }
 
     for (const cf of this.crowdFlashes) cf.life -= rawDt;
     this.crowdFlashes = this.crowdFlashes.filter((cf) => cf.life > 0);
@@ -1612,8 +2065,21 @@ export class RingCanvas {
     }
     this.rings = this.rings.filter((r) => r.life > 0);
 
-    for (const g of this.ghosts) g.life -= dt;
+    for (const g of this.ghosts) {
+      if (g.delay && g.delay > 0) {
+        g.delay -= rawDt;
+      } else {
+        if (g.vx) g.x += g.vx * dt;
+        g.life -= dt;
+      }
+    }
     this.ghosts = this.ghosts.filter((g) => g.life > 0);
+
+    for (const sa of this.slashArcs) sa.life -= dt;
+    this.slashArcs = this.slashArcs.filter((sa) => sa.life > 0);
+
+    for (const ws of this.windStreaks) ws.life -= dt;
+    this.windStreaks = this.windStreaks.filter((ws) => ws.life > 0);
 
     for (const pop of this.popups) {
       pop.y += pop.vy * rawDt;
@@ -1827,10 +2293,40 @@ export class RingCanvas {
       ctx.restore();
     }
 
-    // 4. Afterimage Ghosts
+    // 4. Afterimage Ghosts (staggered neon trails & drifting silhouettes!)
     for (const g of this.ghosts) {
-      const a = Math.max(0, (g.life / g.maxLife) * 0.45);
-      drawFighterSprite(ctx, g.spriteId, g.pose, g.x, g.y, 3, g.facingLeft, false, a);
+      if (g.delay && g.delay > 0) continue;
+      const a = Math.max(0, (g.life / g.maxLife) * (g.maxAlpha ?? 0.45));
+      drawFighterSprite(
+        ctx,
+        g.spriteId,
+        g.pose,
+        g.x,
+        g.y,
+        3,
+        g.facingLeft,
+        false,
+        a,
+        0,
+        undefined,
+        false,
+        1,
+        g.tint,
+      );
+    }
+
+    // 4b. Wind Streaks (gliding backstep lines, bullet dodge trails, rush lines)
+    for (const ws of this.windStreaks) {
+      const a = Math.max(0, ws.life / ws.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a * 0.88;
+      ctx.strokeStyle = ws.color;
+      ctx.lineWidth = ws.width;
+      ctx.beginPath();
+      ctx.moveTo(ws.x1, ws.y1);
+      ctx.lineTo(ws.x2, ws.y2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // 5. Fighters + Rotating Sniper Crosshair on Marked Targets!
@@ -1839,13 +2335,36 @@ export class RingCanvas {
       Math.floor(this.time * 4.5 + 1) % 2 === 0 ? 'idle_a' : 'idle_b';
 
     if (this.playerState) {
-      const px = this.tileCenterX(this.playerVisualPos);
+      const px = this.tileCenterX(this.playerVisualPos) + (this.koChoreo ? 0 : this.playerSlideX);
       const py = fy + 4 + this.playerAirY;
       const pose = this.playerPose === 'idle_a' ? idleFrame : this.playerPose;
       const playerHeadOff =
         Boolean(this.koChoreo && this.koChoreo.victim === 'player' && this.koChoreo.victimHeadgearOff);
       const playerScaleX =
         this.koChoreo && this.koChoreo.victim === 'player' ? this.koChoreo.victimScaleX : 1;
+
+      // Active Phantom Backstep 1-beat shimmer aura trailing behind the player!
+      if (this.phantomAuraTimer > 0 && !this.koChoreo) {
+        const pulse = 0.2 + 0.14 * Math.sin(this.time * 16);
+        const auraOffset = 9 + Math.sin(this.time * 11) * 4;
+        drawFighterSprite(
+          ctx,
+          this.playerState.spriteId,
+          pose,
+          px + auraOffset,
+          py,
+          3,
+          false,
+          false,
+          pulse,
+          0,
+          undefined,
+          false,
+          1,
+          '#2dd4bf',
+        );
+      }
+
       drawFighterSprite(
         ctx,
         this.playerState.spriteId,
@@ -1856,12 +2375,12 @@ export class RingCanvas {
         false,
         this.playerFlash > 0,
         1,
-        0,
+        this.koChoreo ? 0 : this.playerTiltRad,
         fy + 4,
         playerHeadOff,
         playerScaleX,
       );
-      if (this.playerState.markStacks > 0) this.drawCrosshair(ctx, px, py - 34);
+      if (this.playerState.markStacks > 0) this.drawCrosshair(ctx, px, py - 34, this.playerState.markStacks);
       if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'player') {
         const starX = this.koChoreo.dizzyStanding ? px - 12 : px - 28;
         const starY = this.koChoreo.dizzyStanding ? py - 74 : fy - 18;
@@ -1871,7 +2390,7 @@ export class RingCanvas {
     }
 
     if (this.enemyState) {
-      const ex = this.tileCenterX(this.enemyVisualPos);
+      const ex = this.tileCenterX(this.enemyVisualPos) + (this.koChoreo ? 0 : this.enemySlideX);
       const ey = fy + 4 + this.enemyAirY;
       const pose = this.enemyPose === 'idle_a' ? enemyIdleFrame : this.enemyPose;
 
@@ -1911,12 +2430,12 @@ export class RingCanvas {
         true,
         this.enemyFlash > 0,
         1,
-        0,
+        this.koChoreo ? 0 : this.enemyTiltRad,
         fy + 4,
         enemyHeadOff,
         enemyScaleX,
       );
-      if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34);
+      if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34, this.enemyState.markStacks);
       if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'enemy') {
         const starX = this.koChoreo.dizzyStanding ? ex + 12 : ex + 28;
         const starY = this.koChoreo.dizzyStanding ? ey - 74 : fy - 18;
@@ -1938,6 +2457,26 @@ export class RingCanvas {
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6b. Perk Slash Arcs (Hammer Hook gravity arc, Dragon's Breath flame cone, Counter Gloves X-slash)
+    for (const sa of this.slashArcs) {
+      const a = Math.max(0, sa.life / sa.maxLife);
+      const grow = 0.85 + (1 - a) * 0.35;
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = sa.color;
+      ctx.lineWidth = sa.width * a;
+      ctx.beginPath();
+      ctx.arc(sa.x, sa.y, sa.radius * grow, sa.startAngle, sa.endAngle);
+      ctx.stroke();
+      ctx.strokeStyle = sa.coreColor;
+      ctx.lineWidth = Math.max(1.5, sa.width * 0.4 * a);
+      ctx.beginPath();
+      ctx.arc(sa.x, sa.y, sa.radius * grow, sa.startAngle, sa.endAngle);
       ctx.stroke();
       ctx.restore();
     }
@@ -2134,7 +2673,7 @@ export class RingCanvas {
     ctx.restore();
   }
 
-  private drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  private drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number, stacks = 1): void {
     const locked = this.crosshairLockTimer > 0;
     const r = locked ? 10 : 14 + Math.sin(this.time * 8) * 1.5;
     ctx.save();
@@ -2157,6 +2696,22 @@ export class RingCanvas {
       ctx.lineTo(x2, y2);
       ctx.stroke();
     });
+    if (stacks >= 2) {
+      // Double Mark upgraded counter-rotating inner golden/crimson ring!
+      ctx.rotate(-this.time * 5.2);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(-r - 7, -r - 7);
+      ctx.lineTo(-r - 2, -r - 2);
+      ctx.moveTo(r + 7, r + 7);
+      ctx.lineTo(r + 2, r + 2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 

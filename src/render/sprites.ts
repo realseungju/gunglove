@@ -846,8 +846,9 @@ function drawWeaponGlove(
   pal: FighterPalette,
   flashWhite: boolean,
   isFront: boolean,
+  tintColor?: string,
 ): void {
-  const c = (col: string) => (flashWhite ? '#ffffff' : col);
+  const c = (col: string) => (tintColor ? tintColor : flashWhite ? '#ffffff' : col);
   const ink = c(pal.ink);
   const gloveHi = c(pal.gloveHi);
   const glove = c(pal.glove);
@@ -995,6 +996,7 @@ export function drawFighterSprite(
   groundShadowY?: number,
   headgearOff = false,
   scaleXMult = 1,
+  tintColor?: string,
 ): void {
   // High-density unit size: scale relative to legacy pixelSize (legacy 3 -> high-density 2)
   const px = Math.max(1.5, (pixelSize * 2) / 3);
@@ -1013,21 +1015,23 @@ export function drawFighterSprite(
   const airLift = Math.max(0, shadowY - footY);
   const shadowScale = Math.max(0.32, 1 - airLift / 160);
 
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = `rgba(0, 0, 0, ${0.48 * shadowScale})`;
-  const shadowBase = pose === 'ko_down' ? 38 : isHeavy || isSpartan ? 26 : 22;
-  const shadowW = Math.round(shadowBase * px * shadowScale);
-  ctx.fillRect(
-    Math.round(centerX - shadowW / 2),
-    Math.round(shadowY - px * 1.4),
-    shadowW,
-    Math.round(px * 3),
-  );
-  ctx.restore();
+  if (!tintColor) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.48 * shadowScale})`;
+    const shadowBase = pose === 'ko_down' ? 38 : isHeavy || isSpartan ? 26 : 22;
+    const shadowW = Math.round(shadowBase * px * shadowScale);
+    ctx.fillRect(
+      Math.round(centerX - shadowW / 2),
+      Math.round(shadowY - px * 1.4),
+      shadowW,
+      Math.round(px * 3),
+    );
+    ctx.restore();
+  }
 
   // Phase 2 hook: if a 64x64 sprite sheet PNG+JSON exists in public/sprites/, draw it directly!
-  if (!flashWhite && tryDrawSheetFrame(ctx, spriteId, pose, centerX, footY, facingLeft, alpha)) {
+  if (!flashWhite && !tintColor && tryDrawSheetFrame(ctx, spriteId, pose, centerX, footY, facingLeft, alpha)) {
     return;
   }
 
@@ -1046,7 +1050,7 @@ export function drawFighterSprite(
     return;
   }
 
-  const c = (col: string) => (flashWhite ? '#ffffff' : col);
+  const c = (col: string) => (tintColor ? tintColor : flashWhite ? '#ffffff' : col);
   const ink = c(pal.ink);
   const skinHi = c(pal.skinHi);
   const skin = c(pal.skin);
@@ -1101,7 +1105,7 @@ export function drawFighterSprite(
   const bElbowY = Math.round((shoulderY + 2 + cfg.bHandY) / 2) + 2;
   pxLimb(ctx, px, shoulderX - 2, shoulderY + 2, bElbowX, bElbowY, 3, skinDark, ink);
   pxLimb(ctx, px, bElbowX, bElbowY, cfg.bHandX, cfg.bHandY, 3, skinDark, ink);
-  drawWeaponGlove(ctx, px, cfg.bHandX, cfg.bHandY, cfg, pose, spriteId, pal, flashWhite, false);
+  drawWeaponGlove(ctx, px, cfg.bHandX, cfg.bHandY, cfg, pose, spriteId, pal, flashWhite, false, tintColor);
 
   // 3. Front Leg (Thigh -> Knee -> Shin -> Laced Boot)
   pxLimb(ctx, px, hipX + 2, hipY, cfg.fKneeX, cfg.fKneeY, 4, skin, ink, skinHi);
@@ -1259,7 +1263,7 @@ export function drawFighterSprite(
   const fElbowY = Math.round((shoulderY + 2 + cfg.fHandY) / 2) + 2;
   pxLimb(ctx, px, shoulderX + 2, shoulderY + 2, fElbowX, fElbowY, 4, skin, ink, skinHi);
   pxLimb(ctx, px, fElbowX, fElbowY, cfg.fHandX, cfg.fHandY, 3, skin, ink, skinHi);
-  drawWeaponGlove(ctx, px, cfg.fHandX, cfg.fHandY, cfg, pose, spriteId, pal, flashWhite, true);
+  drawWeaponGlove(ctx, px, cfg.fHandX, cfg.fHandY, cfg, pose, spriteId, pal, flashWhite, true, tintColor);
 
   ctx.restore();
 }

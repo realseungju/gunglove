@@ -34,6 +34,7 @@ import type {
   MoveId,
   PerkId,
   PlannedBeat,
+  Side,
 } from './game/types';
 import { RingCanvas } from './render/ringCanvas';
 import { moveIconSvg } from './render/sprites';
@@ -41,6 +42,16 @@ import { adService } from './services/adService';
 
 type ScreenMode = 'playing' | 'resolving' | 'ko_replay' | 'perk' | 'ko' | 'victory';
 type CornermanChoice = 'heal' | 'tune';
+
+interface PlaybackSlot {
+  beatIndex: number;
+  actor: Side;
+  move: MoveId;
+  displayMove: MoveId;
+  isFeint: boolean;
+  revealed: boolean;
+  outcome: 'pending' | 'active' | 'hit' | 'dodge' | 'whiff' | 'done' | 'skipped';
+}
 
 interface GameSession {
   leagueId: LeagueId;
@@ -64,6 +75,8 @@ interface GameSession {
   replayReturnTo: 'post_round' | 'victory';
   mode: ScreenMode;
   activeBeatIndex: number;
+  playbackTimeline: PlaybackSlot[];
+  activeTimelineIdx: number;
   logLine: string;
   showHelp: boolean;
   reviveUsedThisRun: boolean;
@@ -150,6 +163,8 @@ class GungloveApp {
       replayReturnTo: 'post_round',
       mode: 'playing',
       activeBeatIndex: -1,
+      playbackTimeline: [],
+      activeTimelineIdx: -1,
       logLine: shortRoundTip(enemyArch),
       showHelp: false,
       reviveUsedThisRun: false,
@@ -401,13 +416,9 @@ class GungloveApp {
 
     const turnPrePlayer = cloneFighter(this.state.player);
     const turnPreEnemy = cloneFighter(this.state.enemy);
-    const enemyMoves = this.state.enemyPlan.map((b) => b.move);
-    const enemyFeintFlags = this.state.enemyPlan.map((b) => Boolean(b.isFeint));
-    this.state.enemyPlan = this.state.enemyPlan.map((b) => ({
-      ...b,
-      hidden: false,
-      feintRevealed: true,
-    }));
+    const preEnemyPlan = this.state.enemyPlan.map((b) => ({ ...b }));
+    const enemyMoves = preEnemyPlan.map((b) => b.move);
+    const enemyFeintFlags = preEnemyPlan.map((b) => Boolean(b.isFeint));
 
     const result = resolveExchange(
       this.state.player,
@@ -418,9 +429,67 @@ class GungloveApp {
       enemyFeintFlags,
     );
 
+    // Build exact 6-slot playback order (2 actions per beat, ordered by actual turn execution!)
+    const timeline: PlaybackSlot[] = [];
+    for (let bIdx = 0; bIdx < 3; bIdx++) {
+      const beatOrder: Side[] = [];
+      for (const ev of result.events) {
+        if (ev.beatIndex !== bIdx) continue;
+        if (ev.type === 'ko' || ev.type === 'phase_shift' || ev.type === 'slip_whiff') continue;
+        if (!beatOrder.includes(ev.actor)) beatOrder.push(ev.actor);
+      }
+      const executedActors = new Set(beatOrder);
+      if (beatOrder.length === 0) {
+        beatOrder.push('player', 'enemy');
+      } else if (beatOrder.length === 1) {
+        beatOrder.push(beatOrder[0] === 'player' ? 'enemy' : 'player');
+      }
+
+      for (const actor of beatOrder) {
+        const isSkipped = !executedActors.has(actor);
+        if (actor === 'player') {
+          const mv = this.state.playerPlan[bIdx] ?? 'jab';
+          timeline.push({
+            beatIndex: bIdx,
+            actor: 'player',
+            move: mv,
+            displayMove: mv,
+            isFeint: false,
+            revealed: true,
+            outcome: isSkipped ? 'skipped' : 'pending',
+          });
+        } else {
+          const planBeat = preEnemyPlan[bIdx];
+          const actualMv = planBeat?.move ?? 'jab';
+          const isFeint = Boolean(planBeat?.isFeint);
+          const displayMv =
+            isFeint && !planBeat?.feintRevealed && planBeat?.displayMove
+              ? planBeat.displayMove
+              : actualMv;
+          timeline.push({
+            beatIndex: bIdx,
+            actor: 'enemy',
+            move: actualMv,
+            displayMove: displayMv,
+            isFeint,
+            revealed: !isFeint || Boolean(planBeat?.feintRevealed),
+            outcome: isSkipped ? 'skipped' : 'pending',
+          });
+        }
+      }
+    }
+    this.state.playbackTimeline = timeline;
+    this.state.activeTimelineIdx = -1;
+    this.state.enemyPlan = preEnemyPlan.map((b) => ({
+      ...b,
+      hidden: false,
+      feintRevealed: true,
+    }));
+
     const simPlayer = cloneFighter(turnPrePlayer);
     const simEnemy = cloneFighter(turnPreEnemy);
     let turnEvades = 0;
+    let prevSlotIdx = -1;
 
     for (let idx = 0; idx < result.events.length; idx++) {
       const ev = result.events[idx];
@@ -428,6 +497,20 @@ class GungloveApp {
       const isFatalBlow = ev.type !== 'ko' && nextEv?.type === 'ko';
 
       this.state.activeBeatIndex = ev.beatIndex;
+      const matchedSlotIdx = timeline.findIndex(
+        (sl) => sl.beatIndex === ev.beatIndex && sl.actor === ev.actor,
+      );
+      if (matchedSlotIdx >= 0 && ev.type !== 'ko' && ev.type !== 'phase_shift') {
+        if (prevSlotIdx >= 0 && prevSlotIdx !== matchedSlotIdx && timeline[prevSlotIdx].outcome === 'active') {
+          timeline[prevSlotIdx].outcome = 'done';
+        }
+        this.state.activeTimelineIdx = matchedSlotIdx;
+        timeline[matchedSlotIdx].outcome = 'active';
+        if (ev.actor === 'enemy' && timeline[matchedSlotIdx].isFeint) {
+          timeline[matchedSlotIdx].revealed = true;
+        }
+        prevSlotIdx = matchedSlotIdx;
+      }
       this.renderUI();
 
       if (
@@ -443,7 +526,12 @@ class GungloveApp {
         if (ev.move === 'cross' || ev.move === 'upper' || ev.move === 'iaido_cleave') {
           this.ringCanvas?.playWindup(ev.actor, ev.move, targetMarked);
           sfx.playWindup(ev.move, targetMarked);
-          await this.sleep(targetMarked && ev.move === 'cross' ? 220 : 170);
+          const isQuickDraw =
+            ev.actor === 'player' &&
+            ev.move === 'cross' &&
+            targetMarked &&
+            this.state.perks.includes('quick_draw');
+          await this.sleep(isQuickDraw ? 95 : targetMarked && ev.move === 'cross' ? 220 : 170);
         } else {
           this.ringCanvas?.playWindup(ev.actor, ev.move, targetMarked);
           await this.sleep(85);
@@ -466,7 +554,10 @@ class GungloveApp {
 
       this.state.player = cloneFighter(simPlayer);
       this.state.enemy = cloneFighter(simEnemy);
-      this.ringCanvas?.playBeatEvent(ev, simPlayer, simEnemy, { isFatalBlow });
+      this.ringCanvas?.playBeatEvent(ev, simPlayer, simEnemy, {
+        isFatalBlow,
+        playerPerks: this.state.perks,
+      });
       if (!isFatalBlow) sfx.playEvent(ev);
       this.renderUI();
 
@@ -491,11 +582,31 @@ class GungloveApp {
                   ? 620
                   : 440;
       await this.sleep(pauseMs);
+
+      // Stamp finished outcome onto the active 6-slot timeline box
+      if (
+        prevSlotIdx >= 0 &&
+        ev.type !== 'ko' &&
+        ev.type !== 'phase_shift' &&
+        ev.type !== 'slip_whiff' &&
+        timeline[prevSlotIdx]
+      ) {
+        timeline[prevSlotIdx].outcome =
+          ev.type === 'attack_hit' || ev.type === 'wall_slam' || ev.type === 'guard_break'
+            ? 'hit'
+            : ev.type === 'attack_dodged'
+              ? 'dodge'
+              : ev.type === 'attack_whiff' || ev.type === 'no_ammo' || ev.type === 'iaido_broken'
+                ? 'whiff'
+                : 'done';
+      }
     }
 
     this.state.player = result.player;
     this.state.enemy = result.enemy;
     this.state.activeBeatIndex = -1;
+    this.state.activeTimelineIdx = -1;
+    this.state.playbackTimeline = [];
     this.state.playerPlan = [];
 
     const currentEnemies = this.getCurrentEnemies();
@@ -623,6 +734,7 @@ class GungloveApp {
         this.ringCanvas?.playBeatEvent(ev, simPlayer, simEnemy, {
           isFatalBlow,
           highlightSlowMo: !clip.isKo,
+          playerPerks: this.state.perks,
         });
         if (!isFatalBlow) sfx.playEvent(ev);
         this.renderUI();
@@ -922,6 +1034,7 @@ class GungloveApp {
 
   private renderUI(): void {
     const s = this.state;
+    this.ringCanvas?.setPlayerPerks(s.perks);
 
     const currentEnemies = this.getCurrentEnemies();
     const roundPill = this.root.querySelector('#round-pill');
@@ -978,67 +1091,128 @@ class GungloveApp {
       eAmmoEl.innerHTML = this.renderAmmoIcons(s.enemy.ammo, s.enemy.maxAmmo);
     }
 
-    // 2. Slim Enemy 3-beat Telegraph (no duplicate round tip here!)
+    // 2. Slim Enemy 3-beat Telegraph OR 6-Slot Live Execution Timeline during playback!
     const teleEl = this.root.querySelector('#telegraph-box');
     if (teleEl) {
-      const slotsHtml = s.enemyPlan
-        .map((beat, idx) => {
-          const active = s.activeBeatIndex === idx ? 'active-beat' : '';
-          const inspected = s.inspectedEnemyBeat === idx ? 'inspected-beat' : '';
-          if (beat.hidden) {
+      if (s.mode === 'resolving' && s.playbackTimeline.length === 6) {
+        const groupsHtml = [0, 1, 2]
+          .map((bIdx) => {
+            const pair = s.playbackTimeline.slice(bIdx * 2, bIdx * 2 + 2);
+            const slots = pair
+              .map((slot, offset) => {
+                const flatIdx = bIdx * 2 + offset;
+                const isActive = flatIdx === s.activeTimelineIdx;
+                const shownMove = slot.isFeint && !slot.revealed ? slot.displayMove : slot.move;
+                const def = MOVES[shownMove];
+                const isFeintFlip = isActive && slot.isFeint && slot.revealed;
+                const stateCls = isActive
+                  ? 'is-active'
+                  : slot.outcome === 'skipped'
+                    ? 'is-skipped'
+                    : slot.outcome === 'pending'
+                      ? 'is-pending'
+                      : `is-done outcome-${slot.outcome}`;
+                const badgeText = isFeintFlip
+                  ? '페인트!'
+                  : isActive
+                    ? def.shortLabel.slice(0, 4)
+                    : slot.outcome === 'hit'
+                      ? '적중'
+                      : slot.outcome === 'dodge'
+                        ? '회피'
+                        : slot.outcome === 'whiff'
+                          ? '헛침'
+                          : slot.outcome === 'done'
+                            ? '완료'
+                            : slot.outcome === 'skipped'
+                              ? '—'
+                              : def.shortLabel.slice(0, 4);
+                return `
+                  <div class="tl-slot side-${slot.actor} ${stateCls} ${isFeintFlip ? 'is-feint-flip' : ''}">
+                    <span class="tl-side-pill">${slot.actor === 'player' ? '나' : '적'}</span>
+                    <span class="tl-icon">${moveIconSvg(shownMove, def.accent)}</span>
+                    <span class="tl-badge">${badgeText}</span>
+                  </div>
+                `;
+              })
+              .join('');
             return `
-              <button type="button" class="beat-slot hidden-beat clickable ${active} ${inspected}" data-enemy-beat="${idx}">
+              <div class="tl-beat-group">
+                <span class="tl-beat-tag">B${bIdx + 1}</span>
+                ${slots}
+              </div>
+            `;
+          })
+          .join('');
+
+        const curStep = s.activeTimelineIdx >= 0 ? s.activeTimelineIdx + 1 : 1;
+        teleEl.innerHTML = `
+          <div class="telegraph-meta-row">
+            <span class="boss-live-chip">⚡ 교전 순서 (${curStep}/6) · 파랑=나 / 빨강=적</span>
+            <span class="telegraph-hint">B1→B2→B3</span>
+          </div>
+          <div class="timeline-6">${groupsHtml}</div>
+        `;
+      } else {
+        const slotsHtml = s.enemyPlan
+          .map((beat, idx) => {
+            const active = s.activeBeatIndex === idx ? 'active-beat' : '';
+            const inspected = s.inspectedEnemyBeat === idx ? 'inspected-beat' : '';
+            if (beat.hidden) {
+              return `
+                <button type="button" class="beat-slot hidden-beat clickable ${active} ${inspected}" data-enemy-beat="${idx}">
+                  <span class="beat-num">B${idx + 1}</span>
+                  <span class="beat-speed">?</span>
+                  <span class="beat-label" style="color:var(--purple)">???</span>
+                  <span class="beat-sub">미파악</span>
+                </button>
+              `;
+            }
+            const shownMove =
+              beat.isFeint && !beat.feintRevealed && beat.displayMove ? beat.displayMove : beat.move;
+            const def = MOVES[shownMove];
+            const feintCls = beat.isFeint
+              ? beat.feintRevealed
+                ? 'feint-exposed'
+                : 'feint-tell'
+              : '';
+            const scoutTag = beat.isFeint
+              ? beat.feintRevealed
+                ? ' · 페인트간파'
+                : ' ~'
+              : beat.scouted
+                ? ' · 간파'
+                : '';
+            return `
+              <button type="button" class="beat-slot clickable ${active} ${inspected} ${feintCls}" data-enemy-beat="${idx}">
                 <span class="beat-num">B${idx + 1}</span>
-                <span class="beat-speed">?</span>
-                <span class="beat-label" style="color:var(--purple)">???</span>
-                <span class="beat-sub">미파악</span>
+                <span class="beat-speed">${speedLabel(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
+                <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
+                <span class="beat-sub">${def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
               </button>
             `;
-          }
-          const shownMove =
-            beat.isFeint && !beat.feintRevealed && beat.displayMove ? beat.displayMove : beat.move;
-          const def = MOVES[shownMove];
-          const feintCls = beat.isFeint
-            ? beat.feintRevealed
-              ? 'feint-exposed'
-              : 'feint-tell'
-            : '';
-          const scoutTag = beat.isFeint
-            ? beat.feintRevealed
-              ? ' · 페인트간파'
-              : ' ~'
-            : beat.scouted
-              ? ' · 간파'
-              : '';
-          return `
-            <button type="button" class="beat-slot clickable ${active} ${inspected} ${feintCls}" data-enemy-beat="${idx}">
-              <span class="beat-num">B${idx + 1}</span>
-              <span class="beat-speed">${speedLabel(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
-              <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
-              <span class="beat-sub">${def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
-            </button>
-          `;
-        })
-        .join('');
+          })
+          .join('');
 
-      teleEl.innerHTML = `
-        <div class="telegraph-meta-row">
-          <span class="boss-live-chip">${this.getCompactBossBadge()}</span>
-          <span class="telegraph-hint">탭 = 범위</span>
-        </div>
-        <div class="beat-row">${slotsHtml}</div>
-      `;
+        teleEl.innerHTML = `
+          <div class="telegraph-meta-row">
+            <span class="boss-live-chip">${this.getCompactBossBadge()}</span>
+            <span class="telegraph-hint">탭 = 범위</span>
+          </div>
+          <div class="beat-row">${slotsHtml}</div>
+        `;
 
-      teleEl.querySelectorAll<HTMLButtonElement>('[data-enemy-beat]').forEach((btn) => {
-        const idx = Number(btn.dataset.enemyBeat);
-        btn.addEventListener('click', () => this.toggleInspectEnemyBeat(idx));
-        btn.addEventListener('mouseenter', () => {
-          if (s.mode === 'playing') this.applyEnemyBeatPreview(idx);
+        teleEl.querySelectorAll<HTMLButtonElement>('[data-enemy-beat]').forEach((btn) => {
+          const idx = Number(btn.dataset.enemyBeat);
+          btn.addEventListener('click', () => this.toggleInspectEnemyBeat(idx));
+          btn.addEventListener('mouseenter', () => {
+            if (s.mode === 'playing') this.applyEnemyBeatPreview(idx);
+          });
+          btn.addEventListener('mouseleave', () => {
+            if (s.mode === 'playing') this.applyEnemyBeatPreview(this.state.inspectedEnemyBeat);
+          });
         });
-        btn.addEventListener('mouseleave', () => {
-          if (s.mode === 'playing') this.applyEnemyBeatPreview(this.state.inspectedEnemyBeat);
-        });
-      });
+      }
     }
 
     // 3. Single Compact Bottom Banner (Inspector OR Short Tip / Log + Combo Pills)
