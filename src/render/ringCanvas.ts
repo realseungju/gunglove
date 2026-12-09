@@ -1,5 +1,6 @@
 import { sfx } from '../audio/sfx';
-import { RING_TILES } from '../game/moves';
+import { kageWeaknessLabel } from '../game/engine';
+import { MOVES, RING_TILES } from '../game/moves';
 import { hasPerk as hasPerkEffect } from '../game/perks';
 import type { BeatEvent, FighterState, MoveId, PerkId, Side } from '../game/types';
 import {
@@ -588,6 +589,17 @@ export class RingCanvas {
         this.spawnGhost(sp, 'guard', actorX - 10, this.floorY() + 4, !actorIsPlayer, '#38bdf8', 0.32, 0, -16, 0.55);
         this.spawnRing(actorX + dir * 10, chestY, 30, '#38bdf8');
         this.spawnPopup(actorX, chestY - 28, '건카타 흘리기', '#38bdf8', 1.02);
+      } else if (ev.move === 'shadow_clone') {
+        this.spawnParticles(actorX, chestY, 0, 14, '#818cf8', 'smoke');
+        this.spawnGhost(sp, 'slip', actorX - 16, this.floorY() + 4, !actorIsPlayer, '#6366f1', 0.38, 0, -18, 0.55);
+        this.spawnGhost(sp, 'idle_a', actorX + 16, this.floorY() + 4, !actorIsPlayer, '#a855f7', 0.38, 0.04, 18, 0.55);
+        this.spawnPopup(
+          actorX,
+          chestY - 30,
+          `분신술 x${ev.cloneStacksAfter ?? 1}/3!`,
+          '#a5b4fc',
+          1.12,
+        );
       } else {
         this.spawnGhost(sp, 'idle_a', actorX - dir * 8, this.floorY() + 4, !actorIsPlayer, '#4ade80', 0.32, 0, -dir * 16, 0.5);
         this.spawnGhost(sp, 'slip', actorX + dir * 4, this.floorY() + 4, !actorIsPlayer, '#4ade80', 0.28, 0.04, dir * 12, 0.42);
@@ -603,6 +615,15 @@ export class RingCanvas {
     }
 
     if (ev.type === 'guard_up') {
+      if (ev.move === 'booster_jump') {
+        if (actorIsPlayer) this.playerPose = 'upper_jump';
+        else this.enemyPose = 'upper_jump';
+        this.spawnParticles(actorX, this.floorY() - 4, 0, 16, '#f97316', 'spark');
+        this.spawnParticles(actorX, this.floorY() - 2, 0, 10, '#fef08a', 'smoke');
+        this.spawnRing(actorX, chestY, 40, '#ef4444');
+        this.spawnPopup(actorX, chestY - 40, '🚀 공중 호버! 폭격 예고!', '#fb923c', 1.15);
+        return;
+      }
       if (actorIsPlayer) this.playerPose = 'guard';
       else this.enemyPose = 'guard';
       this.spawnRing(actorX + dir * 14, chestY, 26, '#94a3b8');
@@ -763,19 +784,22 @@ export class RingCanvas {
       }
       const isAccuracyMiss = ev.bonusTags.includes('빗나감!');
       const isBlankRoulette = ev.bonusTags.includes('찰칵! 공포탄!');
-      const isSniperBlind = ev.bonusTags.includes('저격 사각지대!');
+      const isSniperBlind = ev.bonusTags.includes('저격 사각지대!') || ev.bonusTags.includes('미사일 사각지대!');
+      const isBombDodged = ev.bonusTags.includes('🎯 폭격 회피!');
       this.spawnPopup(
         actorX,
         chestY - 32,
-        isBlankRoulette
-          ? '찰칵! 공포탄! (빈틈!)'
-          : isSniperBlind
-            ? '사각지대! 저격 불가!'
-            : isAccuracyMiss
-              ? 'MISS! 빗나감'
-              : 'WHIFF! 헛격발',
-        isBlankRoulette ? '#f5b82e' : isSniperBlind ? '#38bdf8' : '#94a3b8',
-        isBlankRoulette ? 1.25 : 1.15,
+        isBombDodged
+          ? '🎯 폭격 안전 회피!'
+          : isBlankRoulette
+            ? '찰칵! 공포탄! (빈틈!)'
+            : isSniperBlind
+              ? '사각지대! 발사 불가!'
+              : isAccuracyMiss
+                ? 'MISS! 빗나감'
+                : 'WHIFF! 헛격발',
+        isBombDodged ? '#38bdf8' : isBlankRoulette ? '#f5b82e' : isSniperBlind ? '#38bdf8' : '#94a3b8',
+        isBombDodged || isBlankRoulette ? 1.25 : 1.15,
       );
       return;
     }
@@ -788,21 +812,25 @@ export class RingCanvas {
       const isShoulderRoll = ev.bonusTags.some((t) => t.includes('숄더 롤'));
       const isGunkataParry = ev.bonusTags.some((t) => t.includes('건카타 반격'));
       const isKageBomb = ev.bonusTags.some((t) => t.includes('연막 폭파'));
+      const isKageBodyShield = ev.bonusTags.some((t) => t.includes('분신 대신 피격'));
+      const isValkyrieHover = ev.bonusTags.some((t) => t.includes('공중 호버 회피'));
       const isTommySlip = ev.bonusTags.some((t) => t.includes('토미 회피'));
       const isFarUpperDodge = ev.bonusTags.some((t) => t.startsWith('끝사거리 ') && t.includes('회피!'));
       const farTaunt = isFarUpperDodge ? (ev.bonusTags[1] ?? '이걸 맞아줘?') : '';
       const hasCounterHeal = !actorIsPlayer && ev.bonusTags.some((t) => t.includes('HP +2'));
       const dodgeColor = isPhantom
         ? '#2dd4bf'
-        : isKageBomb
+        : isKageBomb || isKageBodyShield
           ? '#a855f7'
-          : isGunkataParry
-            ? '#38bdf8'
-            : isFarUpperDodge
-              ? '#fde047'
-              : isAliDodge || isShoulderRoll
-                ? '#f5b82e'
-                : '#4ade80';
+          : isValkyrieHover
+            ? '#fb923c'
+            : isGunkataParry
+              ? '#38bdf8'
+              : isFarUpperDodge
+                ? '#fde047'
+                : isAliDodge || isShoulderRoll
+                  ? '#f5b82e'
+                  : '#4ade80';
       if (actorIsPlayer) {
         this.enemyPose = isShoulderRoll ? 'guard' : 'slip';
         this.enemySlideX = isAliDodge ? 14 : 9;
@@ -824,13 +852,16 @@ export class RingCanvas {
           this.spawnWindStreak(decoyX + 8, chestY - 14 + i * 12, targetX - 18, chestY - 14 + i * 12, '#5eead4', 2.2, 0.36);
         }
         this.phantomAuraTimer = 1.1;
-      } else if (isKageBomb) {
-        // Kage Shadow Smoke Bomb explosion + log decoy shatter!
-        this.spawnParticles(prevTargetX, chestY, 0, 20, '#a855f7', 'smoke');
+      } else if (isKageBomb || isKageBodyShield) {
+        // Kage Shadow Clone shatter puff!
+        this.spawnParticles(prevTargetX, chestY, 0, 18, '#a855f7', 'smoke');
         this.spawnParticles(prevTargetX, chestY, -dir, 14, '#818cf8', 'spark');
-        this.spawnParticles(prevTargetX, chestY - 4, 0, 10, '#92400e', 'shard');
-        this.spawnRing(prevTargetX, chestY, 50, '#a855f7');
-        this.spawnGhostTrail('kage', 'slip', prevTargetX, targetX, this.floorY() + 4, true, 4, '#6366f1');
+        this.spawnRing(prevTargetX, chestY, 46, '#a855f7');
+        this.spawnGhostTrail('kage', 'slip', prevTargetX, targetX, this.floorY() + 4, true, 3, '#6366f1');
+      } else if (isValkyrieHover) {
+        // Valkyrie hovers high above melee swings!
+        this.spawnParticles(targetX, chestY + 12, 0, 14, '#f97316', 'spark');
+        this.spawnRing(targetX, chestY - 18, 38, '#fb923c');
       } else if (isAliDodge) {
         // Ali butterfly double-step blur!
         this.spawnGhost(dodgerSprite, 'slip', targetX - 20, this.floorY() + 4, actorIsPlayer, '#fef08a', 0.42, 0, -34, 0.62);
@@ -881,19 +912,23 @@ export class RingCanvas {
       this.spawnBanner(
         isFarUpperDodge
           ? `"${farTaunt}"`
-          : isKageBomb
-            ? 'SHADOW BOMB! -2 HP'
-            : isGunkataParry
-              ? 'GUN-KATA PARRY! -2'
-              : isTommySlip
-                ? 'TOMMY SLIP! +3탄!!'
-                : isPhantom
-                  ? 'PHANTOM STEP! +2탄'
-                  : isAliDodge
-                    ? 'BUTTERFLY DODGE!'
-                    : isShoulderRoll
-                      ? 'SHOULDER ROLL!'
-                      : 'BULLET SLIP! +2탄',
+          : isKageBodyShield
+            ? 'CLONE SHIELD! (0 DMG)'
+            : isValkyrieHover
+              ? 'AIRBORNE EVADE! (잽·라이트 격추)'
+              : isKageBomb
+                ? 'SHADOW BOMB! -2 HP'
+                : isGunkataParry
+                  ? 'GUN-KATA PARRY! -2'
+                  : isTommySlip
+                    ? 'TOMMY SLIP! +3탄!!'
+                    : isPhantom
+                      ? 'PHANTOM STEP! +2탄'
+                      : isAliDodge
+                        ? 'BUTTERFLY DODGE!'
+                        : isShoulderRoll
+                          ? 'SHOULDER ROLL!'
+                          : 'BULLET SLIP! +2탄',
         dodgeColor,
       );
       this.spawnPopup(
@@ -901,19 +936,23 @@ export class RingCanvas {
         chestY - 40,
         isFarUpperDodge
           ? `"${farTaunt}"`
-          : isKageBomb
-            ? '분신 연막 폭파! (-2·카운터)'
-            : isGunkataParry
-              ? '건카타 반격! (-2·탄-1)'
-              : isTommySlip
-                ? '토미 회피! +3탄·카운터!'
-                : isPhantom
-                  ? '잔상 회피! 카운터!'
-                  : isAliDodge
-                    ? '나비 자동 회피!'
-                    : isShoulderRoll
-                      ? '숄더 롤 흘리기!'
-                      : 'SLIP! 카운터 장전!',
+          : isKageBodyShield
+            ? `분신 대신 피격! (${ev.bonusTags[1] ?? '약점 노려라!'})`
+            : isValkyrieHover
+              ? '🚀 공중 회피! 잽·라이트로 격추!'
+              : isKageBomb
+                ? '분신 연막 폭파! (-2·카운터)'
+                : isGunkataParry
+                  ? '건카타 반격! (-2·탄-1)'
+                  : isTommySlip
+                    ? '토미 회피! +3탄·카운터!'
+                    : isPhantom
+                      ? '잔상 회피! 카운터!'
+                      : isAliDodge
+                        ? '나비 자동 회피!'
+                        : isShoulderRoll
+                          ? '숄더 롤 흘리기!'
+                          : 'SLIP! 카운터 장전!',
         dodgeColor,
         isFarUpperDodge ? 1.32 : 1.25,
       );
@@ -2600,6 +2639,33 @@ export class RingCanvas {
         ctx.restore();
       }
 
+      // Valkyrie Red Bombing Target Tiles!
+      if (this.enemyState?.bombTiles?.includes(t)) {
+        const pulse = 0.42 + 0.34 * Math.sin(this.time * 18 + t);
+        const cx = x + tw / 2;
+        const cy = fy + 12;
+        ctx.save();
+        ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
+        ctx.fillRect(x + 2, fy + 2, tw - 4, 21);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(x + 3, fy + 3, tw - 6, 19);
+        // Target crosshair inside bombing tile
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+        ctx.moveTo(cx - 9, cy);
+        ctx.lineTo(cx + 9, cy);
+        ctx.moveTo(cx, cy - 8);
+        ctx.lineTo(cx, cy + 8);
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 8px "Galmuri11", monospace';
+        ctx.fillText('🎯폭격', cx, fy - 2);
+        ctx.restore();
+      }
+
       // Ares Burning Ring Corners (tiles 0 and 6)!
       if (this.enemyState?.spriteId === 'ares' && isCorner) {
         const fl = 0.4 + 0.3 * Math.sin(this.time * 14 + t * 2);
@@ -2755,8 +2821,75 @@ export class RingCanvas {
 
     if (this.enemyState) {
       const ex = this.tileCenterX(this.enemyVisualPos) + (this.koChoreo ? 0 : this.enemySlideX);
-      const ey = fy + 4 + this.enemyAirY;
+      const valkyrieHoverLift =
+        this.enemyState.airborne && !this.koChoreo ? -22 + Math.sin(this.time * 8) * 3 : 0;
+      const ey = fy + 4 + this.enemyAirY + valkyrieHoverLift;
       const pose = this.enemyPose === 'idle_a' ? enemyIdleFrame : this.enemyPose;
+
+      // Valkyrie Jet-Pack Hover Thruster Flames beneath her boots!
+      if (this.enemyState.airborne && !this.koChoreo) {
+        const flH = 11 + Math.sin(this.time * 32) * 4;
+        ctx.save();
+        ctx.fillStyle = 'rgba(249, 115, 22, 0.85)';
+        ctx.fillRect(Math.round(ex - 9), Math.round(ey - 2), 6, Math.round(flH));
+        ctx.fillRect(Math.round(ex + 3), Math.round(ey - 2), 6, Math.round(flH));
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(Math.round(ex - 7), Math.round(ey - 2), 2, Math.round(flH * 0.65));
+        ctx.fillRect(Math.round(ex + 5), Math.round(ey - 2), 2, Math.round(flH * 0.65));
+        ctx.restore();
+      }
+
+      // Brutus Overheat glowing red furnace steam / Heat embers!
+      if (this.enemyState.spriteId === 'brutus' && !this.koChoreo) {
+        if (this.enemyState.overheated) {
+          ctx.save();
+          ctx.globalAlpha = 0.55 + 0.3 * Math.sin(this.time * 16);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(ex, ey - 32, 27, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+          for (let i = 0; i < 5; i++) {
+            const sy = ey - 18 - ((this.time * 42 + i * 13) % 48);
+            const sx = ex + Math.sin(this.time * 7 + i * 2) * 16;
+            ctx.fillStyle = i % 2 === 0 ? '#fca5a5' : '#ef4444';
+            ctx.fillRect(Math.round(sx), Math.round(sy), 4, 4);
+          }
+        } else if ((this.enemyState.spinUp ?? 0) > 0) {
+          const cnt = (this.enemyState.spinUp ?? 0) * 3;
+          for (let i = 0; i < cnt; i++) {
+            const a = this.time * 6 + (i / cnt) * Math.PI * 2;
+            ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#fef08a';
+            ctx.fillRect(Math.round(ex + Math.cos(a) * 20), Math.round(ey - 30 + Math.sin(a) * 14), 3, 3);
+          }
+        }
+      }
+
+      // Omega MK-X Protocol Aura (🔴 Assault / 🔵 Sniper / 🟣 Aegis + Overload Sparks)!
+      if (this.enemyState.spriteId === 'omega_mkx' && this.enemyState.omegaProtocol && !this.koChoreo) {
+        const protoCol =
+          this.enemyState.omegaProtocol === 'assault'
+            ? '#ef4444'
+            : this.enemyState.omegaProtocol === 'sniper'
+              ? '#38bdf8'
+              : '#c084fc';
+        ctx.save();
+        ctx.globalAlpha = 0.42 + 0.25 * Math.sin(this.time * 10);
+        ctx.strokeStyle = protoCol;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(ex, ey - 34, 29, 0, Math.PI * 2);
+        ctx.stroke();
+        if ((this.enemyState.omegaOverloadTurns ?? 0) > 0) {
+          ctx.strokeStyle = '#fef08a';
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(ex, ey - 34, 34, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // Ali golden butterfly sparkles around his footwork!
       if (this.enemyState.spriteId === 'ali') {
@@ -2781,11 +2914,19 @@ export class RingCanvas {
         ctx.restore();
       }
 
-      // Kage Shadow Clones flanking BOTH sides with dark purple shadow aura!
+      // Kage 1~3 Shadow Clones flanking in ninja shadow formation!
       if ((this.enemyState.cloneStacks ?? 0) > 0 && !this.koChoreo) {
+        const cCount = Math.min(3, this.enemyState.cloneStacks ?? 0);
         const sway = Math.sin(this.time * 9) * 3;
-        drawFighterSprite(ctx, 'kage', pose, ex - 15 - sway, ey, 3, true, false, 0.36, 0, undefined, false, 1, '#6366f1');
-        drawFighterSprite(ctx, 'kage', pose, ex + 17 + sway, ey, 3, true, false, 0.46, 0, undefined, false, 1, '#a855f7');
+        if (cCount >= 1) {
+          drawFighterSprite(ctx, 'kage', pose, ex + 16 + sway, ey, 3, true, false, 0.46, 0, undefined, false, 1, '#a855f7');
+        }
+        if (cCount >= 2) {
+          drawFighterSprite(ctx, 'kage', pose, ex - 16 - sway, ey, 3, true, false, 0.4, 0, undefined, false, 1, '#6366f1');
+        }
+        if (cCount >= 3) {
+          drawFighterSprite(ctx, 'kage', pose, ex + 28 + sway * 1.4, ey - 5, 3, true, false, 0.34, 0, undefined, false, 1, '#4f46e5');
+        }
       }
 
       // Lu Bu permanent blazing crimson-gold Musou aura embers after Soul Rebirth!
@@ -3300,8 +3441,41 @@ export class RingCanvas {
       badges.push({ label: `조준 x${f.deadshotAim}/2`, bg: '#ef4444' });
     }
     if (f.goldenBodyReady) badges.push({ label: '금강불괴', bg: '#f59e0b' });
-    if ((f.cloneStacks ?? 0) > 0) badges.push({ label: '분신술', bg: '#818cf8' });
-    if ((f.spinUp ?? 0) > 0) badges.push({ label: `예열 Lv${f.spinUp}`, bg: '#f97316' });
+    if ((f.cloneStacks ?? 0) > 0) {
+      badges.push({ label: `분신 x${f.cloneStacks}/3`, bg: '#818cf8' });
+      if (f.kageWeakness) {
+        badges.push({ label: `약점:${kageWeaknessLabel(f.kageWeakness)}`, bg: '#fde047' });
+      }
+    }
+    if (f.overheated) {
+      badges.push({ label: '과열! +3', bg: '#ef4444' });
+    } else if ((f.spinUp ?? 0) > 0) {
+      badges.push({ label: `열기 Lv${f.spinUp}`, bg: '#f97316' });
+    }
+    if (f.airborne) {
+      badges.push({ label: '🚀호버비행', bg: '#fb923c' });
+    }
+    if (f.hackedMove) {
+      badges.push({ label: `🔒${MOVES[f.hackedMove].shortLabel}`, bg: '#e879f9' });
+    }
+    if (f.omegaProtocol) {
+      const pLabel =
+        f.omegaProtocol === 'assault'
+          ? '🔴돌격+1'
+          : f.omegaProtocol === 'sniper'
+            ? '🔵저격+1'
+            : '🟣방벽';
+      const pBg =
+        f.omegaProtocol === 'assault'
+          ? '#f87171'
+          : f.omegaProtocol === 'sniper'
+            ? '#38bdf8'
+            : '#c084fc';
+      badges.push({ label: pLabel, bg: pBg });
+    }
+    if ((f.omegaOverloadTurns ?? 0) > 0) {
+      badges.push({ label: '과부하+2', bg: '#facc15' });
+    }
     if (f.chronosPhase && f.chronosPhase >= 2) {
       badges.push({ label: f.chronosPhase === 3 ? '서든데스' : '시간역행', bg: '#2dd4bf' });
     }
@@ -3319,10 +3493,12 @@ export class RingCanvas {
 
     badges.forEach((b, i) => {
       const by = y - i * 15;
+      const bw = Math.max(48, b.label.length * 7 + 10);
+      const bx = Math.round(x - bw / 2);
       ctx.fillStyle = '#120d14';
-      ctx.fillRect(x - 24, by - 11, 48, 14);
+      ctx.fillRect(bx, by - 11, bw, 14);
       ctx.fillStyle = b.bg;
-      ctx.fillRect(x - 23, by - 10, 46, 12);
+      ctx.fillRect(bx + 1, by - 10, bw - 2, 12);
       ctx.fillStyle = '#120d14';
       ctx.font = 'bold 9px "Galmuri11", sans-serif';
       ctx.textAlign = 'center';

@@ -875,6 +875,27 @@ body {
   box-shadow: 0 3px 0 var(--ink), inset 0 0 0 1.5px #c084fc;
 }
 
+.move-btn.emp-locked {
+  background: #23102b;
+  border-left-color: #e879f9 !important;
+  box-shadow: inset 0 0 0 1.5px #a855f7;
+  opacity: 0.62 !important;
+}
+
+.emp-badge {
+  color: #f5d0fe !important;
+  border-color: #a855f7 !important;
+  background: #3b0764 !important;
+  font-weight: 900;
+}
+
+.emp-chip {
+  color: #f5d0fe !important;
+  border-color: #a855f7 !important;
+  background: #3b0764 !important;
+  font-weight: 900;
+}
+
 .move-top {
   display: flex;
   justify-content: space-between;

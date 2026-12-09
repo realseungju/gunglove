@@ -45,12 +45,14 @@ function buildPlanByPreference(
   prefsByBeat: MoveId[][],
   enemyPlan: PlannedBeat[],
   gymLevels?: GymLevels,
+  hackedMove?: MoveId | null,
 ): MoveId[] {
   const plan: MoveId[] = [];
   for (let b = 0; b < 3; b++) {
     const prefs = prefsByBeat[b] ?? ['step_in', 'backstep'];
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
+      if (m === hackedMove) continue;
       if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan, gymLevels)) {
         picked = m;
         break;
@@ -142,7 +144,10 @@ function chooseBotPlan(
   // smart_reader: actively counters each boss's unique gimmick (honestly reading displayMove & hints!)
   const plan: MoveId[] = [];
   let simDist = dist;
+  let simPlayerPos = player.pos;
   let simEnemyShield = enemy.shield;
+  let simAirborne = Boolean(enemy.airborne);
+  const hacked = enemy.hackedMove ?? null;
 
   for (let b = 0; b < 3; b++) {
     const eBeat = enemyPlan[b];
@@ -188,21 +193,51 @@ function chooseBotPlan(
       eMove === 'red_hare_charge' ||
       eMove === 'heavy_plating' ||
       eMove === 'plasma_wall' ||
-      eMove === 'booster_jump' ||
       eMove === 'ares_aegis' ||
       eMove === 'chrono_freeze'
     ) {
       // Break shields with Hook!
       prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'jab', 'cross'];
     } else if (eMove === 'splash_missile') {
-      // Unslippable 2~5 range splash missile -> dive into 1-tile blindspot!
-      prefs = simDist <= 2 ? ['step_in', 'upper', 'jab'] : ['step_in', 'jab'];
-    } else if (enemy.spriteId === 'tesla' && enemy.shockTiles?.includes(player.pos) && b === 0) {
+      // Valkyrie red bombing tiles: step off danger tile OR dive into 1-tile blindspot!
+      if (enemy.bombTiles?.includes(simPlayerPos)) {
+        const canStepInSafe = simDist >= 2 && !enemy.bombTiles.includes(simPlayerPos + 1);
+        prefs = canStepInSafe ? ['step_in', 'backstep', 'jab'] : ['backstep', 'step_in', 'jab'];
+      } else {
+        prefs = simDist <= 2 ? ['step_in', 'upper', 'jab'] : ['jab', 'cross', 'step_in'];
+      }
+    } else if (enemy.spriteId === 'valkyrie' && (simAirborne || eMove === 'booster_jump')) {
+      // Shoot down hovering Valkyrie with ranged Jab/Cross (+2 dmg & Exposed!) — never melee Hook/Upper!
+      prefs = simDist <= 4 ? ['jab', 'cross', 'step_in'] : ['step_in', 'cross', 'jab'];
+    } else if (enemy.spriteId === 'tesla' && enemy.shockTiles?.includes(simPlayerPos) && b === 0) {
       // Move off Tesla shock tile immediately!
       prefs = simDist >= 2 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
-    } else if (enemy.spriteId === 'kage' && ((enemy.cloneStacks ?? 0) > 0 || eMove === 'shadow_clone')) {
-      // Pierce Kage shadow clone with Hook or pop with Jab!
-      prefs = simDist <= 2 ? ['hook', 'jab', 'step_in'] : ['step_in', 'jab'];
+    } else if (enemy.spriteId === 'kage' && (enemy.cloneStacks ?? 0) > 0) {
+      // Target Kage's active random weakness to shatter ALL clones at once!
+      const wk = enemy.kageWeakness ?? 'hook';
+      if (wk === 'counter') {
+        prefs =
+          prevMove === 'slip'
+            ? simDist <= 2
+              ? ['upper', 'hook', 'jab', 'cross']
+              : ['cross', 'jab', 'step_in']
+            : ['slip', 'step_in', 'jab'];
+      } else if (wk === 'hook' || wk === 'upper') {
+        prefs =
+          simDist <= (wk === 'upper' ? 2 : 2)
+            ? [wk, 'jab', 'step_in']
+            : ['step_in', wk, 'jab'];
+      } else if (wk === 'cross') {
+        prefs = simDist >= 2 && simDist <= 4 ? ['cross', 'jab', 'step_in'] : ['backstep', 'cross', 'step_in'];
+      } else {
+        prefs = simDist <= 3 ? ['jab', 'step_in', 'cross'] : ['step_in', 'jab'];
+      }
+    } else if (enemy.spriteId === 'brutus' && enemy.overheated) {
+      // Brutus Overheated (+3 bonus dmg taken!) — unload highest damage attacks!
+      prefs = simDist <= 2 ? ['upper', 'hook', 'jab', 'cross'] : ['cross', 'jab', 'step_in'];
+    } else if (enemy.spriteId === 'omega_mkx' && enemy.omegaProtocol === 'sniper' && simDist >= 2) {
+      // Dive to dist 1 in Sniper protocol for +2 System Error & Exposed!
+      prefs = simDist === 2 ? ['step_in', 'upper', 'jab'] : ['step_in', 'jab', 'cross'];
     } else if (enemy.spriteId === 'monk' && enemy.goldenBodyReady && b === 0) {
       // Pop Monk Golden Body with cheap fast Jab before big hits!
       prefs = simDist <= 3 ? ['jab', 'step_in'] : ['step_in', 'jab'];
@@ -291,6 +326,7 @@ function chooseBotPlan(
 
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
+      if (m === hacked) continue;
       if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan, gymLevels)) {
         picked = m;
         break;
@@ -298,6 +334,9 @@ function chooseBotPlan(
     }
     plan.push(picked);
     if (picked === 'hook' && simDist <= 2) simEnemyShield = 0;
+    if ((picked === 'jab' || picked === 'cross') && simAirborne) simAirborne = false;
+    if (eMove === 'booster_jump') simAirborne = true;
+    if (eMove === 'splash_missile') simAirborne = false;
     if (
       eMove === 'guard' ||
       eMove === 'phalanx_march' ||
@@ -310,15 +349,20 @@ function chooseBotPlan(
       eMove === 'red_hare_charge' ||
       eMove === 'heavy_plating' ||
       eMove === 'plasma_wall' ||
-      eMove === 'booster_jump' ||
       eMove === 'ares_aegis' ||
       eMove === 'chrono_freeze'
     ) {
       if (picked !== 'hook') simEnemyShield = Math.min(3, simEnemyShield + 1);
     }
 
-    if (picked === 'step_in' || picked === 'upper') simDist = Math.max(1, simDist - 1);
-    if (picked === 'backstep' || picked === 'cross') simDist = Math.min(6, simDist + 1);
+    if (picked === 'step_in' || picked === 'upper') {
+      simDist = Math.max(1, simDist - 1);
+      simPlayerPos = Math.min(5, simPlayerPos + 1);
+    }
+    if (picked === 'backstep' || picked === 'cross') {
+      simDist = Math.min(6, simDist + 1);
+      simPlayerPos = Math.max(0, simPlayerPos - 1);
+    }
     if (eMove === 'peekaboo_step' || eMove === 'red_hare_charge') {
       simDist = Math.max(1, simDist - 2);
     }

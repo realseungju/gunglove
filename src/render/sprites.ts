@@ -1413,6 +1413,82 @@ function drawWeaponGlove(
     return;
   }
 
+  if (spriteId === 'brutus') {
+    // Heavy Yellow-Black Hazard Industrial Mech + 6-Barrel Rotary Minigun Arm!
+    box3(ctx, px, x - 5, y - 4, 8, 8, glove, ink, gloveHi, gloveDark);
+    pxRect(ctx, px, x - 4, y - 3, 2, 6, '#09070f'); // hazard black stripe
+    pxRect(ctx, px, x - 1, y - 3, 2, 6, '#f59e0b'); // hazard yellow stripe
+    if (isFront && !pose.startsWith('ko_')) {
+      const gunLen = pose === 'jab' || pose === 'cross' || pose === 'hook' ? 16 : 12;
+      // 3-tier rotary barrel assembly
+      box3(ctx, px, x + 2, y - 4, gunLen, 8, steelDark, ink, steel, ink);
+      pxRect(ctx, px, x + 3, y - 3, gunLen - 2, 1, steelHi); // top barrel
+      pxRect(ctx, px, x + 3, y - 1, gunLen - 2, 2, steel); // middle barrel
+      pxRect(ctx, px, x + 3, y + 2, gunLen - 2, 1, steelHi); // bottom barrel
+      // Barrel clamp bands + glowing orange heat glow!
+      pxRect(ctx, px, x + 6, y - 4, 2, 8, '#f59e0b');
+      pxRect(ctx, px, x + gunLen - 1, y - 3, 2, 6, pose === 'jab' || pose === 'hook' ? '#f97316' : '#f59e0b');
+    }
+    return;
+  }
+
+  if (spriteId === 'tesla') {
+    // White-Cyan Plasma Arc Gauntlet with twin crackling conductor prongs!
+    box3(ctx, px, x - 4, y - 3, 7, 6, '#e2e8f0', ink, '#ffffff', '#64748b');
+    pxRect(ctx, px, x - 2, y - 2, 3, 4, '#38bdf8'); // cyan capacitor cell
+    if (!pose.startsWith('ko_')) {
+      const prongLen = isFront && (pose === 'jab' || pose === 'cross' || pose === 'hook') ? 13 : 8;
+      box3(ctx, px, x + 2, y - 4, prongLen, 2, '#0284c7', ink, '#bae6fd', '#0c4a6e');
+      box3(ctx, px, x + 2, y + 1, prongLen, 2, '#0284c7', ink, '#bae6fd', '#0c4a6e');
+      // Crackling electric spark between prongs!
+      pxRect(ctx, px, x + 4, y - 1, prongLen - 2, 1, '#fef08a');
+      pxRect(ctx, px, x + prongLen, y - 2, 2, 3, '#e0f2fe');
+    }
+    return;
+  }
+
+  if (spriteId === 'mirror09') {
+    // Liquid-Chrome Android Hand + Holographic Magenta Energy Blade / EMP Emitter!
+    box3(ctx, px, x - 3, y - 3, 6, 5, '#e2e8f0', ink, '#ffffff', '#64748b');
+    pxRect(ctx, px, x - 1, y - 2, 2, 3, '#e879f9'); // magenta holo emitter core
+    if (isFront && !pose.startsWith('ko_')) {
+      const holoLen = pose === 'jab' || pose === 'cross' || pose === 'hook' || pose === 'upper' ? 16 : 9;
+      box3(ctx, px, x + 2, y - 2, holoLen, 3, '#a855f7', ink, '#f5d0fe', '#581c87');
+      pxRect(ctx, px, x + 3, y - 1, holoLen - 2, 1, '#ffffff');
+    }
+    return;
+  }
+
+  if (spriteId === 'valkyrie') {
+    // Crimson-White Valkyrie Twin Micro-Missile Pod Gauntlets!
+    box3(ctx, px, x - 4, y - 3, 7, 6, '#e2e8f0', ink, '#ffffff', '#94a3b8');
+    if (!pose.startsWith('ko_')) {
+      // Overslung crimson missile pod with 2 warhead tips
+      box3(ctx, px, x - 2, y - 6, 10, 5, '#dc2626', ink, '#fca5a5', '#7f1d1d');
+      pxRect(ctx, px, x + 7, y - 5, 2, 1, '#fef08a'); // missile tip 1
+      pxRect(ctx, px, x + 7, y - 3, 2, 1, '#f97316'); // missile tip 2
+      if (isFront) {
+        box3(ctx, px, x + 3, y - 1, 6, 3, '#f97316', ink, '#fef08a', '#9a3412');
+      }
+    }
+    return;
+  }
+
+  if (spriteId === 'omega_mkx') {
+    // Apex Obsidian-Violet-Gold Dual-Rail Cyber Cannon Gauntlet!
+    box3(ctx, px, x - 5, y - 4, 9, 8, '#3b0764', ink, '#c084fc', '#1e0436');
+    pxRect(ctx, px, x - 3, y - 2, 5, 2, '#f5b82e'); // golden apex trim
+    if (isFront && !pose.startsWith('ko_')) {
+      const railLen = pose === 'jab' || pose === 'cross' || pose === 'hook' || pose === 'upper' ? 17 : 12;
+      box3(ctx, px, x + 3, y - 4, railLen, 3, '#4c1d95', ink, '#e9d5ff', '#1e0436');
+      box3(ctx, px, x + 3, y + 1, railLen, 3, '#4c1d95', ink, '#e9d5ff', '#1e0436');
+      // Glowing gold-violet plasma core between rails!
+      pxRect(ctx, px, x + 4, y - 1, railLen - 1, 2, '#f5b82e');
+      pxRect(ctx, px, x + railLen + 1, y - 1, 2, 2, '#ffffff');
+    }
+    return;
+  }
+
   // Pure Classic Boxing Legends (Floyd / Pacman / Foreman / Tyson / Ali) — classic laced boxing gloves!
   if (
     spriteId === 'floyd' ||
@@ -1594,18 +1670,47 @@ export function drawFighterSprite(
   const shoulderX = hipX + cfg.torsoLean;
   const shoulderY = hipY - 10 + cfg.torsoTiltY;
   const torsoW =
-    isKing || spriteId === 'foreman' || spriteId === 'lubu' || spriteId === 'brutus' || spriteId === 'ares'
+    isKing ||
+    spriteId === 'foreman' ||
+    spriteId === 'lubu' ||
+    spriteId === 'brutus' ||
+    spriteId === 'omega_mkx' ||
+    spriteId === 'ares'
       ? 13
       : isSpartan || spriteId === 'tyson' || spriteId === 'chronos'
         ? 11
         : 10;
   const torsoH =
-    isKing || spriteId === 'foreman' || spriteId === 'lubu' || spriteId === 'ares' ? 13 : 11;
+    isKing || spriteId === 'foreman' || spriteId === 'lubu' || spriteId === 'omega_mkx' || spriteId === 'ares'
+      ? 13
+      : 11;
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
   const torsoY = shoulderY - 1;
 
-  // 0. Flowing Cape / Duster / Scarf behind iconic bosses!
-  if (
+  // 0. Flowing Cape / Duster / Scarf / Cyber Wings behind iconic bosses!
+  if (spriteId === 'valkyrie') {
+    // Aerodynamic White-Crimson Jet-Pack Wings + Glowing Thruster Flames!
+    const flap = pose === 'idle_b' || pose === 'upper' || pose === 'cross' ? -2 : 0;
+    box3(ctx, px, torsoX - 11, torsoY - 5 + flap, 11, 5, '#e2e8f0', ink, '#ffffff', '#94a3b8');
+    pxRect(ctx, px, torsoX - 10, torsoY - 4 + flap, 8, 2, '#dc2626'); // crimson wing stripe
+    box3(ctx, px, torsoX - 9, torsoY + 1 + flap, 9, 4, '#dc2626', ink, '#fca5a5', '#7f1d1d');
+    // Orange-gold thruster flame under jetpack!
+    pxRect(ctx, px, torsoX - 8, torsoY + 5 + flap, 4, 4, '#f97316');
+    pxRect(ctx, px, torsoX - 7, torsoY + 6 + flap, 2, 3, '#fef08a');
+  } else if (spriteId === 'tesla') {
+    // Twin High-Voltage Shoulder Tesla Coils with crackling electric orbs!
+    box3(ctx, px, torsoX - 5, torsoY - 10, 4, 11, '#334155', ink, '#94a3b8', '#0f172a');
+    pxRect(ctx, px, torsoX - 5, torsoY - 8, 4, 1, '#38bdf8');
+    pxRect(ctx, px, torsoX - 5, torsoY - 5, 4, 1, '#38bdf8');
+    box3(ctx, px, torsoX - 6, torsoY - 13, 6, 4, '#38bdf8', ink, '#ffffff', '#0284c7');
+    pxRect(ctx, px, torsoX - 4, torsoY - 12, 2, 2, '#fef08a');
+  } else if (spriteId === 'omega_mkx') {
+    // Twin Elevated Obsidian-Gold Apex Shoulder Rail-Pods!
+    box3(ctx, px, torsoX - 8, torsoY - 7, 8, 6, '#3b0764', ink, '#c084fc', '#0f0a24');
+    pxRect(ctx, px, torsoX - 7, torsoY - 5, 6, 2, '#f5b82e');
+    box3(ctx, px, torsoX - 6, torsoY + 1, 7, 13, '#1e1b4b', ink, '#7e22ce', '#09060a');
+    pxRect(ctx, px, torsoX - 5, torsoY + 12, 5, 2, '#f5b82e');
+  } else if (
     isSpartan ||
     isKing ||
     isRicochet ||
@@ -1730,6 +1835,47 @@ export function drawFighterSprite(
     box3(ctx, px, torsoX - 4, torsoY - 3, 6, 6, gear, ink, gearHi, gearDark);
     pxRect(ctx, px, torsoX - 3, torsoY - 5, 2, 3, '#fef08a');
     box3(ctx, px, torsoX + torsoW - 2, torsoY - 2, 5, 5, gear, ink, gearHi, gearDark);
+  } else if (spriteId === 'brutus') {
+    // Heavy Industrial Hazard-Striped Juggernaut Mech Chassis!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#334155', ink, '#94a3b8', '#0f172a');
+    // Yellow-black hazard chest stripes + glowing orange furnace core
+    pxRect(ctx, px, torsoX + 1, torsoY + 1, torsoW - 2, 3, '#f59e0b');
+    pxRect(ctx, px, torsoX + 3, torsoY + 1, 2, 3, '#09070f');
+    pxRect(ctx, px, torsoX + 7, torsoY + 1, 2, 3, '#09070f');
+    box3(ctx, px, torsoX + 4, torsoY + 5, 5, 4, '#f97316', ink, '#fef08a', '#9a3412');
+    // Massive blocky yellow hazard shoulder pauldrons!
+    box3(ctx, px, torsoX - 4, torsoY - 2, 6, 6, '#f59e0b', ink, '#fde047', '#92400e');
+    pxRect(ctx, px, torsoX - 2, torsoY - 1, 2, 4, '#09070f');
+  } else if (spriteId === 'tesla') {
+    // Sleek White-Cyan High-Voltage Exosuit + Glowing Blue Chest Arc Core!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#e2e8f0', ink, '#ffffff', '#64748b');
+    pxRect(ctx, px, torsoX + 1, torsoY + 1, torsoW - 2, 2, '#0284c7');
+    box3(ctx, px, torsoX + 3, torsoY + 4, 4, 4, '#38bdf8', ink, '#ffffff', '#0369a1');
+    pxRect(ctx, px, torsoX + 4, torsoY + 5, 2, 2, '#fef08a'); // sparking center
+    // Front shoulder mini-coil
+    box3(ctx, px, torsoX + torsoW - 2, torsoY - 4, 4, 5, '#0284c7', ink, '#bae6fd', '#0c4a6e');
+  } else if (spriteId === 'mirror09') {
+    // Liquid-Chrome Specular Android Torso + Glowing Magenta Hologram Line!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#cbd5e1', ink, '#ffffff', '#475569');
+    pxRect(ctx, px, torsoX + 1, torsoY + 1, 3, torsoH - 2, '#ffffff'); // chrome mirror sheen
+    pxRect(ctx, px, torsoX + 4, torsoY + 2, 2, torsoH - 4, '#e879f9'); // magenta holo spine
+    pxRect(ctx, px, torsoX + 1, torsoY + 5, torsoW - 2, 1, '#38bdf8'); // cyan scan line
+  } else if (spriteId === 'valkyrie') {
+    // Aerodynamic White-Crimson Flight Exosuit + Golden Chest Thruster Core!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#f8fafc', ink, '#ffffff', '#94a3b8');
+    pxRect(ctx, px, torsoX + 1, torsoY + 1, torsoW - 2, 3, '#dc2626'); // crimson collar plate
+    pxRect(ctx, px, torsoX + 3, torsoY + 4, 4, 3, '#f97316'); // amber core
+    pxRect(ctx, px, torsoX + 4, torsoY + 5, 2, 1, '#fef08a');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 2, torsoW, 2, '#dc2626');
+  } else if (spriteId === 'omega_mkx') {
+    // Apex Obsidian-Violet-Gold Boss Mecha Armor + Glowing Golden Reactor Core!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#2e1065', ink, '#a855f7', '#0f0a24');
+    // Ornate golden rib-plating + bright reactor core
+    pxRect(ctx, px, torsoX + 1, torsoY + 1, torsoW - 2, 2, '#f5b82e');
+    box3(ctx, px, torsoX + 4, torsoY + 4, 5, 4, '#c084fc', ink, '#ffffff', '#6b21a8');
+    pxRect(ctx, px, torsoX + 5, torsoY + 5, 3, 2, '#fef08a');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 3, '#f5b82e');
+    box3(ctx, px, torsoX + torsoW - 3, torsoY - 3, 5, 5, '#4c1d95', ink, '#f5b82e', '#1e0436');
   } else {
     // Muscular shirtless boxer torso (Player / Magnum King)
     box3(ctx, px, torsoX, torsoY, torsoW, torsoH, skin, ink, skinHi, skinDark);
@@ -1884,17 +2030,37 @@ export function drawFighterSprite(
         box3(ctx, px, hx - 1, hy - 4, headW + 2, 4, gear, ink, gearHi);
         pxRect(ctx, px, hx - 4, hy - 11, 2, 8, hair);
         pxRect(ctx, px, hx + 1, hy - 12, 2, 9, hair);
-      } else if (
-        spriteId === 'brutus' ||
-        spriteId === 'tesla' ||
-        spriteId === 'mirror09' ||
-        spriteId === 'valkyrie' ||
-        spriteId === 'omega_mkx'
-      ) {
-        // Cybernetic Mecha Helmet + Glowing Visor!
-        box3(ctx, px, hx - 1, hy - 3, headW + 2, 5, hair, ink, hairHi);
+      } else if (spriteId === 'brutus') {
+        // Heavy Industrial Juggernaut Helmet + Orange Slit Visor + Hazard Crest!
+        box3(ctx, px, hx - 2, hy - 3, headW + 4, headH + 2, '#334155', ink, '#94a3b8', '#0f172a');
+        pxRect(ctx, px, hx, hy - 4, headW, 2, '#f59e0b');
         pxRect(ctx, px, hx + 2, hy + 2, headW - 1, 3, '#09070f');
-        pxRect(ctx, px, hx + 3, hy + 3, headW - 3, 1, pal.eye);
+        pxRect(ctx, px, hx + 3, hy + 3, headW - 2, 1, '#f97316'); // burning orange slit
+      } else if (spriteId === 'tesla') {
+        // High-Voltage Lab Helmet + Glowing Cyan Goggles + Lightning Fin!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, 5, '#e2e8f0', ink, '#ffffff', '#64748b');
+        pxRect(ctx, px, hx + 3, hy - 6, 2, 4, '#38bdf8'); // head antenna
+        pxRect(ctx, px, hx + 3, hy - 7, 2, 1, '#fef08a');
+        box3(ctx, px, hx + 2, hy + 2, headW - 1, 3, '#0284c7', ink, '#bae6fd', '#0c4a6e');
+      } else if (spriteId === 'mirror09') {
+        // Smooth Liquid-Chrome Mirror Faceplate + Glowing Magenta Holo Scanline!
+        box3(ctx, px, hx - 1, hy - 2, headW + 2, headH + 1, '#e2e8f0', ink, '#ffffff', '#64748b');
+        pxRect(ctx, px, hx + 1, hy + 2, headW, 3, '#1e1b4b');
+        pxRect(ctx, px, hx + 2, hy + 3, headW - 1, 1, '#e879f9');
+        pxRect(ctx, px, hx + headW - 3, hy + 3, 2, 1, '#ffffff');
+      } else if (spriteId === 'valkyrie') {
+        // Sleek Crimson-White Valkyrie Aero-Helmet + Swept Wing Fins + Gold Visor!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, 5, '#dc2626', ink, '#fca5a5', '#7f1d1d');
+        pxRect(ctx, px, hx - 4, hy - 5, 4, 3, '#f8fafc'); // swept wing ear-fin!
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 1, 3, '#09070f');
+        pxRect(ctx, px, hx + 3, hy + 3, headW - 2, 1, '#fef08a');
+      } else if (spriteId === 'omega_mkx') {
+        // Apex Obsidian Cyber-Emperor Crown Helmet + Twin Gold V-Horns + Radiant Visor!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, headH + 1, '#2e1065', ink, '#a855f7', '#0f0a24');
+        pxRect(ctx, px, hx - 3, hy - 7, 2, 5, '#f5b82e'); // left gold V-horn
+        pxRect(ctx, px, hx + headW, hy - 7, 2, 5, '#f5b82e'); // right gold V-horn
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 1, 3, '#09070f');
+        pxRect(ctx, px, hx + 3, hy + 3, headW - 2, 1, '#fef08a');
       } else if (spriteId === 'reaper') {
         // Shadow Hood + Glowing Violet Eyes!
         box3(ctx, px, hx - 2, hy - 3, headW + 4, 5, hair, ink, hairHi);

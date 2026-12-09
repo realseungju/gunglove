@@ -269,10 +269,17 @@ export interface FighterState {
   gunkataParrying?: boolean; // Wicks: deflects close jab/hook, counters 2 dmg & steals 1 ammo!
   deadshotAim?: number; // Deadshot sniper laser lock stacks (0..2)
   goldenBodyReady?: boolean; // Shaolin Monk: nullifies first hit each turn (0 dmg)
-  cloneStacks?: number; // Kage Ninja: shadow clone dodges next non-hook attack & explodes!
+  cloneStacks?: number; // Kage Ninja: 0..3 shadow clones (+dmg on hit, body-shield vs non-weakness)
+  kageWeakness?: 'jab' | 'cross' | 'hook' | 'upper' | 'counter'; // Kage rotating random weakness!
   lubuRevived?: boolean; // Lu Bu: 1-time Soul Rebirth at 80% HP after first KO!
-  spinUp?: number; // Brutus Gatling: 0..2 spin-up stacks (+2/+4 dmg), reset by knockback/hook
+  spinUp?: number; // Brutus Gatling: 0..3 heat stacks (3 = Overheated cooling window!)
+  overheated?: boolean; // Brutus: cooling state (+3 bonus damage taken!)
   shockTiles?: number[]; // Tesla Shocker: electric hazard tiles (0..6) on the ring!
+  hackedMove?: MoveId | null; // Mirror-09 EMP Lock: locks 1 player attack button for the turn!
+  airborne?: boolean; // Valkyrie: hovering in mid-air (evades melee hook/upper, shot down by jab/cross!)
+  bombTiles?: number[]; // Valkyrie: red bombing target tiles on the ring!
+  omegaProtocol?: 'assault' | 'sniper' | 'aegis'; // Omega MK-X active mode!
+  omegaOverloadTurns?: number; // Omega MK-X takes +2 dmg after Aegis shattered!
   copiedPerks?: PerkId[]; // Old Bolt: mirrors up to 2 of player's perks
   chronosPhase?: 1 | 2 | 3; // Chronos 3-phase boss tracker
   chronosRewindUsed?: boolean; // Chronos P2 1-time Time Rewind
@@ -355,8 +362,13 @@ export interface BeatEvent {
   iaidoChargeAfter?: number;
   deadshotAimAfter?: number;
   spinUpAfter?: number;
+  overheatedAfter?: boolean;
   cloneStacksAfter?: number;
+  kageWeaknessAfter?: 'jab' | 'cross' | 'hook' | 'upper' | 'counter';
   shockTilesAfter?: number[];
+  bombTilesAfter?: number[];
+  airborneAfter?: boolean;
+  omegaProtocolAfter?: 'assault' | 'sniper' | 'aegis';
   chronosPhaseAfter?: 1 | 2 | 3;
   isLubuSoulRebirth?: boolean;
   isLucky?: boolean;

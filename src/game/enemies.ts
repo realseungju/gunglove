@@ -466,22 +466,22 @@ export const MARTIAL_ENEMIES: EnemyArchetype[] = [
   {
     id: 'kage',
     name: '카게 "그림자"',
-    title: 'R19 · 극악 그림자 닌자',
-    maxHp: 26,
+    title: 'R19 · 분신 증식 닌자',
+    maxHp: 25,
     maxAmmo: 6,
-    styleTip: '분신 ON 중 잽·라이트·어퍼는 연막 반격(-2+카운터)! 훅으로 분신을 베어(+2·빈틈) 암살 비도를 막으세요!',
-    passiveDesc: '개막 분신 ON · 단일타격 연막반격(-2·카운터 / 훅 관통+2!) · 수리검 표식→7뎀 관통 암살 · 페인트 45%',
+    styleTip: '백스텝·짤짤이로 분신 3스택 축적! 분신 시 합동 추가피해+대신 맞기 → 상단 랜덤 약점 기술로 일괄 파쇄!',
+    passiveDesc: '분신 0~3스택(공격 +1~3 합동뎀 · 일반타격 대신 맞음) · 매 턴 랜덤 약점(잽/라이트/훅/어퍼/위빙카운터)으로 전량 파쇄!',
     hideOneBeat: true,
     feintChance: 0.45,
     patterns: [
-      ['shuriken_burst', 'assassinate', 'shadow_clone'],
+      ['shadow_clone', 'backstep', 'shuriken_burst'],
+      ['backstep', 'shadow_clone', 'shuriken_burst'],
+      ['shuriken_burst', 'shadow_clone', 'backstep'],
+      ['shadow_clone', 'shuriken_burst', 'shadow_clone'],
+      ['backstep', 'shuriken_burst', 'shadow_clone'],
       ['shadow_clone', 'shuriken_burst', 'assassinate'],
-      ['shuriken_burst', 'shadow_clone', 'assassinate'],
-      ['step_in', 'assassinate', 'shadow_clone'],
-      ['shadow_clone', 'assassinate', 'shuriken_burst'],
-      ['slip', 'shuriken_burst', 'assassinate'],
-      ['shuriken_burst', 'shuriken_burst', 'assassinate'],
-      ['shadow_clone', 'shuriken_burst', 'shuriken_burst'],
+      ['shuriken_burst', 'backstep', 'shuriken_burst'],
+      ['slip', 'shadow_clone', 'shuriken_burst'],
     ],
   },
   {
@@ -521,21 +521,21 @@ export const CYBER_ENEMIES: EnemyArchetype[] = [
   {
     id: 'brutus',
     name: '"개틀링" 브루투스',
-    title: 'R21 · 회전 미니건 사이보그',
-    maxHp: 26,
+    title: 'R21 · 과열 회전포 사이보그',
+    maxHp: 27,
     maxAmmo: 6,
-    styleTip: '미니건 예열 시 피해 2→4→6 폭증! 어퍼컷·라이트(넉백)나 훅으로 예열을 계속 0으로 리셋!',
-    passiveDesc: '회전 예열(2→4→6뎀 · 넉백/훅 피격 시 초기화) · 중장갑 실드+2 · 페인트 40%',
+    styleTip: '열기 0→3(2→4→6뎀)! 훅/넉백으로 식히거나, 위빙으로 3스택 과열 방열(받는 피해 +3!)을 유도해 폭딜!',
+    passiveDesc: '열기 0~3(2→4→6뎀 · 3스택 과열 시 방열 빈틈 +3뎀! · 훅/넉백 냉각) · 중장갑 실드+2 · 페인트 35%',
     hideOneBeat: true,
-    feintChance: 0.4,
+    feintChance: 0.35,
     patterns: [
       ['heavy_plating', 'gatling_spin', 'gatling_spin'],
-      ['gatling_spin', 'gatling_spin', 'heavy_plating'],
+      ['gatling_spin', 'gatling_spin', 'gatling_spin'],
       ['step_in', 'gatling_spin', 'gatling_spin'],
       ['heavy_plating', 'gatling_spin', 'step_in'],
       ['gatling_spin', 'heavy_plating', 'gatling_spin'],
-      ['gatling_spin', 'gatling_spin', 'gatling_spin'],
-      ['backstep', 'gatling_spin', 'heavy_plating'],
+      ['gatling_spin', 'gatling_spin', 'heavy_plating'],
+      ['backstep', 'gatling_spin', 'gatling_spin'],
       ['heavy_plating', 'step_in', 'gatling_spin'],
     ],
   },
@@ -545,8 +545,8 @@ export const CYBER_ENEMIES: EnemyArchetype[] = [
     title: 'R22 · 플라즈마 장판 공학자',
     maxHp: 24,
     maxAmmo: 5,
-    styleTip: '감전 지뢰가 링 2칸에 설치됩니다! 박자 종료 시 감전 칸을 피해 이동·어퍼·라이트 반동 활용!',
-    passiveDesc: '감전 지뢰(2칸 전기 장판 · 박자 종료 시 위 있으면 -2 HP) · 아크 방전 · 페인트 40%',
+    styleTip: '감전 지뢰 2칸 설치! 감전 칸에서 아크 피격 시 연쇄 번개(+2·탄-1)! 이동·어퍼·반동으로 탈출!',
+    passiveDesc: '감전 지뢰(2칸 전기 장판 -2 HP · 장판 위 피격 시 연쇄번개 +2·탄-1!) · 페인트 40%',
     hideOneBeat: true,
     feintChance: 0.4,
     patterns: [
@@ -563,13 +563,13 @@ export const CYBER_ENEMIES: EnemyArchetype[] = [
   {
     id: 'mirror09',
     name: '"미러-09"',
-    title: 'R23 · 카피 안드로이드 (중간보스)',
+    title: 'R23 · EMP 해킹 안드로이드 (중간보스)',
     maxHp: 26,
     maxAmmo: 5,
-    styleTip: '2턴부터 직전 턴 내가 쓴 3박자 패턴을 그대로 복사! 함정 패턴을 설계하고 다음 턴 역카운터!',
-    passiveDesc: '미러 복사 AI(직전 턴 플레이어 3박자 복사 실행!) · 4무기 완벽 모방 · 페인트 25%',
+    styleTip: '매 턴 내 공격 1종 EMP 잠금(🔒) + 직전 턴 내 3박자 완전 복사! 잠금 우회 콤보 & 복사 역카운터!',
+    passiveDesc: 'EMP 해킹(매 턴 공격 1종 잠금🔒) + 미러 복사 AI(직전 턴 3박자 공개 복사!) · 페인트 20%',
     hideOneBeat: true,
-    feintChance: 0.25,
+    feintChance: 0.2,
     patterns: [
       ['jab', 'cross', 'guard'],
       ['step_in', 'upper', 'hook'],
@@ -584,34 +584,34 @@ export const CYBER_ENEMIES: EnemyArchetype[] = [
   {
     id: 'valkyrie',
     name: '"발키리" 바주카',
-    title: 'R24 · 중장갑 로켓 포격수',
-    maxHp: 28,
-    maxAmmo: 4,
-    styleTip: '스플래시 미사일은 위빙 불가(2~5칸)! 1칸 초근접이 유일한 안전지대 → 파고들어 제트킥만 위빙!',
-    passiveDesc: '위빙 불가 스플래시 미사일(2~5칸 · 1칸 사각지대) · 부스터 2칸 후퇴 · 페인트 45%',
+    title: 'R24 · 공중 호버 폭격 드론',
+    maxHp: 26,
+    maxAmmo: 5,
+    styleTip: '공중 호버 중엔 근접 훅·어퍼 회피 → 잽·라이트로 격추(추락+빈틈)! 바닥 붉은 🎯폭격 칸 탈출!',
+    passiveDesc: '호버 비행(근접 회피 / 잽·라이트 격추!) + 링 2칸 🎯폭격 마커(위빙불가 5뎀!) · 페인트 40%',
     hideOneBeat: true,
-    feintChance: 0.45,
+    feintChance: 0.4,
     patterns: [
       ['booster_jump', 'splash_missile', 'jet_kick'],
-      ['splash_missile', 'booster_jump', 'splash_missile'],
-      ['jet_kick', 'splash_missile', 'booster_jump'],
-      ['booster_jump', 'splash_missile', 'splash_missile'],
+      ['booster_jump', 'splash_missile', 'booster_jump'],
       ['jet_kick', 'booster_jump', 'splash_missile'],
-      ['guard', 'splash_missile', 'jet_kick'],
-      ['splash_missile', 'jet_kick', 'booster_jump'],
+      ['booster_jump', 'splash_missile', 'splash_missile'],
+      ['jet_kick', 'splash_missile', 'booster_jump'],
+      ['guard', 'booster_jump', 'splash_missile'],
       ['booster_jump', 'jet_kick', 'splash_missile'],
+      ['splash_missile', 'booster_jump', 'jet_kick'],
     ],
   },
   {
     id: 'omega_mkx',
     name: '오메가 매그넘 MK-X',
-    title: 'R25 · 풀 아스널 메카 (리그 5 보스)',
-    maxHp: 33,
+    title: 'R25 · 3모드 프로토콜 메카 (리그 5 보스)',
+    maxHp: 32,
     maxAmmo: 6,
-    styleTip: '플레이어와 동일한 원-투·셋업샷건·바디-헤드 콤보 구사! 잽 표식 직후 위빙으로 연계를 끊으세요!',
-    passiveDesc: '4무기 풀콤보 시너지 · 2P 각성(+1·가드관통 풀 아스널) · 페인트 50%',
+    styleTip: '매 턴 🔴돌격(딜+1/취약+1) · 🔵저격(원거리/1칸 오류) · 🟣방벽(반사실드+2→훅파쇄 시 과부하+2뎀!) 변신!',
+    passiveDesc: '매 턴 3모드 프로토콜 변신(🔴돌격·🔵저격·🟣방벽) · 2P 풀 아스널 오버드라이브 · 페인트 45%',
     hideOneBeat: true,
-    feintChance: 0.5,
+    feintChance: 0.45,
     patterns: [
       ['jab', 'cross', 'guard'],
       ['step_in', 'jab', 'upper'],
@@ -1228,12 +1228,58 @@ export function planEnemyBeats(
     return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
   }
 
-  // Special Mirror-09 Copy AI: Turn 2+ copies the player's EXACT previous 3-beat plan!
+  // Special Kage AI: aggressively stacks Shadow Clones (up to 3) via backstep + clone + shuriken pokes!
+  if (archetype.id === 'kage') {
+    const clones = enemy.cloneStacks ?? 0;
+    const moves: MoveId[] = [];
+    let simClones = clones;
+    let simAmmo = enemy.ammo;
+    for (let b = 0; b < 3; b++) {
+      if (simClones < 3 && (b === 0 || rng() < 0.6)) {
+        moves.push('shadow_clone');
+        simClones = Math.min(3, simClones + 1);
+        simAmmo = Math.min(enemy.maxAmmo, simAmmo + 2);
+      } else if (dist <= 2 && rng() < 0.55) {
+        moves.push('backstep');
+        simAmmo = Math.min(enemy.maxAmmo, simAmmo + 1);
+      } else if (simClones >= 3 && simAmmo >= 2 && dist <= 3 && rng() < 0.45) {
+        moves.push('assassinate');
+        simAmmo -= 2;
+      } else if (simAmmo >= 1) {
+        moves.push('shuriken_burst');
+        simAmmo -= 1;
+      } else {
+        moves.push(rng() < 0.5 ? 'shadow_clone' : 'backstep');
+        simAmmo = Math.min(enemy.maxAmmo, simAmmo + 1);
+      }
+    }
+    if (scoutState) scoutState.lastPatternKey = moves.join(',');
+    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
+  }
+
+  // Special Mirror-09 Copy AI: Turn 2+ copies player's EXACT previous 3-beat plan AND reveals 2 copied beats visibly!
   if (archetype.id === 'mirror09' && turnNumber >= 2 && recentPlayerMoves.length >= 3) {
     const copied = recentPlayerMoves.slice(-3);
     const repaired = repairAmmoForPattern(copied, archetype, enemy, dist, rng);
     if (scoutState) scoutState.lastPatternKey = repaired.join(',');
-    return applyScoutVisibility(repaired, archetype, turnNumber, scoutState, rng);
+    return repaired.map((move, idx) => ({
+      move,
+      hidden: idx === 2 && (scoutState?.bonusReveals ?? 0) === 0,
+      hintKind: idx === 2 && (scoutState?.bonusReveals ?? 0) === 0 ? getTempoHint(move) : undefined,
+      scouted: idx < 2,
+    }));
+  }
+
+  // Special Brutus Overheated Turn: Beat 1 forced cooling vent ('guard' -> exposed cooling window!)
+  if (archetype.id === 'brutus' && enemy.overheated) {
+    const coolingPat: MoveId[] = ['backstep', 'heavy_plating', 'gatling_spin'];
+    if (scoutState) scoutState.lastPatternKey = coolingPat.join(',');
+    return coolingPat.map((move, idx) => ({
+      move,
+      hidden: idx === 2,
+      hintKind: idx === 2 ? getTempoHint(move) : undefined,
+      scouted: idx === 0,
+    }));
   }
 
   // Special Magnum King Phase 2 signature: 3-beat Unslippable Barrage turn!

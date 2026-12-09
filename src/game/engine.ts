@@ -15,6 +15,37 @@ import type {
   Side,
 } from './types';
 
+export const KAGE_WEAKNESSES: ('jab' | 'cross' | 'hook' | 'upper' | 'counter')[] = [
+  'jab',
+  'cross',
+  'hook',
+  'upper',
+  'counter',
+];
+
+export function kageWeaknessLabel(w?: FighterState['kageWeakness']): string {
+  switch (w) {
+    case 'jab':
+      return '잽';
+    case 'cross':
+      return '라이트';
+    case 'hook':
+      return '훅';
+    case 'upper':
+      return '어퍼컷';
+    case 'counter':
+      return '위빙 카운터';
+    default:
+      return '훅';
+  }
+}
+
+function pickDifferent<T>(arr: readonly T[], prev: T | null | undefined, rng: () => number): T {
+  const pool = arr.filter((x) => x !== prev);
+  const src = pool.length > 0 ? pool : arr;
+  return src[Math.floor(rng() * src.length)];
+}
+
 export function createPlayer(perks: PerkId[] = []): FighterState {
   const maxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
   return {
@@ -82,9 +113,16 @@ export function createEnemy(archetype: EnemyArchetype): FighterState {
     deadshotAim: 0,
     goldenBodyReady: archetype.id === 'monk',
     cloneStacks: archetype.id === 'kage' ? 1 : 0,
+    kageWeakness: archetype.id === 'kage' ? 'hook' : undefined,
     lubuRevived: false,
     spinUp: 0,
+    overheated: false,
     shockTiles: [],
+    hackedMove: archetype.id === 'mirror09' ? 'upper' : null,
+    airborne: false,
+    bombTiles: [],
+    omegaProtocol: archetype.id === 'omega_mkx' ? 'assault' : undefined,
+    omegaOverloadTurns: 0,
     copiedPerks: [],
     chronosPhase: archetype.id === 'chronos' ? 1 : undefined,
     chronosRewindUsed: false,
@@ -104,6 +142,7 @@ export function cloneFighter(f: FighterState): FighterState {
     ...f,
     adaptedMoves: { ...f.adaptedMoves },
     shockTiles: f.shockTiles ? [...f.shockTiles] : undefined,
+    bombTiles: f.bombTiles ? [...f.bombTiles] : undefined,
     copiedPerks: f.copiedPerks ? [...f.copiedPerks] : undefined,
   };
 }
@@ -851,16 +890,10 @@ export function resolveExchange(
             wasFeint: isFeintStep,
             summary: `${actor.name} ${label}! (지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
           });
-        } else if (move === 'plasma_wall' || move === 'chrono_freeze' || move === 'booster_jump') {
-          if (move === 'booster_jump') shiftFighter(actor, target, -2);
+        } else if (move === 'plasma_wall' || move === 'chrono_freeze') {
           actor.guarding = true;
           actor.shield = Math.min(3, actor.shield + 1);
-          const label =
-            move === 'booster_jump'
-              ? '부스터 후퇴'
-              : move === 'chrono_freeze'
-                ? '시간 방벽'
-                : '플라즈마 방벽';
+          const label = move === 'chrono_freeze' ? '시간 방벽' : '플라즈마 방벽';
           events.push({
             beatIndex,
             actor: actor.side,
@@ -883,6 +916,36 @@ export function resolveExchange(
             targetShieldAfter: target.shield,
             wasFeint: isFeintStep,
             summary: `${actor.name} ${label}! (지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+          });
+        } else if (move === 'booster_jump') {
+          shiftFighter(actor, target, -1);
+          actor.airborne = true;
+          const bSecond =
+            target.pos + 1 < actor.pos ? target.pos + 1 : Math.max(RING_MIN, target.pos - 1);
+          const bTiles = Array.from(new Set([target.pos, bSecond])).filter((t) => t !== actor.pos);
+          actor.bombTiles = bTiles;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '공중 호버!', `🎯폭격 ${bTiles.map((t) => t + 1).join('·')}칸`]
+              : ['🚀 공중 호버!', `🎯폭격 ${bTiles.map((t) => t + 1).join('·')}칸`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            airborneAfter: true,
+            bombTilesAfter: [...bTiles],
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 호버 락온! (공중 부양 · ${bTiles.map((t) => `${t + 1}번`).join('·')}칸 🎯폭격 예고!)`,
           });
         } else if (move === 'ares_aegis') {
           shiftFighter(actor, target, 1);
@@ -938,7 +1001,8 @@ export function resolveExchange(
           });
         } else if (move === 'shadow_clone') {
           shiftFighter(actor, target, -1);
-          actor.cloneStacks = 1;
+          actor.cloneStacks = Math.min(3, (actor.cloneStacks ?? 0) + 1);
+          const wk = kageWeaknessLabel(actor.kageWeakness);
           events.push({
             beatIndex,
             actor: actor.side,
@@ -946,7 +1010,9 @@ export function resolveExchange(
             move,
             type: 'slip_ready',
             damage: 0,
-            bonusTags: isFeintStep ? ['페인트!', '분신술!'] : ['분신 ON! +2탄', '훅 관통 +2'],
+            bonusTags: isFeintStep
+              ? ['페인트!', `분신 x${actor.cloneStacks}/3`]
+              : [`분신 x${actor.cloneStacks}/3`, `약점:${wk}`],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -955,9 +1021,10 @@ export function resolveExchange(
             targetHpAfter: target.hp,
             actorAmmoAfter: actor.ammo,
             targetAmmoAfter: target.ammo,
-            cloneStacksAfter: 1,
+            cloneStacksAfter: actor.cloneStacks,
+            kageWeaknessAfter: actor.kageWeakness,
             wasFeint: isFeintStep,
-            summary: `${actor.name} 그림자 분신술! (단일 타격 시 연막 폭파 -2·카운터 / 훅 관통 +2!)`,
+            summary: `${actor.name} 그림자 분신술! (분신 ${actor.cloneStacks}/3 · 파훼 약점: ${wk}!)`,
           });
         } else if (move === 'shock_mine') {
           const secondTile =
@@ -1138,9 +1205,20 @@ export function resolveExchange(
       }
 
       const dist = Math.abs(actor.pos - target.pos);
+      const omegaSniperExt =
+        actor.spriteId === 'omega_mkx' && actor.omegaProtocol === 'sniper' ? 1 : 0;
       const effectiveMaxRange =
-        move === 'cross' && target.markStacks > 0 ? stats.maxRange + 1 : stats.maxRange;
-      const inRange = dist >= stats.minRange && dist <= effectiveMaxRange;
+        (move === 'cross' && target.markStacks > 0 ? stats.maxRange + 1 : stats.maxRange) +
+        omegaSniperExt;
+      // Valkyrie splash_missile: when bombTiles are locked, hits ONLY targets standing on a red bombing tile!
+      const isBombLocked = move === 'splash_missile' && (actor.bombTiles?.length ?? 0) > 0;
+      const inRange = isBombLocked
+        ? Boolean(actor.bombTiles?.includes(target.pos))
+        : dist >= stats.minRange && dist <= effectiveMaxRange;
+      if (move === 'splash_missile') {
+        actor.bombTiles = [];
+        actor.airborne = false;
+      }
 
       const ignoreCornerRecoil =
         stats.ignoreCornerRecoil || (isPlayer && move === 'cross' && effectiveGym.cross >= 3);
@@ -1163,8 +1241,9 @@ export function resolveExchange(
         actor.lastMove = move;
         if (isPlayer) playerComboHits = 0;
 
-        const whiffTags =
-          (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
+        const whiffTags = isBombLocked
+          ? ['🎯 폭격 회피!', '안전 칸 탈출!']
+          : (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
             ? [move === 'splash_missile' ? '미사일 사각지대!' : '저격 사각지대!', '빈틈']
             : cornerRecoil
               ? ['WHIFF!', '코너 반동·빈틈']
@@ -1220,8 +1299,11 @@ export function resolveExchange(
           targetAmmoAfter: target.ammo,
           iaidoChargeAfter: actor.iaidoCharge,
           deadshotAimAfter: actor.deadshotAim,
-          summary:
-            (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
+          bombTilesAfter: move === 'splash_missile' ? [] : undefined,
+          airborneAfter: move === 'splash_missile' ? false : undefined,
+          summary: isBombLocked
+            ? `${actor.name} 융단 폭격 빗나감! (안전 칸 탈출 성공!)`
+            : (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
               ? `${actor.name} ${stats.shortLabel} 불가! (1칸 초근접 사각지대 · 빈틈)`
               : relicRicochetHit
                 ? `${actor.name} 헛격발 → 🤠 유물 도탄 반사 2뎀 명중!`
@@ -1341,14 +1423,9 @@ export function resolveExchange(
         continue;
       }
 
-      // Case B0.55: Kage Shadow Clone — non-Hook single-target strikes detonate smoke log (-2 HP + Kage counter + retreat)!
-      if (isPlayer && (target.cloneStacks ?? 0) > 0 && move !== 'hook' && !stats.guardBreak) {
+      // Case B0.54: Valkyrie Airborne Hover — evades melee Hook/Upper in mid-air (shoot down with Jab/Cross!)
+      if (isPlayer && target.airborne && (move === 'hook' || move === 'upper')) {
         applyRecoil();
-        target.cloneStacks = 0;
-        target.counterReady = true;
-        shiftFighter(target, actor, -1);
-        actor.hp = Math.max(0, actor.hp - 2);
-        actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
         playerComboHits = 0;
@@ -1359,7 +1436,7 @@ export function resolveExchange(
           move,
           type: 'attack_dodged',
           damage: 0,
-          bonusTags: ['통나무 연막 폭파 -2!', '카운터 장전', '훅으로 관통!'],
+          bonusTags: ['🚀 공중 호버 회피!', '잽·라이트로 격추!'],
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -1368,32 +1445,45 @@ export function resolveExchange(
           targetHpAfter: target.hp,
           actorAmmoAfter: actor.ammo,
           targetAmmoAfter: target.ammo,
-          cloneStacksAfter: 0,
-          summary: `${target.name} 분신 연막 폭파!! ${actor.name} 반격 피해 -2 HP (훅으로 분신 관통!)`,
+          airborneAfter: true,
+          summary: `${target.name} 공중 호버로 근접 타격 회피! (잽·라이트로 격추하세요!)`,
         });
-        if (actor.hp <= 0) {
-          winner = target.side;
+        continue;
+      }
+
+      // Case B0.55: Kage Shadow Clones (0..3) — non-weakness hits sacrifice 1 clone to shield Kage (0 dmg)!
+      // Matching Kage's current random weakness shatters ALL clones with massive bonus damage!
+      if (isPlayer && (target.cloneStacks ?? 0) > 0) {
+        const wk = target.kageWeakness ?? 'hook';
+        const matchedWeakness = wk === 'counter' ? actor.counterReady : move === wk;
+        if (!matchedWeakness) {
+          applyRecoil();
+          target.cloneStacks = Math.max(0, (target.cloneStacks ?? 1) - 1);
+          actor.lastHitMove = null;
+          actor.lastMove = move;
+          playerComboHits = 0;
           events.push({
             beatIndex,
-            actor: target.side,
-            target: actor.side,
-            move: 'shadow_clone',
-            type: 'ko',
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'attack_dodged',
             damage: 0,
-            bonusTags: ['연막 반격 K.O.!'],
-            actorPosBefore: target.pos,
-            actorPosAfter: target.pos,
-            targetPosBefore: actor.pos,
-            targetPosAfter: actor.pos,
-            actorHpAfter: target.hp,
-            targetHpAfter: 0,
-            actorAmmoAfter: target.ammo,
-            targetAmmoAfter: actor.ammo,
-            summary: `${actor.name} 분신 연막 K.O.! ${target.name} 승리!`,
+            bonusTags: [`분신 대신 피격! (${target.cloneStacks}남음)`, `🎯약점: ${kageWeaknessLabel(wk)}!`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            cloneStacksAfter: target.cloneStacks,
+            kageWeaknessAfter: target.kageWeakness,
+            summary: `${target.name} 분신이 대신 맞고 소멸! (남은 분신 ${target.cloneStacks} · 약점: ${kageWeaknessLabel(wk)}!)`,
           });
-          break;
+          continue;
         }
-        continue;
       }
 
       // Case B0.6: Floyd Shoulder Roll deflects straight jab/cross completely & loads counter!
@@ -1537,6 +1627,17 @@ export function resolveExchange(
               target.markStacks = Math.max(0, target.markStacks - 1);
               dodgeTags.push('표식 정화 -1!');
             }
+            if (move === 'gatling_spin') {
+              const nextHeat = (actor.spinUp ?? 0) + 1;
+              if (nextHeat >= 3) {
+                actor.spinUp = 0;
+                actor.overheated = true;
+                actor.exposed = true;
+                dodgeTags.push('🔥 과열 유발! (방열 +3뎀)');
+              } else {
+                actor.spinUp = nextHeat;
+              }
+            }
 
             events.push({
               beatIndex,
@@ -1556,6 +1657,8 @@ export function resolveExchange(
               targetAmmoAfter: target.ammo,
               iaidoChargeAfter: actor.iaidoCharge,
               deadshotAimAfter: actor.deadshotAim,
+              spinUpAfter: move === 'gatling_spin' ? actor.spinUp : undefined,
+              overheatedAfter: move === 'gatling_spin' ? actor.overheated : undefined,
               summary: `${target.name} 위빙 회피 (+${slipAmmoGain}탄)! ${actor.name} 헛격발 → 카운터!`,
             });
             continue;
@@ -1771,12 +1874,54 @@ export function resolveExchange(
         bonusTags.push('실탄 격발!!');
       }
 
-      // League 4, 5, 6 boss attack bonuses!
-      if (isPlayer && move === 'hook' && (target.cloneStacks ?? 0) > 0) {
+      // League 4, 5, 6 boss attack & weakness bonuses!
+      let applyPostHitExposed = false;
+      if (isPlayer && (target.cloneStacks ?? 0) > 0) {
+        // Player matched Kage's random weakness -> SHATTER ALL CLONES for +2 per clone + Exposed (for next hit)!
+        const shatteredClones = target.cloneStacks ?? 0;
         target.cloneStacks = 0;
+        damage += shatteredClones * 2;
+        applyPostHitExposed = true;
+        target.kageWeakness = pickDifferent(KAGE_WEAKNESSES, target.kageWeakness, rng);
+        bonusTags.push(`🎯 약점 파훼! 분신x${shatteredClones} 전멸(+${shatteredClones * 2}·빈틈!)`);
+      }
+      // Kage Shadow Clones assist every Kage attack hit (+1 dmg per clone!)
+      if (!isPlayer && actor.spriteId === 'kage' && (actor.cloneStacks ?? 0) > 0) {
+        const assist = actor.cloneStacks ?? 0;
+        damage += assist;
+        bonusTags.push(`분신 합동 +${assist}!`);
+      }
+      // Valkyrie Shot Down from mid-air by Jab/Cross (+2 dmg & Exposed crash for next hit!)
+      if (isPlayer && target.airborne && (move === 'jab' || move === 'cross')) {
+        target.airborne = false;
+        target.bombTiles = [];
+        applyPostHitExposed = true;
         damage += 2;
-        target.exposed = true;
-        bonusTags.push('분신 관통 +2·빈틈!');
+        bonusTags.push('🎯 공중 격추! (+2·추락 빈틈!)');
+      }
+      // Brutus Overheated Cooling vulnerability (+3 dmg taken!)
+      if (isPlayer && target.spriteId === 'brutus' && target.overheated) {
+        damage += 3;
+        bonusTags.push('🔥 과열 방열 약점 +3!');
+      }
+      // Omega MK-X 3-Mode Protocol effects!
+      if (!isPlayer && actor.spriteId === 'omega_mkx' && actor.omegaProtocol === 'assault') {
+        damage += 1;
+        bonusTags.push('🔴 돌격 프로토콜 +1');
+      }
+      if (isPlayer && target.spriteId === 'omega_mkx') {
+        if (target.omegaProtocol === 'assault') {
+          damage += 1;
+          bonusTags.push('🔴 장갑 개방 +1');
+        } else if (target.omegaProtocol === 'sniper' && dist === 1) {
+          damage += 2;
+          applyPostHitExposed = true;
+          bonusTags.push('🔵 근접 시스템 오류 +2!');
+        }
+        if ((target.omegaOverloadTurns ?? 0) > 0) {
+          damage += 2;
+          bonusTags.push('🟣 방벽 과부하 +2!');
+        }
       }
       if (actor.spriteId === 'ragnar') {
         const berserk = Math.min(3, Math.floor((actor.maxHp - actor.hp) / 6));
@@ -1785,22 +1930,26 @@ export function resolveExchange(
           bonusTags.push(`피의 광폭 +${berserk}!`);
         }
       }
-      if (move === 'assassinate' && (target.markStacks > 0 || target.exposed)) {
-        damage += 3;
-        target.markStacks = 0;
-        bonusTags.push('그림자 암살 +3!');
-      }
       if (move === 'gatling_spin') {
         const sp = actor.spinUp ?? 0;
         if (sp > 0) {
-          damage += sp * 2;
-          bonusTags.push(`예열 Lv${sp} +${sp * 2}!`);
+          const spinBonus = Math.min(2, sp) * 2;
+          damage += spinBonus;
+          bonusTags.push(`열기 Lv${sp} +${spinBonus}!`);
         }
-        actor.spinUp = Math.min(2, sp + 1);
+        if (sp + 1 >= 3) {
+          actor.spinUp = 0;
+          actor.overheated = true;
+          actor.exposed = true;
+          bonusTags.push('🔥 과열! 다음 턴 방열(+3뎀)!');
+        } else {
+          actor.spinUp = sp + 1;
+        }
       }
       if (move === 'arc_bolt' && actor.shockTiles?.includes(target.pos)) {
-        damage += 1;
-        bonusTags.push('감전 증폭 +1!');
+        damage += 2;
+        if (target.ammo > 0) target.ammo = Math.max(0, target.ammo - 1);
+        bonusTags.push('⚡ 연쇄 번개 +2·탄-1!');
       }
       if (move === 'dual_iaido') {
         actor.iaidoCharge = Math.min(3, actor.iaidoCharge + 1);
@@ -2012,6 +2161,9 @@ export function resolveExchange(
           bonusTags.push('사신의 추격 +2탄');
         }
       }
+      if (applyPostHitExposed) {
+        target.exposed = true;
+      }
 
       // Guard, Persistent Shield & Spartan Reflect interaction
       let brokeGuard = false;
@@ -2038,6 +2190,10 @@ export function resolveExchange(
           if (isPlayer && effectiveGym.hook >= 3) {
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
             bonusTags.push('실드회수 +1탄');
+          }
+          if (isPlayer && target.spriteId === 'omega_mkx' && target.omegaProtocol === 'aegis') {
+            target.omegaOverloadTurns = 2;
+            bonusTags.push('🟣 시스템 과부하(2턴 +2뎀)!');
           }
           if (isPlayer && hasPerk(playerPerks, 'break_storm')) {
             actor.breakStormReady = true;
@@ -2090,6 +2246,10 @@ export function resolveExchange(
           if (isPlayer && effectiveGym.hook >= 3) {
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
             bonusTags.push('실드회수 +1탄');
+          }
+          if (isPlayer && target.spriteId === 'omega_mkx' && target.omegaProtocol === 'aegis') {
+            target.omegaOverloadTurns = 2;
+            bonusTags.push('🟣 시스템 과부하(2턴 +2뎀)!');
           }
           if (isPlayer && hasPerk(playerPerks, 'break_storm')) {
             actor.breakStormReady = true;
@@ -2329,7 +2489,11 @@ export function resolveExchange(
         iaidoChargeAfter: actor.spriteId === 'musashi' ? actor.iaidoCharge : target.iaidoCharge,
         deadshotAimAfter: actor.spriteId === 'deadshot' ? actor.deadshotAim : target.deadshotAim,
         spinUpAfter: actor.spriteId === 'brutus' ? actor.spinUp : target.spinUp,
+        overheatedAfter: actor.spriteId === 'brutus' ? actor.overheated : target.overheated,
         cloneStacksAfter: target.cloneStacks,
+        kageWeaknessAfter: target.spriteId === 'kage' ? target.kageWeakness : actor.kageWeakness,
+        bombTilesAfter: actor.spriteId === 'valkyrie' ? actor.bombTiles : target.bombTiles,
+        airborneAfter: actor.spriteId === 'valkyrie' ? actor.airborne : target.airborne,
         isLucky: isLuckyEvent,
         cutInText: move === 'magnum_barrage' && beatIndex > 0 ? undefined : stats.cutInText,
         cutInColor: stats.cutInColor,
@@ -2860,6 +3024,37 @@ export function resolveExchange(
   enemy.exposed = false;
   enemy.lastHitMove = null;
   enemy.lastMove = null;
+
+  // End-of-turn rotating boss mechanics for next turn's planning UI!
+  if (!winner) {
+    if (enemy.spriteId === 'kage') {
+      enemy.kageWeakness = pickDifferent(KAGE_WEAKNESSES, enemy.kageWeakness, rng);
+    }
+    if (enemy.spriteId === 'brutus' && enemy.overheated && initialEnemy.overheated) {
+      // Cooling turn completed -> reset heat back to 0!
+      enemy.overheated = false;
+      enemy.spinUp = 0;
+    }
+    if (enemy.spriteId === 'mirror09') {
+      const attackMoves: MoveId[] = ['jab', 'cross', 'upper', 'hook'];
+      enemy.hackedMove = pickDifferent(attackMoves, enemy.hackedMove, rng);
+    }
+    if (enemy.spriteId === 'omega_mkx') {
+      if ((enemy.omegaOverloadTurns ?? 0) > 0) {
+        enemy.omegaOverloadTurns = Math.max(0, (enemy.omegaOverloadTurns ?? 0) - 1);
+      }
+      const nextProto: Record<'assault' | 'sniper' | 'aegis', 'assault' | 'sniper' | 'aegis'> = {
+        assault: 'sniper',
+        sniper: 'aegis',
+        aegis: 'assault',
+      };
+      enemy.omegaProtocol = nextProto[enemy.omegaProtocol ?? 'assault'];
+      if (enemy.omegaProtocol === 'aegis') {
+        enemy.shield = Math.min(3, enemy.shield + 2);
+        enemy.shieldReflect = true;
+      }
+    }
+  }
 
   return {
     events,

@@ -1097,25 +1097,38 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(jabMonk?.bonusTags).toContain('금강불괴! (0뎀·껍질 해제)');
     expect(hookMonk?.damage).toBeGreaterThan(0);
 
-    // 2. Kage starts with Shadow Clone: Jab detonates smoke bomb (-2 HP + Kage counter), while Hook pierces (+2 & Exposed)!
+    // 2. Kage 3-stack Shadow Clones: assist dmg (+clones), non-weakness body-shield (0 dmg, -1 clone), weakness shatters ALL clones!
     const p2 = createPlayer();
     const kage = createEnemy(MARTIAL_ENEMIES[3]);
     expect(kage.cloneStacks).toBe(1);
+    kage.cloneStacks = 2;
+    kage.kageWeakness = 'hook';
     p2.pos = 2;
     kage.pos = 4;
     const resKage = resolveExchange(
       p2,
       kage,
       ['jab', 'step_in', 'hook'],
-      ['guard', 'shadow_clone', 'guard'],
+      ['shuriken_burst', 'shadow_clone', 'guard'],
       [],
       undefined,
       () => 0.1,
     );
-    const kageDodge = resKage.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
-    expect(kageDodge?.type).toBe('attack_dodged');
-    expect(kageDodge?.bonusTags).toContain('통나무 연막 폭파 -2!');
-    expect(kageDodge?.actorHpAfter).toBe(p2.hp - 2);
+    // B1: shuriken_burst (speed 4) hits FIRST with 2 clones (2 + 2 = 4 dmg), then Jab (speed 3) hits a clone (0 dmg, 2 -> 1)!
+    const kageBodyShield = resKage.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    const kageShuriken = resKage.events.find((e) => e.beatIndex === 0 && e.move === 'shuriken_burst');
+    expect(kageBodyShield?.type).toBe('attack_dodged');
+    expect(kageBodyShield?.bonusTags[0]).toContain('분신 대신 피격!');
+    expect(kageBodyShield?.targetHpAfter).toBe(kage.hp);
+    expect(kageBodyShield?.cloneStacksAfter).toBe(1);
+    expect(kageShuriken?.damage).toBe(4); // 2 base + 2 clones assist!
+    // B2: Kage uses shadow_clone (1 -> 2 clones) and steps back; player steps in (dist = 2)
+    // B3: Player Hook matches weakness ('hook') -> shatters ALL 2 clones (+4 bonus dmg!) and breaks guard!
+    const kageShatter = resKage.events.find((e) => e.beatIndex === 2 && e.actor === 'player');
+    expect(kageShatter?.type).toBe('guard_break');
+    expect(kageShatter?.bonusTags.some((t) => t.includes('약점 파훼'))).toBe(true);
+    expect(kageShatter?.cloneStacksAfter).toBe(0);
+    expect(resKage.enemy.kageWeakness).not.toBe('hook');
 
     // 2b. Lu Bu Soul Rebirth: first time HP hits 0, spirit rises & revives him at 80% HP + enraged!
     const pLubu = createPlayer();
@@ -1282,5 +1295,163 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       result: activeBackstepRes,
     });
     expect(activeClip?.kind).toBe('dodge_counter');
+  });
+
+  it('League 5 Cyber overhaul: Brutus overheat, Tesla arc chain, Mirror-09 EMP lock, Valkyrie hover/bombs, Omega 3-mode protocol', () => {
+    // 1. Brutus 3rd gatling_spin triggers Overheat (+3 dmg taken on cooling turn!)
+    const pB = createPlayer();
+    const brutus = createEnemy(CYBER_ENEMIES[0]);
+    pB.pos = 2;
+    brutus.pos = 4;
+    brutus.spinUp = 2;
+    const resOverheat = resolveExchange(
+      pB,
+      brutus,
+      ['slip', 'jab', 'backstep'],
+      ['gatling_spin', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    expect(resOverheat.enemy.overheated).toBe(true);
+    expect(resOverheat.enemy.spinUp).toBe(0);
+    // Next turn while overheated: Jab deals base 2 + 3 overheat = 5 dmg!
+    const pB2 = createPlayer();
+    pB2.pos = 2;
+    const brutusHot = { ...resOverheat.enemy, pos: 4 };
+    const resCool = resolveExchange(
+      pB2,
+      brutusHot,
+      ['jab', 'backstep', 'backstep'],
+      ['backstep', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const hotJab = resCool.events.find((e) => e.actor === 'player' && e.move === 'jab');
+    expect(hotJab?.bonusTags).toContain('🔥 과열 방열 약점 +3!');
+    expect(hotJab?.damage).toBe(5);
+    expect(resCool.enemy.overheated).toBe(false);
+
+    // 2. Tesla Arc Chain: arc_bolt hitting player on shockTiles deals +2 dmg & drains 1 ammo!
+    const pT = createPlayer();
+    const tesla = createEnemy(CYBER_ENEMIES[1]);
+    pT.pos = 2;
+    pT.ammo = 4;
+    tesla.pos = 5;
+    tesla.shockTiles = [2, 3];
+    const resTeslaChain = resolveExchange(
+      pT,
+      tesla,
+      ['jab', 'backstep', 'backstep'],
+      ['arc_bolt', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const arcHit = resTeslaChain.events.find((e) => e.move === 'arc_bolt');
+    expect(arcHit?.bonusTags).toContain('⚡ 연쇄 번개 +2·탄-1!');
+    expect(arcHit?.damage).toBe(5); // 3 base + 2 arc chain!
+
+    // 3. Mirror-09 EMP Lock: starts with a hackedMove and rotates to a DIFFERENT attack button end of turn!
+    const pM = createPlayer();
+    const mirror = createEnemy(CYBER_ENEMIES[2]);
+    const initialLock = mirror.hackedMove;
+    expect(['jab', 'cross', 'hook', 'upper']).toContain(initialLock);
+    const resMirror = resolveExchange(
+      pM,
+      mirror,
+      ['backstep', 'backstep', 'backstep'],
+      ['backstep', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.2,
+    );
+    expect(['jab', 'cross', 'hook', 'upper']).toContain(resMirror.enemy.hackedMove);
+    expect(resMirror.enemy.hackedMove).not.toBe(initialLock);
+
+    // 4. Valkyrie Hover (evades Hook, shot down by Jab for +2!) + Red Bombing Tiles (stepping off dodges splash_missile!)
+    const pV = createPlayer();
+    const valk = createEnemy(CYBER_ENEMIES[3]);
+    pV.pos = 3;
+    valk.pos = 4;
+    const resValk = resolveExchange(
+      pV,
+      valk,
+      ['hook', 'jab', 'backstep'],
+      ['booster_jump', 'guard', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    // B1: booster_jump lifts Valkyrie airborne (4->5, dist=2) & places bombTiles; Hook swings in range -> evaded in mid-air!
+    const hookAir = resValk.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    expect(hookAir?.type).toBe('attack_dodged');
+    expect(hookAir?.bonusTags).toContain('🚀 공중 호버 회피!');
+    // B2: Jab shoots down airborne Valkyrie (+2 dmg & Exposed & grounded)!
+    const jabDown = resValk.events.find((e) => e.beatIndex === 1 && e.actor === 'player');
+    expect(jabDown?.type).toBe('attack_hit');
+    expect(jabDown?.bonusTags).toContain('🎯 공중 격추! (+2·추락 빈틈!)');
+    expect(jabDown?.airborneAfter).toBe(false);
+
+    // 4b. Stepping off Valkyrie's red bombing tiles completely dodges splash_missile!
+    const pV2 = createPlayer();
+    const valk2 = createEnemy(CYBER_ENEMIES[3]);
+    pV2.pos = 2;
+    valk2.pos = 5;
+    const resBomb = resolveExchange(
+      pV2,
+      valk2,
+      ['guard', 'backstep', 'backstep'],
+      ['booster_jump', 'splash_missile', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const missileEv = resBomb.events.find((e) => e.beatIndex === 1 && e.move === 'splash_missile');
+    expect(missileEv?.type).toBe('attack_whiff');
+    expect(missileEv?.bonusTags).toContain('🎯 폭격 회피!');
+
+    // 5. Omega MK-X 3-Mode Protocol: Sniper dist-1 error (+2), Aegis Hook Overload (+2 for 2 turns), and rotation!
+    const pO = createPlayer();
+    const omega = createEnemy(CYBER_ENEMIES[4]);
+    expect(omega.omegaProtocol).toBe('assault');
+    omega.omegaProtocol = 'sniper';
+    pO.pos = 3;
+    omega.pos = 4; // dist 1!
+    const resOmegaSniper = resolveExchange(
+      pO,
+      omega,
+      ['jab', 'backstep', 'backstep'],
+      ['backstep', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const sniperErrJab = resOmegaSniper.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    expect(sniperErrJab?.bonusTags).toContain('🔵 근접 시스템 오류 +2!');
+    expect(sniperErrJab?.damage).toBe(4); // 2 base + 2 system error!
+    expect(resOmegaSniper.enemy.omegaProtocol).toBe('aegis');
+    expect(resOmegaSniper.enemy.shield).toBe(2);
+    expect(resOmegaSniper.enemy.shieldReflect).toBe(true);
+
+    // Next turn in Aegis: Hook shatters shield -> triggers omegaOverloadTurns = 2!
+    const pO2 = createPlayer();
+    pO2.pos = 2;
+    const omegaAegis = { ...resOmegaSniper.enemy, pos: 4 };
+    const resOmegaAegis = resolveExchange(
+      pO2,
+      omegaAegis,
+      ['hook', 'jab', 'backstep'],
+      ['guard', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const aegisHook = resOmegaAegis.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    expect(aegisHook?.type).toBe('guard_break');
+    expect(aegisHook?.bonusTags).toContain('🟣 시스템 과부하(2턴 +2뎀)!');
+    expect(resOmegaAegis.enemy.omegaOverloadTurns).toBe(1); // 2 set on beat 0, decremented by 1 at end of turn -> 1 left!
+    expect(resOmegaAegis.enemy.omegaProtocol).toBe('assault');
   });
 });

@@ -13,6 +13,7 @@ import {
   createEnemy,
   createPlayer,
   detectPlannedCombos,
+  kageWeaknessLabel,
   projectAmmoTimeline,
   resolveExchange,
 } from './game/engine';
@@ -219,19 +220,19 @@ function shortRoundTip(arch: EnemyArchetype): string {
     case 'ragnar':
       return 'R18 라그나르 · 잃은 HP 6마다 공격력 +1 광폭화! 후반 전에 한 방에 컷!';
     case 'kage':
-      return 'R19 카게 · 개막 분신 ON! 단일타격은 연막반격(-2·카운터) → 훅으로 분신 관통(+2·빈틈)!';
+      return 'R19 카게 · 분신 최대 3스택(피격+스택·대신맞기)! 실시간 랜덤 약점(잽/라이트/훅/어퍼/카운터)으로 일괄 파괴!';
     case 'lubu':
       return 'R20 여포 · 최초 KO 시 영혼 강림 → HP 80% 무쌍 부활!! 2P 관통 난무는 위빙 카운터!';
     case 'brutus':
-      return 'R21 개틀링 브루투스 · 미니건 예열 2→4→6뎀! 넉백·훅으로 예열 0 리셋!';
+      return 'R21 개틀링 브루투스 · 미니건 열기 0→3(2→4→6뎀) 후 1턴 과열 냉각(+3뎀 찬스)! 훅/넉백 리셋 OR 과열 극딜!';
     case 'tesla':
-      return 'R22 테슬라 쇼커 · 링 2칸 전기 지뢰(박자 종료 -2 HP)! 이동·반동으로 회피!';
+      return 'R22 테슬라 쇼커 · 링 2칸 전기 지뢰(-2 HP) + 감전 칸 위 아크 볼트 연쇄(+2뎀·탄-1)! 안전 칸 이동!';
     case 'mirror09':
-      return 'R23 미러-09 · 직전 턴 내 3박자 패턴 그대로 복사! 함정 깔고 역카운터!';
+      return 'R23 미러-09 · 내 직전 2박자 복사(공개) + 매 턴 공격 버튼 1개 🔒EMP 잠금! 남은 무기로 역설계!';
     case 'valkyrie':
-      return 'R24 발키리 바주카 · 위빙 불가 미사일(2~5칸)! 1칸 초근접 사각지대 침투!';
+      return 'R24 발키리 · 공중 호버(근접 회피→잽·라이트 격추+2!) + 링 2칸 🎯폭격 예고 → 빨간 칸 벗어나면 미사일 완전 회피!';
     case 'omega_mkx':
-      return 'R25 오메가 MK-X · 4무기 복싱 콤보 시너지! 잽 표식 직후 위빙으로 차단!';
+      return 'R25 오메가 MK-X · 매 턴 3모드 전환! 🔴돌격(+1/+1) · 🔵저격(1칸 오류+2) · 🟣방벽(훅파쇄→2턴 과부하+2)!';
     case 'reaper':
       return 'R26 리퍼 데드아이 · 표식 2중첩 시 선고 즉사 처형! 위빙 성공 시 표식 1정화!';
     case 'ares':
@@ -509,6 +510,13 @@ class GungloveApp {
   private queueMove(moveId: MoveId): void {
     if (this.state.mode !== 'playing') return;
     if (this.state.playerPlan.length >= 3) return;
+    if (this.state.enemy.hackedMove === moveId) {
+      sfx.unlock();
+      sfx.playClick();
+      this.state.logLine = `🔒 EMP 해킹! 이번 턴 [${MOVES[moveId].name}] 사용 불가 — 다른 기술로 대응하세요!`;
+      this.renderUI();
+      return;
+    }
     if (
       !canAffordMoveAt(
         this.state.player.ammo,
@@ -566,8 +574,13 @@ class GungloveApp {
       if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
       if (ev.deadshotAimAfter !== undefined) simEnemy.deadshotAim = ev.deadshotAimAfter;
       if (ev.spinUpAfter !== undefined) simEnemy.spinUp = ev.spinUpAfter;
+      if (ev.overheatedAfter !== undefined) simEnemy.overheated = ev.overheatedAfter;
       if (ev.cloneStacksAfter !== undefined) simEnemy.cloneStacks = ev.cloneStacksAfter;
+      if (ev.kageWeaknessAfter !== undefined) simEnemy.kageWeakness = ev.kageWeaknessAfter;
       if (ev.shockTilesAfter !== undefined) simEnemy.shockTiles = [...ev.shockTilesAfter];
+      if (ev.bombTilesAfter !== undefined) simEnemy.bombTiles = [...ev.bombTilesAfter];
+      if (ev.airborneAfter !== undefined) simEnemy.airborne = ev.airborneAfter;
+      if (ev.omegaProtocolAfter !== undefined) simEnemy.omegaProtocol = ev.omegaProtocolAfter;
       if (ev.chronosPhaseAfter !== undefined) simEnemy.chronosPhase = ev.chronosPhaseAfter;
       if (ev.bonusTags.some((t) => t.includes('금강불괴'))) simEnemy.goldenBodyReady = false;
     } else {
@@ -593,8 +606,13 @@ class GungloveApp {
       if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
       if (ev.deadshotAimAfter !== undefined) simEnemy.deadshotAim = ev.deadshotAimAfter;
       if (ev.spinUpAfter !== undefined) simEnemy.spinUp = ev.spinUpAfter;
+      if (ev.overheatedAfter !== undefined) simEnemy.overheated = ev.overheatedAfter;
       if (ev.cloneStacksAfter !== undefined) simEnemy.cloneStacks = ev.cloneStacksAfter;
+      if (ev.kageWeaknessAfter !== undefined) simEnemy.kageWeakness = ev.kageWeaknessAfter;
       if (ev.shockTilesAfter !== undefined) simEnemy.shockTiles = [...ev.shockTilesAfter];
+      if (ev.bombTilesAfter !== undefined) simEnemy.bombTiles = [...ev.bombTilesAfter];
+      if (ev.airborneAfter !== undefined) simEnemy.airborne = ev.airborneAfter;
+      if (ev.omegaProtocolAfter !== undefined) simEnemy.omegaProtocol = ev.omegaProtocolAfter;
       if (ev.chronosPhaseAfter !== undefined) simEnemy.chronosPhase = ev.chronosPhaseAfter;
       if (ev.type === 'phase_shift') {
         simEnemy.enraged = true;
@@ -1330,7 +1348,9 @@ class GungloveApp {
       return `${shieldPrefix}🔥 피의 광폭 +${berserk}뎀 · 원턴 컷 필수! · 파악 ${seen}종`;
     }
     if (e.spriteId === 'kage') {
-      return `${shieldPrefix}${(e.cloneStacks ?? 0) > 0 ? '👤 분신 ON(단일타격 -2폭파 / 훅관통+2!)' : '분신 해제'} · 수리검표식→7뎀암살 · 파악 ${seen}종`;
+      const stacks = e.cloneStacks ?? 0;
+      const wk = kageWeaknessLabel(e.kageWeakness);
+      return `${shieldPrefix}${stacks > 0 ? `👤 분신 x${stacks}/3 (+${stacks}뎀·대신피격) · 🎯약점: ${wk}!` : `분신 0/3 (재소환 경계!) · 약점: ${wk}`} · 파악 ${seen}종`;
     }
     if (e.spriteId === 'lubu') {
       return e.lubuRevived
@@ -1338,22 +1358,32 @@ class GungloveApp {
         : `${shieldPrefix}💀 영혼 부활 대기(최초 KO 시 HP 80% 부활!) · 방천화극 1~4칸 · 파악 ${seen}종`;
     }
     if (e.spriteId === 'brutus') {
-      return `${shieldPrefix}🔥 미니건 예열 Lv${e.spinUp ?? 0}/2(훅·넉백 초기화!) · 파악 ${seen}종`;
+      return e.overheated
+        ? `${shieldPrefix}🌡️ 과열 냉각 턴! (피격 +3뎀 극딜 찬스!!) · 파악 ${seen}종`
+        : `${shieldPrefix}🔥 미니건 열기 Lv${e.spinUp ?? 0}/2 (3스택 과열 · 훅/넉백 초기화!) · 파악 ${seen}종`;
     }
     if (e.spriteId === 'tesla') {
-      const tiles = e.shockTiles?.length ? `⚡감전 ${e.shockTiles.map((t) => t + 1).join('·')}칸!` : '감전 장판 주의';
+      const tiles = e.shockTiles?.length ? `⚡감전 ${e.shockTiles.map((t) => t + 1).join('·')}칸!(아크체인+2·탄-1)` : '감전 장판 주의';
       return `${shieldPrefix}${tiles} · 파악 ${seen}종`;
     }
     if (e.spriteId === 'mirror09') {
-      return `${shieldPrefix}🪞 직전 턴 플레이어 3박자 복사! · 파악 ${seen}종`;
+      const lockTxt = e.hackedMove ? `🔒EMP 잠금: ${MOVES[e.hackedMove].name}` : 'EMP 대기';
+      return `${shieldPrefix}🪞 2박자 복사(공개) · ${lockTxt} · 파악 ${seen}종`;
     }
     if (e.spriteId === 'valkyrie') {
-      return `${shieldPrefix}🚀 위빙불가 미사일(2~5칸) → 1칸 사각지대! · 파악 ${seen}종`;
+      const airTxt = e.airborne ? '🚀공중호버(근접X·잽/라이트 격추+2!)' : '지상 대기';
+      const bombTxt = e.bombTiles?.length ? ` · 🎯폭격 ${e.bombTiles.map((t) => t + 1).join('·')}칸 이탈!` : '';
+      return `${shieldPrefix}${airTxt}${bombTxt} · 파악 ${seen}종`;
     }
     if (e.spriteId === 'omega_mkx') {
-      return e.enraged
-        ? `${shieldPrefix}⚡ 풀 아스널 오버드라이브(+1·관통!)`
-        : `${shieldPrefix}4무기 복싱 콤보 시너지 · 파악 ${seen}종`;
+      const protoTxt =
+        e.omegaProtocol === 'assault'
+          ? '🔴돌격(+1딜/+1피격)'
+          : e.omegaProtocol === 'sniper'
+            ? '🔵저격(사거리+1·1칸오류+2!)'
+            : '🟣방벽(반사실드2·훅파쇄 과부하!)';
+      const ovTxt = (e.omegaOverloadTurns ?? 0) > 0 ? ` · ⚡과부하+2(${e.omegaOverloadTurns}턴)` : '';
+      return `${shieldPrefix}${protoTxt}${ovTxt}${e.enraged ? ' · 각성+1' : ''} · 파악 ${seen}종`;
     }
     if (e.spriteId === 'reaper') {
       return `${shieldPrefix}💀 내 표식 ${this.state.player.markStacks}/2(2중첩 처형! 위빙 정화) · 파악 ${seen}종`;
@@ -1789,7 +1819,9 @@ class GungloveApp {
 
       const renderAttackBtn = (moveId: MoveId) => {
         const st = getEffectiveMoveStats(moveId, s.perks, true, s.relics);
+        const isEmpLocked = s.enemy.hackedMove === moveId;
         const affordable =
+          !isEmpLocked &&
           s.mode === 'playing' &&
           s.playerPlan.length < 3 &&
           canAffordMoveAt(s.player.ammo, s.player.maxAmmo, s.playerPlan, moveId, s.enemyPlan, effGym);
@@ -1813,6 +1845,12 @@ class GungloveApp {
         });
         const accPct = Math.round(accPreview.chance * 100);
         const accCls = accPct >= 100 ? 'acc-100' : accPct >= 85 ? 'acc-hi' : accPct <= 60 ? 'acc-low' : 'acc-mid';
+        const isKageWeak =
+          s.enemy.spriteId === 'kage' &&
+          (s.enemy.cloneStacks ?? 0) > 0 &&
+          s.enemy.kageWeakness === moveId;
+        const isValkyrieAntiAir =
+          Boolean(s.enemy.airborne) && (moveId === 'jab' || moveId === 'cross');
         const comboHint =
           plannedAttackStreak >= 2
             ? '🔥3타!'
@@ -1825,15 +1863,23 @@ class GungloveApp {
                   : prevQueued === 'hook' && moveId === 'upper'
                     ? '바디+2'
                     : null;
-        const trait =
-          comboHint ??
-          (adaptLv > 0
-            ? `학습Lv${adaptLv}`
-            : moveId === 'hook' && s.enemy.shield > 0
-              ? `실드x${s.enemy.shield}파쇄!`
-              : rangeText);
-        const hookHotCls =
-          (moveId === 'hook' && s.enemy.shield > 0) || comboHint ? 'hook-hot' : '';
+        const trait = isEmpLocked
+          ? '🔒EMP 잠김'
+          : isKageWeak
+            ? '🎯분신약점!'
+            : isValkyrieAntiAir
+              ? '🚀격추+2!'
+              : comboHint ??
+                (adaptLv > 0
+                  ? `학습Lv${adaptLv}`
+                  : moveId === 'hook' && s.enemy.shield > 0
+                    ? `실드x${s.enemy.shield}파쇄!`
+                    : rangeText);
+        const hookHotCls = isEmpLocked
+          ? 'emp-locked'
+          : (moveId === 'hook' && s.enemy.shield > 0) || comboHint || isKageWeak || isValkyrieAntiAir
+            ? 'hook-hot'
+            : '';
         const markedForNext = s.enemy.markStacks > 0 || s.playerPlan.includes('jab');
         const sp = getPlannedSpeed(moveId, prevQueued, markedForNext);
         const ord = nextSlotIdx < 3 ? getTurnOrderBadge(sp.speed, nextEnemyBeat, nextIsRev) : null;
@@ -1846,15 +1892,14 @@ class GungloveApp {
                 <div class="move-name" style="color:${st.accent}">${st.name}</div>
               </div>
               <div class="move-badges">
-                <span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span>
-                <span class="move-cost">-${st.ammoCost}탄</span>
+                ${isEmpLocked ? `<span class="move-cost emp-badge">🔒EMP</span>` : `<span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span><span class="move-cost">-${st.ammoCost}탄</span>`}
               </div>
             </div>
             <div class="move-chips">
-              ${ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : ''}
+              ${!isEmpLocked && ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : ''}
               <span class="stat-chip dmg">${st.damage}뎀</span>
               <span class="stat-chip acc ${accCls}">${accPct}%</span>
-              <span class="stat-chip ${comboHint ? 'combo-hot-chip' : ''}" style="${adaptLv > 0 && !comboHint ? 'color:#f87171;border-color:#991b1b' : ''}">${trait}</span>
+              <span class="stat-chip ${comboHint || isKageWeak || isValkyrieAntiAir ? 'combo-hot-chip' : isEmpLocked ? 'emp-chip' : ''}" style="${adaptLv > 0 && !comboHint && !isEmpLocked ? 'color:#f87171;border-color:#991b1b' : ''}">${trait}</span>
             </div>
           </button>
         `;
