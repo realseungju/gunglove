@@ -36,6 +36,7 @@ import {
 import {
   awardLeagueClearPoints,
   createDefaultGymMeta,
+  getCheckpointStarterPerkCount,
   getEffectiveGymLevels,
   getPlayerAttackAccuracy,
   purchaseGymUpgrade,
@@ -1698,8 +1699,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const trapped = resJTrap.events.find((ev) => ev.beatIndex === 0 && ev.actor === 'player');
     expect(trapped?.bonusTags).toContain('🃏 조커 트랩 발동!');
     expect(trapped?.actorAmmoAfter).toBe(0);
-    const backfire = resJTrap.events.find((ev) => ev.beatIndex === 1 && ev.bonusTags.includes('🃏 조커 역폭발 -4!'));
-    expect(backfire?.damage).toBe(4);
+    const backfire = resJTrap.events.find((ev) => ev.beatIndex === 1 && ev.bonusTags.includes('🃏 조커 역폭발 -3!'));
+    expect(backfire?.damage).toBe(3);
 
     // 2. R50 Magnum Emperor: close-range Hook interrupts emperor_decree for -6 backfire & 0 ammo!
     const pE = createPlayer();
@@ -1790,5 +1791,10 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
         if (res.winner) break;
       }
     }
+
+    // Verify high-floor checkpoint starter draft counts
+    expect(getCheckpointStarterPerkCount(31)).toBe(0);
+    expect(getCheckpointStarterPerkCount(41)).toBe(2);
+    expect(getCheckpointStarterPerkCount(61)).toBe(3);
   });
 });

@@ -49,6 +49,26 @@ class SoundEngine {
     this.playBell(ctx, 2, 0.16);
   }
 
+  public playOverdriveActivate(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((hz, i) => {
+      const start = now + i * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(hz, start);
+      gain.gain.setValueAtTime(0.12, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.18);
+    });
+    this.playSubPunch(ctx, 180, 55, 0.24, 0.35);
+  }
+
   public playVictoryFanfare(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -227,7 +247,11 @@ class SoundEngine {
     }
 
     if (ev.type === 'slip_ready') {
-      this.playStep(ctx);
+      if (ev.move === 'joker_trap') {
+        this.playGlitchHack(ctx, 1120);
+      } else {
+        this.playSlipReady(ctx);
+      }
       return;
     }
     if (ev.type === 'slip_whiff') {
@@ -245,8 +269,20 @@ class SoundEngine {
       this.playWhiff(ctx);
       return;
     }
-    if (ev.type === 'guard_up' || ev.type === 'move_step') {
-      this.playStep(ctx);
+    if (ev.type === 'guard_up') {
+      if (ev.move === 'stealth_hack' || ev.move === 'rule_rewrite') {
+        this.playGlitchHack(ctx, ev.move === 'stealth_hack' ? 1480 : 960);
+      } else {
+        this.playGuardUp(ctx);
+      }
+      return;
+    }
+    if (ev.type === 'move_step') {
+      const movedForward =
+        ev.actor === 'player'
+          ? ev.actorPosAfter > ev.actorPosBefore
+          : ev.actorPosAfter < ev.actorPosBefore;
+      this.playStep(ctx, movedForward);
       return;
     }
 
@@ -257,23 +293,47 @@ class SoundEngine {
       return;
     }
 
-    // Gunfire + genre boss weapon acoustic layers (ALL 30 bosses covered + fallback!)
+    // Gunfire + genre boss weapon acoustic layers (ALL 37 bosses covered + fallback!)
     if (
       ev.move === 'parthian_shot' ||
       ev.move === 'horse_volley' ||
-      ev.move === 'shuriken_burst'
+      ev.move === 'shuriken_burst' ||
+      ev.move === 'card_trick'
     ) {
-      // Crisp bowstring / throwing blade zip + impact thud!
+      // Crisp bowstring / throwing blade / razor playing card zip + impact thud!
       this.playBowTwang(ctx);
       this.playBulletZip(ctx);
       this.playSubPunch(ctx, 180, 58, 0.12, 0.28);
     } else if (
       ev.move === 'shock_mine' ||
-      ev.move === 'arc_bolt'
+      ev.move === 'arc_bolt' ||
+      ev.move === 'malware_spike'
     ) {
-      // High-voltage Tesla electric arc crackle!
+      // High-voltage Tesla electric arc / Zero-Day cyber data spike!
+      if (ev.move === 'malware_spike') this.playGlitchHack(ctx, 1620);
       this.playElectricZap(ctx);
       this.playSubPunch(ctx, 210, 48, 0.18, 0.34);
+    } else if (ev.move === 'harpoon_pull' || ev.move === 'tidal_wave') {
+      // Deep-sea harpoon winch / crashing abyssal tsunami roar!
+      this.playNoiseBurst(ctx, ev.move === 'tidal_wave' ? 0.34 : 0.16, 1600, 0.44, 0, 'bandpass');
+      this.playSubPunch(ctx, 145, 32, 0.28, 0.46);
+    } else if (ev.move === 'solar_flare' || ev.move === 'phoenix_dive') {
+      // Blazing Prometheus sun-pillar ignition & meteor slam!
+      this.playShotgun(ctx);
+      this.playNoiseBurst(ctx, 0.26, 2600, 0.36, 0.03, 'bandpass');
+    } else if (
+      ev.move === 'golden_cylinder' ||
+      ev.move === 'emperor_decree' ||
+      ev.move === 'omega_genesis'
+    ) {
+      // Imperial golden magnum thunder / Cosmic creator genesis beam!
+      this.playSniper(ctx);
+      this.playShotgun(ctx);
+      this.playBell(ctx, 1, 0.12);
+    } else if (ev.move === 'asura_wrath' || ev.move === 'asura_palm') {
+      // Six-armed flurry punch impacts!
+      this.playSmg(ctx);
+      this.playSubPunch(ctx, 175, 36, 0.24, 0.42);
     } else if (
       ev.move === 'iaido_slash' ||
       ev.move === 'iaido_cleave' ||
@@ -365,7 +425,7 @@ class SoundEngine {
       this.playSubPunch(ctx, 180, 50, 0.16, 0.34);
     }
 
-    if (ev.isLucky) {
+    if (ev.isLucky || ev.bonusTags.some((t) => t.includes('스캔 크래시') || t.includes('OVERDRIVE'))) {
       this.playCounterDing(ctx);
     }
 
@@ -396,7 +456,7 @@ class SoundEngine {
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.32));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.78));
     }
 
     const src = ctx.createBufferSource();
@@ -420,8 +480,9 @@ class SoundEngine {
     endHz: number,
     duration: number,
     vol: number,
+    delay = 0,
   ): void {
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
@@ -449,7 +510,7 @@ class SoundEngine {
   private playSmg(ctx: AudioContext): void {
     [0, 0.055, 0.11].forEach((d) => {
       this.playNoiseBurst(ctx, 0.055, 2500, 0.24, d);
-      this.playSubPunch(ctx, 195, 72, 0.06, 0.18);
+      this.playSubPunch(ctx, 195, 72, 0.06, 0.18, d);
     });
   }
 
@@ -556,8 +617,73 @@ class SoundEngine {
     osc.stop(now + 0.065);
   }
 
-  private playStep(ctx: AudioContext): void {
-    this.playNoiseBurst(ctx, 0.05, 520, 0.14);
+  private playStep(ctx: AudioContext, forward = true): void {
+    // Crisp boxing shoe scuff on ring canvas + clear boot tap (audible on phone speakers!)
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, 0.09, forward ? 1750 : 1350, 0.34, 0, 'bandpass');
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(forward ? 310 : 240, now);
+    osc.frequency.exponentialRampToValueAtTime(forward ? 120 : 95, now + 0.085);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  private playGuardUp(ctx: AudioContext): void {
+    // Crisp metallic shield raise clank!
+    const now = ctx.currentTime;
+    [
+      [540, 860, 0.22, 0],
+      [1480, 1120, 0.12, 0.02],
+    ].forEach(([startHz, endHz, vol, delay]) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(startHz, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(endHz, now + delay + 0.12);
+      gain.gain.setValueAtTime(vol, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.13);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.14);
+    });
+    this.playNoiseBurst(ctx, 0.07, 2200, 0.22, 0, 'bandpass');
+  }
+
+  private playSlipReady(ctx: AudioContext): void {
+    // Quick dodging air whoosh!
+    const now = ctx.currentTime;
+    this.playNoiseBurst(ctx, 0.1, 1950, 0.28, 0, 'bandpass');
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.exponentialRampToValueAtTime(250, now + 0.095);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.105);
+  }
+
+  private playGlitchHack(ctx: AudioContext, baseHz = 1400): void {
+    // Crisp cyber hacker bit-beep burst!
+    const now = ctx.currentTime;
+    [0, 0.04, 0.08].forEach((off, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(i === 1 ? baseHz * 0.62 : baseHz * (1 + i * 0.14), now + off);
+      gain.gain.setValueAtTime(0.11, now + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.038);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + off);
+      osc.stop(now + off + 0.042);
+    });
   }
 
   private playWhiff(ctx: AudioContext): void {

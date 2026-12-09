@@ -2,16 +2,20 @@ import { hasPerk } from './perks';
 import { getRelicForLeague, RELICS } from './relics';
 import type {
   FighterSpriteId,
+  FighterState,
   GymLevels,
   GymMetaState,
   GymSkillId,
   LeagueId,
   MoveId,
+  MutatorId,
   PerkId,
+  PlannedBeat,
   RelicId,
 } from './types';
 
 export const GYM_STORAGE_KEY = 'gunglove_meta_v1';
+export const RUN_STORAGE_KEY = 'gunglove_active_run_v1';
 export const GYM_MAX_LEVEL = 3;
 export const GYM_LEVEL_COSTS = [1, 2, 3] as const;
 
@@ -488,9 +492,78 @@ export function clearGymMeta(): GymMetaState {
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.removeItem(GYM_STORAGE_KEY);
+      window.localStorage.removeItem(RUN_STORAGE_KEY);
     }
   } catch {
     // Ignore storage errors
   }
   return createDefaultGymMeta();
+}
+
+export function getCheckpointStarterPerkCount(floor: number): number {
+  if (floor >= 61) return 3;
+  if (floor >= 41) return 2;
+  return 0;
+}
+
+export interface SavedRunSnapshot {
+  version: 1;
+  leagueId: LeagueId;
+  towerFloor: number | null;
+  activeMutators: MutatorId[];
+  roundIndex: number;
+  turnNumber: number;
+  player: FighterState;
+  enemy: FighterState;
+  enemySeenMoves: MoveId[];
+  enemyBonusReveals: number;
+  enemyLastPatternKey?: string;
+  enemyRecentPlayerMoves: MoveId[];
+  enemyLastBarrageTurn?: number;
+  enemyStageAttempts?: number;
+  enemyPlan: PlannedBeat[];
+  perks: PerkId[];
+  runAbsorbedRelics: RelicId[];
+  reviveUsedThisRun: boolean;
+  stats: {
+    turns: number;
+    whiffsInduced: number;
+    countersLanded: number;
+  };
+}
+
+export function saveActiveRun(snap: SavedRunSnapshot): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(RUN_STORAGE_KEY, JSON.stringify(snap));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadActiveRun(): SavedRunSnapshot | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(RUN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedRunSnapshot>;
+    if (parsed.version !== 1 || !parsed.player || !parsed.enemy || !Array.isArray(parsed.enemyPlan)) {
+      return null;
+    }
+    if (parsed.player.hp <= 0 || parsed.enemy.hp <= 0) return null;
+    return parsed as SavedRunSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+export function clearActiveRun(): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(RUN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }

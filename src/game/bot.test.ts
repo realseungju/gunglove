@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { simulateStrategy, type BotStrategy } from './bot';
+import { simulateStrategy, simulateTowerBosses, type BotStrategy } from './bot';
 
 describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
-  it('prints 200-run 5-round balance table across 4 strategies', () => {
+  it('prints 200-run 5-round balance table across 4 strategies + Leagues 4-6 + Tower Super-Bosses', () => {
     const strategies: BotStrategy[] = [
       'cross_slip_cheese',
       'jab_combo',
@@ -35,6 +35,9 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
     const maxArena = simulateStrategy('smart_reader', 200, 100, 'arena', maxGym);
     const maxWestern = simulateStrategy('smart_reader', 200, 100, 'western', maxGym);
     const maxLegends = simulateStrategy('smart_reader', 200, 100, 'legends', maxGym);
+    const maxMartial = simulateStrategy('smart_reader', 100, 100, 'martial', maxGym);
+    const maxCyber = simulateStrategy('smart_reader', 100, 100, 'cyber', maxGym);
+    const maxMythic = simulateStrategy('smart_reader', 100, 100, 'mythic', maxGym);
     const fmt = (label: string, rep: typeof midArena, prefix = 'R') =>
       `${label.padEnd(18)} | Clear:${String(rep.clearRate).padStart(5)}% | ${rep.roundWinRates
         .map((w, idx) => `${prefix}${idx + 1}:${String(w).padStart(5)}%`)
@@ -45,6 +48,18 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
     console.log(fmt('arena/gym-max', maxArena, 'R'));
     console.log(fmt('western/gym-max', maxWestern, 'W'));
     console.log(fmt('legends/gym-max', maxLegends, 'L'));
+    console.log(fmt('martial/gym-max', maxMartial, 'M'));
+    console.log(fmt('cyber/gym-max', maxCyber, 'C'));
+    console.log(fmt('mythic/gym-max', maxMythic, 'Y'));
+
+    const towerBosses = simulateTowerBosses(80, maxGym);
+    console.log('\n=== ASCENSION TOWER 7 SUPER-BOSSES (80 runs each, MaxGym + 5 Perks) ===');
+    for (const tb of towerBosses) {
+      console.log(
+        `${String(tb.floor + 'F').padEnd(5)} ${tb.name.padEnd(16)} | Win:${String(tb.winRate).padStart(5)}% | AvgTurns:${tb.avgTurns}`,
+      );
+      expect(tb.avgTurns).toBeGreaterThan(0);
+    }
 
     expect(maxArena.clearRate).toBeGreaterThanOrEqual(midArena.clearRate);
     expect(westernReport.avgTurns).toBeGreaterThan(0);

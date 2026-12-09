@@ -5,6 +5,7 @@ import {
   recordPlayerTurnForScout,
 } from './enemies';
 import {
+  applyRoundStartEffects,
   canAffordMoveAt,
   createEnemy,
   createPlayer,
@@ -21,7 +22,8 @@ import {
   MAX_PERK_SLOTS,
   pickRandomPerks,
 } from './perks';
-import type { FighterState, GymLevels, LeagueId, MoveId, PerkId, PlannedBeat } from './types';
+import { TOWER_BOSSES } from './tower';
+import type { FighterState, GymLevels, LeagueId, MoveId, PerkId, PlannedBeat, RelicId } from './types';
 
 export type BotStrategy = 'cross_slip_cheese' | 'jab_combo' | 'infighter' | 'smart_reader';
 
@@ -54,7 +56,17 @@ function buildPlanByPreference(
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
       if (m === hackedMove) continue;
-      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan, gymLevels)) {
+      if (
+        canAffordMoveAt(
+          player.ammo,
+          player.maxAmmo,
+          plan,
+          m,
+          enemyPlan,
+          gymLevels,
+          Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100),
+        )
+      ) {
         picked = m;
         break;
       }
@@ -162,7 +174,31 @@ function chooseBotPlan(
 
     let prefs: MoveId[];
 
-    if (eMove === 'magnum_barrage') {
+    if (eMove === 'joker_trap') {
+      // Phantom Joker trap: NEVER attack into it! Slip/Backstep/Step-in triggers -4 backfire!
+      prefs = ['slip', 'backstep', 'step_in'];
+    } else if (eMove === 'emperor_decree') {
+      // Magnum Emperor 6th Golden Bullet: interrupt at 1~2 tiles with Hook/Upper for -6 backfire!
+      prefs =
+        simDist <= 2
+          ? ['hook', 'upper', 'jab', 'step_in']
+          : ['step_in', 'upper', 'hook'];
+    } else if (eMove === 'tidal_wave') {
+      // Leviathan Tsunami (2~5 unslippable): dive to dist 1 safe zone!
+      prefs = simDist <= 1 ? ['jab', 'hook', 'upper'] : ['step_in', 'upper', 'jab'];
+    } else if ((enemy.stealthGlitchTiles?.length ?? 0) > 0) {
+      // Zero-Day Stealth Glitch: scan & shatter with Jab/Cross!
+      prefs = ['jab', 'cross', 'step_in', 'backstep'];
+    } else if (enemy.spriteId === 'prometheus' && (player.solarHeat ?? 0) >= 2 && b === 0) {
+      // Prometheus Solar Heat >= 2: cool down via backstep/slip for +3 Solar Blast!
+      prefs = ['backstep', 'slip', 'jab'];
+    } else if (enemy.rangeInverted) {
+      // Alpha & Omega P1 inverted ranges (Upper/Hook 3~5, Cross 1~2)
+      prefs =
+        simDist >= 3
+          ? ['upper', 'hook', 'jab', 'backstep']
+          : ['cross', 'jab', 'backstep', 'slip'];
+    } else if (eMove === 'magnum_barrage') {
       // Unslippable bullet storm! Must dive into 1~2 tiles and interrupt with speed >= 2 strikes!
       prefs =
         simDist <= 2
@@ -347,7 +383,17 @@ function chooseBotPlan(
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
       if (m === hacked) continue;
-      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan, gymLevels)) {
+      if (
+        canAffordMoveAt(
+          player.ammo,
+          player.maxAmmo,
+          plan,
+          m,
+          enemyPlan,
+          gymLevels,
+          Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100),
+        )
+      ) {
         picked = m;
         break;
       }
@@ -455,6 +501,9 @@ export function simulateStrategy(
       let winner: 'player' | 'enemy' | null = null;
       for (let t = 1; t <= 30 && !winner; t++) {
         runTurns += 1;
+        if (strategy === 'smart_reader' && (player.overdrive ?? 0) >= 100) {
+          player.overdriveActive = true;
+        }
         const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout);
         const pPlan = chooseBotPlan(strategy, player, enemy, ePlan, gymLevels);
         const res = resolveExchange(
@@ -525,4 +574,65 @@ export function simulateStrategy(
     avgTurns: Math.round((totalTurns / runs) * 10) / 10,
     roundWinRates: roundWins.map((w) => Math.round((w / runs) * 1000) / 10),
   };
+}
+
+export interface TowerBossReport {
+  floor: number;
+  name: string;
+  winRate: number;
+  avgTurns: number;
+}
+
+export function simulateTowerBosses(
+  runs = 100,
+  gymLevels: GymLevels = { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 },
+  perks: PerkId[] = ['double_mark', 'vamp_rounds', 'chrono_mag', 'pierce_scope', 'last_chamber'],
+  relics: RelicId[] = ['relic_king'],
+): TowerBossReport[] {
+  const floors = [40, 50, 60, 70, 80, 90, 100];
+  return floors.map((floor) => {
+    const arch = TOWER_BOSSES[floor];
+    let wins = 0;
+    let totalTurns = 0;
+    for (let i = 0; i < runs; i++) {
+      const rng = makeRng(9000 + floor * 101 + i * 7919);
+      let player: FighterState = {
+        ...createPlayer(perks),
+        maxHp: 26,
+        hp: 26,
+      };
+      let enemy = createEnemy(arch);
+      applyRoundStartEffects(player, enemy, [], relics);
+      const scout = createEnemyScoutState(4);
+      let winner: 'player' | 'enemy' | null = null;
+      for (let t = 1; t <= 35 && !winner; t++) {
+        totalTurns += 1;
+        if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
+        const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout);
+        const pPlan = chooseBotPlan('smart_reader', player, enemy, ePlan, gymLevels);
+        const res = resolveExchange(
+          player,
+          enemy,
+          pPlan,
+          ePlan.map((b) => b.move),
+          perks,
+          ePlan.map((b) => Boolean(b.isFeint)),
+          rng,
+          gymLevels,
+          relics,
+        );
+        recordPlayerTurnForScout(scout, pPlan);
+        player = res.player;
+        enemy = res.enemy;
+        winner = res.winner;
+      }
+      if (winner === 'player') wins++;
+    }
+    return {
+      floor,
+      name: arch.name,
+      winRate: Math.round((wins / runs) * 1000) / 10,
+      avgTurns: Math.round((totalTurns / runs) * 10) / 10,
+    };
+  });
 }

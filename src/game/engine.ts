@@ -3754,9 +3754,9 @@ export function resolveExchange(
       }
     }
 
-    // End of beat: R40 Phantom Joker Trap Backfire! If player used non-attack (slip/step/backstep), Joker explodes for -4 & Exposed!
+    // End of beat: R40 Phantom Joker Trap Backfire! If player used non-attack (slip/step/backstep), Joker explodes for -3 & Exposed!
     if (!winner && jokerTrapActive && !jokerTrapTriggered) {
-      enemy.hp = Math.max(0, enemy.hp - 4);
+      enemy.hp = Math.max(0, enemy.hp - 3);
       enemy.exposed = true;
       if (player.slipping) {
         player.slipping = false; // Successfully outplayed the Joker Trap — do NOT penalize as empty slip!
@@ -3769,8 +3769,8 @@ export function resolveExchange(
         target: 'enemy',
         move: 'joker_trap',
         type: 'guard_break',
-        damage: 4,
-        bonusTags: ['🃏 조커 역폭발 -4!', '적 빈틈 노출!'],
+        damage: 3,
+        bonusTags: ['🃏 조커 역폭발 -3!', '적 빈틈 노출!'],
         actorPosBefore: player.pos,
         actorPosAfter: player.pos,
         targetPosBefore: enemy.pos,
@@ -3780,7 +3780,7 @@ export function resolveExchange(
         actorAmmoAfter: player.ammo,
         targetAmmoAfter: enemy.ammo,
         overdriveAfter: player.overdrive,
-        summary: `${player.name} 조커 트랩 간파! 🃏 카드 역폭발 → ${enemy.name} -4 HP & 빈틈!`,
+        summary: `${player.name} 조커 트랩 간파! 🃏 카드 역폭발 → ${enemy.name} -3 HP & 빈틈!`,
       });
       if (enemy.hp <= 0) {
         winner = 'player';
