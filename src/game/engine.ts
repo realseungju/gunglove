@@ -81,7 +81,8 @@ export function createEnemy(archetype: EnemyArchetype): FighterState {
     gunkataParrying: false,
     deadshotAim: 0,
     goldenBodyReady: archetype.id === 'monk',
-    cloneStacks: 0,
+    cloneStacks: archetype.id === 'kage' ? 1 : 0,
+    lubuRevived: false,
     spinUp: 0,
     shockTiles: [],
     copiedPerks: [],
@@ -936,6 +937,7 @@ export function resolveExchange(
             summary: `${actor.name} 발할라 함성! (HP +3 · +2탄 · 빈틈 노출!)`,
           });
         } else if (move === 'shadow_clone') {
+          shiftFighter(actor, target, -1);
           actor.cloneStacks = 1;
           events.push({
             beatIndex,
@@ -944,7 +946,7 @@ export function resolveExchange(
             move,
             type: 'slip_ready',
             damage: 0,
-            bonusTags: isFeintStep ? ['페인트!', '분신술!'] : ['분신 1스택!', '훅으로 관통'],
+            bonusTags: isFeintStep ? ['페인트!', '분신술!'] : ['분신 ON! +2탄', '훅 관통 +2'],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -955,7 +957,7 @@ export function resolveExchange(
             targetAmmoAfter: target.ammo,
             cloneStacksAfter: 1,
             wasFeint: isFeintStep,
-            summary: `${actor.name} 그림자 분신술! (단일 타격 통나무 회피 / 훅은 분신 관통!)`,
+            summary: `${actor.name} 그림자 분신술! (단일 타격 시 연막 폭파 -2·카운터 / 훅 관통 +2!)`,
           });
         } else if (move === 'shock_mine') {
           const secondTile =
@@ -1339,11 +1341,14 @@ export function resolveExchange(
         continue;
       }
 
-      // Case B0.55: Kage Shadow Clone — non-Hook single-target strikes hit a log decoy & Kage retreats 2 tiles!
+      // Case B0.55: Kage Shadow Clone — non-Hook single-target strikes detonate smoke log (-2 HP + Kage counter + retreat)!
       if (isPlayer && (target.cloneStacks ?? 0) > 0 && move !== 'hook' && !stats.guardBreak) {
         applyRecoil();
         target.cloneStacks = 0;
-        shiftFighter(target, actor, -2);
+        target.counterReady = true;
+        shiftFighter(target, actor, -1);
+        actor.hp = Math.max(0, actor.hp - 2);
+        actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
         playerComboHits = 0;
@@ -1354,7 +1359,7 @@ export function resolveExchange(
           move,
           type: 'attack_dodged',
           damage: 0,
-          bonusTags: ['통나무 바꿔치기!', '훅으로 관통!'],
+          bonusTags: ['통나무 연막 폭파 -2!', '카운터 장전', '훅으로 관통!'],
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -1364,8 +1369,30 @@ export function resolveExchange(
           actorAmmoAfter: actor.ammo,
           targetAmmoAfter: target.ammo,
           cloneStacksAfter: 0,
-          summary: `${target.name} 그림자 분신 바꿔치기! (0뎀 회피·후퇴 · 훅으로 분신 관통!)`,
+          summary: `${target.name} 분신 연막 폭파!! ${actor.name} 반격 피해 -2 HP (훅으로 분신 관통!)`,
         });
+        if (actor.hp <= 0) {
+          winner = target.side;
+          events.push({
+            beatIndex,
+            actor: target.side,
+            target: actor.side,
+            move: 'shadow_clone',
+            type: 'ko',
+            damage: 0,
+            bonusTags: ['연막 반격 K.O.!'],
+            actorPosBefore: target.pos,
+            actorPosAfter: target.pos,
+            targetPosBefore: actor.pos,
+            targetPosAfter: actor.pos,
+            actorHpAfter: target.hp,
+            targetHpAfter: 0,
+            actorAmmoAfter: target.ammo,
+            targetAmmoAfter: actor.ammo,
+            summary: `${actor.name} 분신 연막 K.O.! ${target.name} 승리!`,
+          });
+          break;
+        }
         continue;
       }
 
@@ -1747,7 +1774,9 @@ export function resolveExchange(
       // League 4, 5, 6 boss attack bonuses!
       if (isPlayer && move === 'hook' && (target.cloneStacks ?? 0) > 0) {
         target.cloneStacks = 0;
-        bonusTags.push('분신 관통!');
+        damage += 2;
+        target.exposed = true;
+        bonusTags.push('분신 관통 +2·빈틈!');
       }
       if (actor.spriteId === 'ragnar') {
         const berserk = Math.min(3, Math.floor((actor.maxHp - actor.hp) / 6));
@@ -1756,9 +1785,10 @@ export function resolveExchange(
           bonusTags.push(`피의 광폭 +${berserk}!`);
         }
       }
-      if (move === 'assassinate' && target.exposed) {
-        damage += 2;
-        bonusTags.push('급소 암살 +2!');
+      if (move === 'assassinate' && (target.markStacks > 0 || target.exposed)) {
+        damage += 3;
+        target.markStacks = 0;
+        bonusTags.push('그림자 암살 +3!');
       }
       if (move === 'gatling_spin') {
         const sp = actor.spinUp ?? 0;
@@ -2348,6 +2378,38 @@ export function resolveExchange(
         });
       }
 
+      // Lu Bu Soul Rebirth: first time HP hits 0, his blazing warrior spirit rises, roars, dives back in & revives at 80% HP!
+      if (target.hp <= 0 && target.spriteId === 'lubu' && !target.lubuRevived) {
+        target.lubuRevived = true;
+        target.enraged = true;
+        target.hp = Math.ceil(target.maxHp * 0.8);
+        target.ammo = target.maxAmmo;
+        target.shield = 0;
+        target.exposed = false;
+        events.push({
+          beatIndex,
+          actor: target.side,
+          target: actor.side,
+          move: 'musou_rampage',
+          type: 'phase_shift',
+          damage: 0,
+          bonusTags: ['🔥 무쌍 영혼 강림!!', 'HP 80% 부활 · 풀탄 · 각성+1!'],
+          actorPosBefore: target.pos,
+          actorPosAfter: target.pos,
+          targetPosBefore: actor.pos,
+          targetPosAfter: actor.pos,
+          actorHpAfter: target.hp,
+          targetHpAfter: actor.hp,
+          actorAmmoAfter: target.ammo,
+          targetAmmoAfter: actor.ammo,
+          actorShieldAfter: 0,
+          isLubuSoulRebirth: true,
+          cutInText: 'DO NOT PURSUE LU BU!!',
+          cutInColor: '#ef4444',
+          summary: `${target.name} 쓰러짐 → 천하무쌍 영혼 강림!! HP 80%(${target.hp}) 부활 · 무쌍 난무 해방!!`,
+        });
+      }
+
       // Check target KO
       if (target.hp <= 0) {
         winner = actor.side;
@@ -2401,12 +2463,11 @@ export function resolveExchange(
         break;
       }
 
-      // Check Phase 2 Awakening (King, Ricochet, Ali, Lu Bu, Omega MK-X at HP <= 50%)!
+      // Check Phase 2 Awakening (King, Ricochet, Ali, Omega MK-X at HP <= 50%; Lu Bu awakens via Soul Rebirth!)
       if (
         (target.spriteId === 'king' ||
           target.spriteId === 'ali' ||
           target.spriteId === 'ricochet_boss' ||
-          target.spriteId === 'lubu' ||
           target.spriteId === 'omega_mkx') &&
         !target.enraged &&
         target.hp > 0 &&

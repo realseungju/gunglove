@@ -269,7 +269,8 @@ export interface FighterState {
   gunkataParrying?: boolean; // Wicks: deflects close jab/hook, counters 2 dmg & steals 1 ammo!
   deadshotAim?: number; // Deadshot sniper laser lock stacks (0..2)
   goldenBodyReady?: boolean; // Shaolin Monk: nullifies first hit each turn (0 dmg)
-  cloneStacks?: number; // Kage Ninja: shadow clone dodges next non-hook attack & retreats
+  cloneStacks?: number; // Kage Ninja: shadow clone dodges next non-hook attack & explodes!
+  lubuRevived?: boolean; // Lu Bu: 1-time Soul Rebirth at 80% HP after first KO!
   spinUp?: number; // Brutus Gatling: 0..2 spin-up stacks (+2/+4 dmg), reset by knockback/hook
   shockTiles?: number[]; // Tesla Shocker: electric hazard tiles (0..6) on the ring!
   copiedPerks?: PerkId[]; // Old Bolt: mirrors up to 2 of player's perks
@@ -357,6 +358,7 @@ export interface BeatEvent {
   cloneStacksAfter?: number;
   shockTilesAfter?: number[];
   chronosPhaseAfter?: 1 | 2 | 3;
+  isLubuSoulRebirth?: boolean;
   isLucky?: boolean;
   cutInText?: string;
   cutInColor?: string;

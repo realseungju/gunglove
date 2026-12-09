@@ -1097,23 +1097,47 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(jabMonk?.bonusTags).toContain('금강불괴! (0뎀·껍질 해제)');
     expect(hookMonk?.damage).toBeGreaterThan(0);
 
-    // 2. Kage Shadow Clone dodges Jab & retreats, while Hook pierces clone!
+    // 2. Kage starts with Shadow Clone: Jab detonates smoke bomb (-2 HP + Kage counter), while Hook pierces (+2 & Exposed)!
     const p2 = createPlayer();
     const kage = createEnemy(MARTIAL_ENEMIES[3]);
+    expect(kage.cloneStacks).toBe(1);
     p2.pos = 2;
     kage.pos = 4;
     const resKage = resolveExchange(
       p2,
       kage,
-      ['jab', 'hook', 'backstep'],
-      ['shadow_clone', 'shadow_clone', 'backstep'],
+      ['jab', 'step_in', 'hook'],
+      ['guard', 'shadow_clone', 'guard'],
       [],
       undefined,
       () => 0.1,
     );
     const kageDodge = resKage.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
     expect(kageDodge?.type).toBe('attack_dodged');
-    expect(kageDodge?.bonusTags).toContain('통나무 바꿔치기!');
+    expect(kageDodge?.bonusTags).toContain('통나무 연막 폭파 -2!');
+    expect(kageDodge?.actorHpAfter).toBe(p2.hp - 2);
+
+    // 2b. Lu Bu Soul Rebirth: first time HP hits 0, spirit rises & revives him at 80% HP + enraged!
+    const pLubu = createPlayer();
+    const lubu = createEnemy(MARTIAL_ENEMIES[4]);
+    lubu.hp = 2;
+    pLubu.pos = 2;
+    lubu.pos = 4;
+    const resLubu = resolveExchange(
+      pLubu,
+      lubu,
+      ['jab', 'backstep', 'backstep'],
+      ['backstep', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const rebirthEv = resLubu.events.find((e) => e.type === 'phase_shift' && e.isLubuSoulRebirth);
+    expect(rebirthEv).toBeDefined();
+    expect(resLubu.winner).toBeNull();
+    expect(resLubu.enemy.lubuRevived).toBe(true);
+    expect(resLubu.enemy.enraged).toBe(true);
+    expect(resLubu.enemy.hp).toBe(Math.ceil(lubu.maxHp * 0.8));
 
     // 3. Brutus Gatling spin-up (2 -> 4) & Hook resets spin-up to 0!
     const p3 = createPlayer();

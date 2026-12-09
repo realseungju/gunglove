@@ -1334,6 +1334,41 @@ function drawWeaponGlove(
     return;
   }
 
+  if (spriteId === 'kage') {
+    // Midnight Shinobi armored hand + Twin Shadow Kunai / Wakizashi Blade!
+    box3(ctx, px, x - 3, y - 3, 5, 5, glove, ink, gloveHi, gloveDark);
+    if (!pose.startsWith('ko_')) {
+      const bladeLen = isFront && (pose === 'jab' || pose === 'cross' || pose === 'hook') ? 19 : 13;
+      box3(ctx, px, x + 1, y - 1, bladeLen, 2, steel, ink, '#ffffff', steelDark);
+      pxRect(ctx, px, x + 2, y - 1, bladeLen - 2, 1, '#e0e7ff');
+      pxRect(ctx, px, x, y - 2, 2, 4, gear); // indigo kunai ring / hilt
+      if (isFront && (pose === 'jab' || pose === 'cross' || pose === 'hook')) {
+        pxRect(ctx, px, x + 4, y - 3, bladeLen - 4, 1, gearHi); // shadow slash gleam
+      }
+    }
+    return;
+  }
+
+  if (spriteId === 'lubu') {
+    // Towering Three Kingdoms Warlord Gauntlet + Giant Sky Piercer Halberd (방천화극)!
+    box3(ctx, px, x - 4, y - 4, 8, 7, glove, ink, gloveHi, gloveDark);
+    if (isFront && !pose.startsWith('ko_')) {
+      const isStrike = pose === 'jab' || pose === 'cross' || pose === 'hook' || pose === 'upper';
+      const shaftLen = isStrike ? 30 : 22;
+      // Heavy obsidian-and-gold polearm shaft
+      box3(ctx, px, x - 9, y - 1, shaftLen, 3, '#1f0404', ink, '#b91c1c', '#09060a');
+      // Crimson silk war tassel under the blade!
+      pxRect(ctx, px, x + shaftLen - 13, y + 2, 4, 5, '#dc2626');
+      pxRect(ctx, px, x + shaftLen - 12, y + 3, 2, 4, '#f87171');
+      // Twin golden-steel crescent blades + piercing spear tip!
+      box3(ctx, px, x + shaftLen - 11, y - 7, 5, 15, steel, ink, '#ffffff', steelDark);
+      pxRect(ctx, px, x + shaftLen - 10, y - 6, 2, 13, '#fef08a');
+      box3(ctx, px, x + shaftLen - 6, y - 3, 8, 6, '#f8fafc', ink, '#ffffff', '#f5b82e');
+      pxRect(ctx, px, x + shaftLen + 1, y - 1, 3, 2, '#ffffff');
+    }
+    return;
+  }
+
   if (spriteId === 'spartan') {
     box3(ctx, px, x - 3, y - 3, 6, 5, glove, ink, gloveHi, gloveDark);
     if (isFront && !pose.startsWith('ko_')) {
@@ -1558,8 +1593,14 @@ export function drawFighterSprite(
   const hipY = cfg.hipY;
   const shoulderX = hipX + cfg.torsoLean;
   const shoulderY = hipY - 10 + cfg.torsoTiltY;
-  const torsoW = isKing || spriteId === 'foreman' ? 13 : isSpartan || spriteId === 'tyson' ? 11 : 10;
-  const torsoH = isKing || spriteId === 'foreman' ? 13 : 11;
+  const torsoW =
+    isKing || spriteId === 'foreman' || spriteId === 'lubu' || spriteId === 'brutus' || spriteId === 'ares'
+      ? 13
+      : isSpartan || spriteId === 'tyson' || spriteId === 'chronos'
+        ? 11
+        : 10;
+  const torsoH =
+    isKing || spriteId === 'foreman' || spriteId === 'lubu' || spriteId === 'ares' ? 13 : 11;
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
   const torsoY = shoulderY - 1;
 
@@ -1670,6 +1711,25 @@ export function drawFighterSprite(
     pxRect(ctx, px, torsoX + 2, torsoY + 3, 2, 2, trim); // diagonal gold bandolier
     pxRect(ctx, px, torsoX + 4, torsoY + 5, 2, 2, trim);
     pxRect(ctx, px, torsoX + 6, torsoY + 7, 2, 2, trim);
+  } else if (spriteId === 'kage') {
+    // Midnight Shinobi stealth armor + indigo cross-sash + crimson ninja belt!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#312e81', shortsDark);
+    pxRect(ctx, px, torsoX + 1, torsoY, torsoW - 2, 3, gear); // high shadow collar/scarf
+    pxRect(ctx, px, torsoX + 2, torsoY + 3, 2, 2, gearHi);
+    pxRect(ctx, px, torsoX + 4, torsoY + 5, 2, 2, gearHi);
+    pxRect(ctx, px, torsoX + 6, torsoY + 7, 2, 2, gearHi);
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 2, torsoW, 2, '#e11d48'); // crimson obi
+  } else if (spriteId === 'lubu') {
+    // Towering Three Kingdoms Crimson-Gold Warlord Armor + Spiked Golden Pauldrons!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#dc2626', shortsDark);
+    // Golden lamellar chest plates
+    box3(ctx, px, torsoX + 2, torsoY + 2, torsoW - 4, 5, gear, ink, gearHi, gearDark);
+    pxRect(ctx, px, torsoX + 4, torsoY + 3, 4, 2, '#fef08a');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 3, trim); // golden war belt
+    // Massive spiked golden warlord pauldrons on both shoulders!
+    box3(ctx, px, torsoX - 4, torsoY - 3, 6, 6, gear, ink, gearHi, gearDark);
+    pxRect(ctx, px, torsoX - 3, torsoY - 5, 2, 3, '#fef08a');
+    box3(ctx, px, torsoX + torsoW - 2, torsoY - 2, 5, 5, gear, ink, gearHi, gearDark);
   } else {
     // Muscular shirtless boxer torso (Player / Magnum King)
     box3(ctx, px, torsoX, torsoY, torsoW, torsoH, skin, ink, skinHi, skinDark);
@@ -1686,7 +1746,7 @@ export function drawFighterSprite(
   }
 
   // 6. Head & Signature Genre Headgear / Expressions
-  const headW = isKing ? 10 : 9;
+  const headW = isKing || spriteId === 'lubu' ? 10 : 9;
   const headH = 9;
   const hx = Math.round(cfg.headX - headW / 2);
   const hy = Math.round(cfg.headY - headH / 2);

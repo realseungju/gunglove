@@ -219,9 +219,9 @@ function shortRoundTip(arch: EnemyArchetype): string {
     case 'ragnar':
       return 'R18 라그나르 · 잃은 HP 6마다 공격력 +1 광폭화! 후반 전에 한 방에 컷!';
     case 'kage':
-      return 'R19 카게 · 분신술 중 단일 타격 통나무 회피! 훅은 분신 무시 관통 적중!';
+      return 'R19 카게 · 개막 분신 ON! 단일타격은 연막반격(-2·카운터) → 훅으로 분신 관통(+2·빈틈)!';
     case 'lubu':
-      return 'R20 여포 · 1~4칸 방천화극 & 적토마 실드 · 2P 가드관통 무쌍 난무 위빙!';
+      return 'R20 여포 · 최초 KO 시 영혼 강림 → HP 80% 무쌍 부활!! 2P 관통 난무는 위빙 카운터!';
     case 'brutus':
       return 'R21 개틀링 브루투스 · 미니건 예열 2→4→6뎀! 넉백·훅으로 예열 0 리셋!';
     case 'tesla':
@@ -587,14 +587,19 @@ class GungloveApp {
       if (ev.bonusTags.some((t) => t.includes('표식 정화'))) {
         simPlayer.markStacks = Math.max(0, simPlayer.markStacks - 1);
       }
-      if (ev.bonusTags.some((t) => t.includes('원-투'))) simPlayer.markStacks = 0;
+      if (ev.bonusTags.some((t) => t.includes('원-투') || t.includes('그림자 암살'))) {
+        simPlayer.markStacks = 0;
+      }
       if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
       if (ev.deadshotAimAfter !== undefined) simEnemy.deadshotAim = ev.deadshotAimAfter;
       if (ev.spinUpAfter !== undefined) simEnemy.spinUp = ev.spinUpAfter;
       if (ev.cloneStacksAfter !== undefined) simEnemy.cloneStacks = ev.cloneStacksAfter;
       if (ev.shockTilesAfter !== undefined) simEnemy.shockTiles = [...ev.shockTilesAfter];
       if (ev.chronosPhaseAfter !== undefined) simEnemy.chronosPhase = ev.chronosPhaseAfter;
-      if (ev.type === 'phase_shift') simEnemy.enraged = true;
+      if (ev.type === 'phase_shift') {
+        simEnemy.enraged = true;
+        if (ev.isLubuSoulRebirth) simEnemy.lubuRevived = true;
+      }
     }
   }
 
@@ -787,7 +792,9 @@ class GungloveApp {
             ? 2800
             : 2450
           : ev.type === 'phase_shift'
-            ? 1100
+            ? ev.isLubuSoulRebirth
+              ? 1950
+              : 1100
             : ev.cutInText
               ? 1150
               : ev.type === 'attack_dodged'
@@ -1323,12 +1330,12 @@ class GungloveApp {
       return `${shieldPrefix}🔥 피의 광폭 +${berserk}뎀 · 원턴 컷 필수! · 파악 ${seen}종`;
     }
     if (e.spriteId === 'kage') {
-      return `${shieldPrefix}${(e.cloneStacks ?? 0) > 0 ? '👤 분신 ON(훅 관통!)' : '분신 없음'} · 수리검(⚡⚡⚡⚡) · 파악 ${seen}종`;
+      return `${shieldPrefix}${(e.cloneStacks ?? 0) > 0 ? '👤 분신 ON(단일타격 -2폭파 / 훅관통+2!)' : '분신 해제'} · 수리검표식→7뎀암살 · 파악 ${seen}종`;
     }
     if (e.spriteId === 'lubu') {
-      return e.enraged
-        ? `${shieldPrefix}🔥 천하무쌍 각성! 가드관통 무쌍 난무(위빙!)`
-        : `${shieldPrefix}1~4칸 방천화극 · 적토마 2칸 실드 · 파악 ${seen}종`;
+      return e.lubuRevived
+        ? `${shieldPrefix}🔥 영혼 부활 완료(+1 · 가드관통 무쌍 난무!)`
+        : `${shieldPrefix}💀 영혼 부활 대기(최초 KO 시 HP 80% 부활!) · 방천화극 1~4칸 · 파악 ${seen}종`;
     }
     if (e.spriteId === 'brutus') {
       return `${shieldPrefix}🔥 미니건 예열 Lv${e.spinUp ?? 0}/2(훅·넉백 초기화!) · 파악 ${seen}종`;

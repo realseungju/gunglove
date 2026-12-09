@@ -168,6 +168,36 @@ class SoundEngine {
     }
 
     if (ev.type === 'phase_shift') {
+      if (ev.isLubuSoulRebirth) {
+        // 3-stage Soul Rebirth audio: eerie soul rise -> blazing scream roar -> thunderous re-entry boom!
+        this.playSlowMoDrop('upper');
+        setTimeout(() => {
+          const c = this.ensureContext();
+          if (!c) return;
+          const now = c.currentTime;
+          // Screaming warrior spirit roar!
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.25);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.58);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+          osc.connect(gain).connect(c.destination);
+          osc.start(now);
+          osc.stop(now + 0.64);
+          this.playNoiseBurst(c, 0.5, 1800, 0.24, 0, 'bandpass');
+        }, 620);
+        setTimeout(() => {
+          const c = this.ensureContext();
+          if (!c) return;
+          this.playShotgun(c);
+          this.playBell(c, 2, 0.2);
+          this.playCrowdCheer(c, 0.85, 0.18);
+        }, 1360);
+        return;
+      }
       this.playSlowMoDrop('cross');
       this.playBell(ctx, 2, 0.14);
       this.playCrowdCheer(ctx, 0.7, 0.16);

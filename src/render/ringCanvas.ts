@@ -218,6 +218,7 @@ export class RingCanvas {
   private playerTiltRad = 0;
   private enemyTiltRad = 0;
   private phantomAuraTimer = 0;
+  private lubuSoulTimer = 0;
 
   // Cinematic Juice & Slow-Mo State
   private hitstop = 0;
@@ -288,6 +289,7 @@ export class RingCanvas {
     this.playerTiltRad = 0;
     this.enemyTiltRad = 0;
     this.phantomAuraTimer = 0;
+    this.lubuSoulTimer = 0;
     this.banner = null;
     this.megaCutIn = null;
     this.slowMoTimer = 0;
@@ -347,6 +349,7 @@ export class RingCanvas {
     this.playerTiltRad = 0;
     this.enemyTiltRad = 0;
     this.phantomAuraTimer = 0;
+    this.lubuSoulTimer = 0;
     this.popups = [];
     this.banner = null;
     this.megaCutIn = null;
@@ -534,6 +537,21 @@ export class RingCanvas {
     }
 
     if (ev.type === 'phase_shift') {
+      if (ev.isLubuSoulRebirth) {
+        this.lubuSoulTimer = 1.85;
+        this.hitstop = 0.08;
+        this.shake = 14;
+        this.dramaticDim = 0.85;
+        this.impactFlash = 0.14;
+        this.punchZoom(actorX, chestY - 22, 1.18);
+        this.spawnRing(actorX, chestY, 70, '#ef4444');
+        this.spawnParticles(actorX, chestY, 0, 26, '#ef4444', 'spark');
+        this.spawnParticles(actorX, chestY, 0, 16, '#fef08a', 'spark');
+        this.spawnCrowdFlashes(8);
+        this.spawnBanner('🔥 천하무쌍: 영혼 강림!!', '#ef4444');
+        this.spawnPopup(actorX, chestY - 46, '영혼 이탈!!', '#fde047', 1.25);
+        return;
+      }
       this.hitstop = 0.14;
       this.shake = 12;
       this.dramaticDim = 0.55;
@@ -769,19 +787,22 @@ export class RingCanvas {
       const isAliDodge = ev.bonusTags.some((t) => t.includes('알리 셔플'));
       const isShoulderRoll = ev.bonusTags.some((t) => t.includes('숄더 롤'));
       const isGunkataParry = ev.bonusTags.some((t) => t.includes('건카타 반격'));
+      const isKageBomb = ev.bonusTags.some((t) => t.includes('연막 폭파'));
       const isTommySlip = ev.bonusTags.some((t) => t.includes('토미 회피'));
       const isFarUpperDodge = ev.bonusTags.some((t) => t.startsWith('끝사거리 ') && t.includes('회피!'));
       const farTaunt = isFarUpperDodge ? (ev.bonusTags[1] ?? '이걸 맞아줘?') : '';
       const hasCounterHeal = !actorIsPlayer && ev.bonusTags.some((t) => t.includes('HP +2'));
       const dodgeColor = isPhantom
         ? '#2dd4bf'
-        : isGunkataParry
-          ? '#38bdf8'
-          : isFarUpperDodge
-            ? '#fde047'
-            : isAliDodge || isShoulderRoll
-              ? '#f5b82e'
-              : '#4ade80';
+        : isKageBomb
+          ? '#a855f7'
+          : isGunkataParry
+            ? '#38bdf8'
+            : isFarUpperDodge
+              ? '#fde047'
+              : isAliDodge || isShoulderRoll
+                ? '#f5b82e'
+                : '#4ade80';
       if (actorIsPlayer) {
         this.enemyPose = isShoulderRoll ? 'guard' : 'slip';
         this.enemySlideX = isAliDodge ? 14 : 9;
@@ -803,6 +824,13 @@ export class RingCanvas {
           this.spawnWindStreak(decoyX + 8, chestY - 14 + i * 12, targetX - 18, chestY - 14 + i * 12, '#5eead4', 2.2, 0.36);
         }
         this.phantomAuraTimer = 1.1;
+      } else if (isKageBomb) {
+        // Kage Shadow Smoke Bomb explosion + log decoy shatter!
+        this.spawnParticles(prevTargetX, chestY, 0, 20, '#a855f7', 'smoke');
+        this.spawnParticles(prevTargetX, chestY, -dir, 14, '#818cf8', 'spark');
+        this.spawnParticles(prevTargetX, chestY - 4, 0, 10, '#92400e', 'shard');
+        this.spawnRing(prevTargetX, chestY, 50, '#a855f7');
+        this.spawnGhostTrail('kage', 'slip', prevTargetX, targetX, this.floorY() + 4, true, 4, '#6366f1');
       } else if (isAliDodge) {
         // Ali butterfly double-step blur!
         this.spawnGhost(dodgerSprite, 'slip', targetX - 20, this.floorY() + 4, actorIsPlayer, '#fef08a', 0.42, 0, -34, 0.62);
@@ -853,17 +881,19 @@ export class RingCanvas {
       this.spawnBanner(
         isFarUpperDodge
           ? `"${farTaunt}"`
-          : isGunkataParry
-            ? 'GUN-KATA PARRY! -2'
-            : isTommySlip
-              ? 'TOMMY SLIP! +3탄!!'
-              : isPhantom
-                ? 'PHANTOM STEP! +2탄'
-                : isAliDodge
-                  ? 'BUTTERFLY DODGE!'
-                  : isShoulderRoll
-                    ? 'SHOULDER ROLL!'
-                    : 'BULLET SLIP! +2탄',
+          : isKageBomb
+            ? 'SHADOW BOMB! -2 HP'
+            : isGunkataParry
+              ? 'GUN-KATA PARRY! -2'
+              : isTommySlip
+                ? 'TOMMY SLIP! +3탄!!'
+                : isPhantom
+                  ? 'PHANTOM STEP! +2탄'
+                  : isAliDodge
+                    ? 'BUTTERFLY DODGE!'
+                    : isShoulderRoll
+                      ? 'SHOULDER ROLL!'
+                      : 'BULLET SLIP! +2탄',
         dodgeColor,
       );
       this.spawnPopup(
@@ -871,17 +901,19 @@ export class RingCanvas {
         chestY - 40,
         isFarUpperDodge
           ? `"${farTaunt}"`
-          : isGunkataParry
-            ? '건카타 반격! (-2·탄-1)'
-            : isTommySlip
-              ? '토미 회피! +3탄·카운터!'
-              : isPhantom
-                ? '잔상 회피! 카운터!'
-                : isAliDodge
-                  ? '나비 자동 회피!'
-                  : isShoulderRoll
-                    ? '숄더 롤 흘리기!'
-                    : 'SLIP! 카운터 장전!',
+          : isKageBomb
+            ? '분신 연막 폭파! (-2·카운터)'
+            : isGunkataParry
+              ? '건카타 반격! (-2·탄-1)'
+              : isTommySlip
+                ? '토미 회피! +3탄·카운터!'
+                : isPhantom
+                  ? '잔상 회피! 카운터!'
+                  : isAliDodge
+                    ? '나비 자동 회피!'
+                    : isShoulderRoll
+                      ? '숄더 롤 흘리기!'
+                      : 'SLIP! 카운터 장전!',
         dodgeColor,
         isFarUpperDodge ? 1.32 : 1.25,
       );
@@ -2173,6 +2205,34 @@ export class RingCanvas {
     if (this.phantomAuraTimer > 0) {
       this.phantomAuraTimer = Math.max(0, this.phantomAuraTimer - rawDt);
     }
+    if (this.lubuSoulTimer > 0) {
+      const prevSoul = this.lubuSoulTimer;
+      this.lubuSoulTimer = Math.max(0, this.lubuSoulTimer - rawDt);
+      const exSoul = this.tileCenterX(this.enemyVisualPos);
+      const fySoul = this.floorY();
+      // Act 2 Peak: Spirit ROARS high above Lu Bu's fallen body!
+      if (prevSoul > 1.05 && this.lubuSoulTimer <= 1.05) {
+        this.shake = 16;
+        this.spawnRing(exSoul, fySoul - 62, 74, '#ef4444');
+        this.spawnRing(exSoul, fySoul - 62, 52, '#fef08a');
+        this.spawnParticles(exSoul, fySoul - 62, 0, 22, '#ef4444', 'spark');
+        this.spawnPopup(exSoul, fySoul - 98, '크아아아악!! 무쌍!!', '#fef08a', 1.35);
+      }
+      // Act 3 Slam: Spirit plunges straight back into Lu Bu's body -> 80% HP Rebirth!
+      if (prevSoul > 0.45 && this.lubuSoulTimer <= 0.45) {
+        this.impactFrameTimer = 0.08;
+        this.impactFlash = 0.28;
+        this.shake = 18;
+        this.enemyFlash = 0.36;
+        this.enemyPose = 'upper';
+        this.poseTimer = 0.5;
+        this.spawnRing(exSoul, fySoul - 32, 92, '#ef4444');
+        this.spawnRing(exSoul, fySoul - 32, 60, '#f5b82e');
+        this.spawnParticles(exSoul, fySoul - 26, 0, 32, '#ef4444', 'spark');
+        this.spawnParticles(exSoul, fySoul - 26, 0, 18, '#fef08a', 'spark');
+        this.spawnPopup(exSoul, fySoul - 74, '🔥 HP 80% 영혼 부활!!', '#ef4444', 1.32);
+      }
+    }
 
     for (const cf of this.crowdFlashes) cf.life -= rawDt;
     this.crowdFlashes = this.crowdFlashes.filter((cf) => cf.life > 0);
@@ -2721,24 +2781,22 @@ export class RingCanvas {
         ctx.restore();
       }
 
-      // Kage Shadow Clone trailing decoy!
+      // Kage Shadow Clones flanking BOTH sides with dark purple shadow aura!
       if ((this.enemyState.cloneStacks ?? 0) > 0 && !this.koChoreo) {
-        drawFighterSprite(
-          ctx,
-          'kage',
-          pose,
-          ex + 16,
-          ey,
-          3,
-          true,
-          false,
-          0.42,
-          0,
-          undefined,
-          false,
-          1,
-          '#818cf8',
-        );
+        const sway = Math.sin(this.time * 9) * 3;
+        drawFighterSprite(ctx, 'kage', pose, ex - 15 - sway, ey, 3, true, false, 0.36, 0, undefined, false, 1, '#6366f1');
+        drawFighterSprite(ctx, 'kage', pose, ex + 17 + sway, ey, 3, true, false, 0.46, 0, undefined, false, 1, '#a855f7');
+      }
+
+      // Lu Bu permanent blazing crimson-gold Musou aura embers after Soul Rebirth!
+      if (this.enemyState.spriteId === 'lubu' && this.enemyState.enraged && this.lubuSoulTimer <= 0) {
+        for (let i = 0; i < 6; i++) {
+          const a = this.time * 5.2 + (i * Math.PI) / 3;
+          const lx = ex + Math.cos(a) * 24;
+          const ly = ey - 36 + Math.sin(a * 1.6) * 18;
+          ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#fef08a';
+          ctx.fillRect(Math.round(lx), Math.round(ly), 4, 4);
+        }
       }
 
       // Samurai glowing crimson charge embers proportional to iaidoCharge (1..3)!
@@ -2773,10 +2831,11 @@ export class RingCanvas {
         Boolean(this.koChoreo && this.koChoreo.victim === 'enemy' && this.koChoreo.victimHeadgearOff);
       const enemyScaleX =
         this.koChoreo && this.koChoreo.victim === 'enemy' ? this.koChoreo.victimScaleX : 1;
+      const lubuDownForSoul = this.enemyState.spriteId === 'lubu' && this.lubuSoulTimer > 0.45;
       drawFighterSprite(
         ctx,
         this.enemyState.spriteId,
-        pose,
+        lubuDownForSoul ? 'ko_down' : pose,
         ex,
         ey,
         3,
@@ -2788,6 +2847,89 @@ export class RingCanvas {
         enemyHeadOff,
         enemyScaleX,
       );
+
+      // Lu Bu Soul Rebirth 3-Act Spirit Animation: rises above fallen body -> screams -> dives back in!
+      if (lubuDownForSoul) {
+        const prog = 1 - this.lubuSoulTimer / 1.85; // 0..0.76
+        let spiritY = ey;
+        let spiritAlpha = 0.85;
+        let spiritJitterX = 0;
+        let spiritPose: FighterPose = 'upper_jump';
+        if (prog < 0.32) {
+          // Rise up out of fallen Lu Bu's body!
+          const t = prog / 0.32;
+          spiritY = ey - t * 48;
+          spiritAlpha = 0.35 + t * 0.55;
+        } else if (prog < 0.58) {
+          // Hover & SCREAM furiously above fallen body!
+          spiritY = ey - 48 + Math.sin(this.time * 42) * 3;
+          spiritJitterX = Math.sin(this.time * 65) * 4;
+          spiritAlpha = 0.88;
+          // Roaring crimson-gold aura waves pulsing outward!
+          const rWave = 22 + ((this.time * 120) % 42);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.1, 1 - (rWave - 22) / 42);
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(ex, spiritY - 34, rWave, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(ex, spiritY - 34, rWave * 0.72, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          // Dive straight back DOWN into fallen Lu Bu's body!
+          const t = Math.min(1, (prog - 0.58) / 0.18);
+          spiritY = ey - 48 * (1 - t * t);
+          spiritPose = 'upper';
+          spiritAlpha = 0.95;
+          // Vertical crimson soul beam plunging into the body!
+          ctx.save();
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(ex - 9, spiritY - 62, 18, Math.max(10, ey - spiritY + 46));
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(ex - 4, spiritY - 62, 8, Math.max(10, ey - spiritY + 46));
+          ctx.restore();
+        }
+
+        // Giant blazing crimson-gold Warrior Spirit silhouette!
+        drawFighterSprite(
+          ctx,
+          'lubu',
+          spiritPose,
+          ex + spiritJitterX,
+          spiritY,
+          3.6,
+          true,
+          false,
+          spiritAlpha * 0.55,
+          0,
+          undefined,
+          false,
+          1.08,
+          '#ef4444',
+        );
+        drawFighterSprite(
+          ctx,
+          'lubu',
+          spiritPose,
+          ex + spiritJitterX,
+          spiritY,
+          3.2,
+          true,
+          false,
+          spiritAlpha * 0.78,
+          0,
+          undefined,
+          false,
+          1.0,
+          '#fde047',
+        );
+      }
       if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34, this.enemyState.markStacks);
       if (this.enemyState.shield > 0) {
         this.drawPersistentShieldAura(ctx, ex - 22, ey - 36, this.enemyState.shield, this.enemyState.shieldReflect, true);
