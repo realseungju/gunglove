@@ -1042,12 +1042,6 @@ export function resolveExchange(
         bonusTags.push('각성 +1');
       }
 
-      // Persistent Shield Fortification Pressure: attacking while holding unbroken Shield adds +1 dmg!
-      if (actor.shield > 0) {
-        damage += 1;
-        bonusTags.push('철벽 +1');
-      }
-
       // Synergy 1: 1-2 Snipe (Jab markStacks -> Cross: +3 per stack!)
       if (move === 'cross' && target.markStacks > 0) {
         const snipeBonus = target.markStacks * 3;

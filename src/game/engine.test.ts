@@ -516,7 +516,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(upEv?.bonusTags).toContain('슈퍼아머!');
     expect(upEv?.targetPosAfter).toBe(5);
 
-    // Persistent Shield offense (+1 dmg while enemy holds unbroken shield) & Hook shattering persistent shield across beats
+    // Persistent Shield defends (-2 dmg & knockback brace) without adding unfair +1 enemy attack dmg
     const spartan = createEnemy(ENEMIES[1]);
     spartan.shield = 1;
     const pShield = createPlayer();
@@ -529,8 +529,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       ['spear_thrust', 'backstep', 'backstep'],
     );
     const fortHit = resFort.events.find((ev) => ev.actor === 'enemy' && ev.move === 'spear_thrust');
-    expect(fortHit?.bonusTags).toContain('철벽 +1');
-    expect(fortHit?.damage).toBe(5); // 4 base + 1 fortified shield!
+    expect(fortHit?.bonusTags).not.toContain('철벽 +1');
+    expect(fortHit?.damage).toBe(4); // Base 4 dmg cleanly without shield offense bloat
 
     // Feint generation & exposure via bonusReveals
     const aliArch = BOXING_LEGENDS_ENEMIES[4];
