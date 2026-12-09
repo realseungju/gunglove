@@ -113,6 +113,36 @@ interface GameSession {
   };
 }
 
+function speedBolts(speed: number): string {
+  const n = Math.max(1, Math.min(4, speed));
+  return '⚡'.repeat(n);
+}
+
+function getTurnOrderBadge(
+  mySpeed: number,
+  enemyBeat?: PlannedBeat,
+): { text: string; shortText: string; cls: string } {
+  if (!enemyBeat || (enemyBeat.hidden && !enemyBeat.hintKind)) {
+    return { text: '?', shortText: '?', cls: 'ord-unk' };
+  }
+  if (enemyBeat.hidden && enemyBeat.hintKind === 'heavy') {
+    if (mySpeed >= 2) return { text: '🟢선공확정', shortText: '🟢선공', cls: 'ord-first' };
+    return { text: '🟡동속?', shortText: '🟡동속?', cls: 'ord-mid' };
+  }
+  if (enemyBeat.hidden && enemyBeat.hintKind === 'fast') {
+    if (mySpeed >= 4) return { text: '🟢선공확정', shortText: '🟢선공', cls: 'ord-first' };
+    if (mySpeed === 3) return { text: '🟡반반?', shortText: '🟡반반?', cls: 'ord-mid' };
+    return { text: '🔴후공확정', shortText: '🔴후공', cls: 'ord-second' };
+  }
+  const shownMove =
+    enemyBeat.isFeint && !enemyBeat.feintRevealed && enemyBeat.displayMove
+      ? enemyBeat.displayMove
+      : enemyBeat.move;
+  const eSpeed = MOVES[shownMove].speed;
+  if (mySpeed >= eSpeed) return { text: '🟢선공', shortText: '🟢선공', cls: 'ord-first' };
+  return { text: '🔴후공', shortText: '🔴후공', cls: 'ord-second' };
+}
+
 function shortRoundTip(arch: EnemyArchetype): string {
   switch (arch.id) {
     case 'rookie':
@@ -1113,7 +1143,7 @@ class GungloveApp {
           ? ' [페인트 간파됨!]'
           : ' [※ 미세한 페인트 기운 감지!]'
         : '';
-      return `<span class="inspect-tag enemy">적 B${idx + 1} ${def.name}</span><span class="inspect-text">속${def.speed}(${speedLabel(def.speed)}) · ${rng} · ${def.desc}${feintHint}</span>`;
+      return `<span class="inspect-tag enemy">적 B${idx + 1} ${def.name}</span><span class="inspect-text">${speedBolts(def.speed)}(${speedLabel(def.speed)}) · ${rng} · ${def.desc}${feintHint}</span>`;
     }
 
     if (s.inspectedPerk) {
@@ -1263,8 +1293,8 @@ class GungloveApp {
                 return `
                   <button type="button" class="beat-slot hint-beat hint-${beat.hintKind} clickable ${active} ${inspected}" data-enemy-beat="${idx}">
                     <span class="beat-num">B${idx + 1}</span>
-                    <span class="beat-speed">${isFast ? '⚡3~4' : '🔥1~2'}</span>
-                    <span class="beat-label" style="color:${isFast ? '#38bdf8' : '#fb923c'}">${isFast ? '⚡ 고속?' : '🔥 묵직?'}</span>
+                    <span class="beat-speed ${isFast ? 'spd-3' : 'spd-1'}">${isFast ? '⚡⚡⚡+' : '⚡~⚡⚡'}</span>
+                    <span class="beat-label" style="color:${isFast ? '#38bdf8' : '#fb923c'}">${isFast ? '고속?' : '묵직?'}</span>
                     <span class="beat-sub">${isFast ? '공격·자세 혼재' : '중·강타 계열'}</span>
                   </button>
                 `;
@@ -1296,7 +1326,7 @@ class GungloveApp {
             return `
               <button type="button" class="beat-slot clickable ${active} ${inspected} ${feintCls}" data-enemy-beat="${idx}">
                 <span class="beat-num">B${idx + 1}</span>
-                <span class="beat-speed spd-${def.speed}">속${def.speed}·${speedLabel(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
+                <span class="beat-speed bolts spd-${def.speed}">${speedBolts(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
                 <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
                 <span class="beat-sub">${def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
               </button>
@@ -1431,7 +1461,7 @@ class GungloveApp {
     } else if (plannerEl) {
       const getPlannedSpeed = (moveId: MoveId, prevMove: MoveId | null, targetMarked: boolean): { speed: number; boosted: boolean } => {
         const base = MOVES[moveId].speed;
-        if (moveId === 'upper' && prevMove === 'jab') return { speed: 3, boosted: true };
+        if ((moveId === 'upper' || moveId === 'hook') && prevMove === 'jab') return { speed: 3, boosted: true };
         if (moveId === 'cross' && targetMarked && s.perks.includes('quick_draw')) {
           return { speed: 3, boosted: true };
         }
@@ -1442,11 +1472,12 @@ class GungloveApp {
         .map((idx) => {
           const moveId = s.playerPlan[idx];
           const active = s.activeBeatIndex === idx ? 'active-beat' : '';
+          const isNextSlot = idx === s.playerPlan.length && s.mode === 'playing';
           if (!moveId) {
             return `
-              <div class="beat-slot ${active}">
+              <div class="beat-slot ${active} ${isNextSlot ? 'next-slot' : ''}">
                 <span class="beat-num">B${idx + 1}</span>
-                <span class="beat-label" style="color:#5c4d62">빈 슬롯</span>
+                <span class="beat-label" style="color:${isNextSlot ? '#fde047' : '#5c4d62'}">${isNextSlot ? '선택 중' : '빈 슬롯'}</span>
                 <span class="beat-sub">기술 선택</span>
               </div>
             `;
@@ -1456,24 +1487,30 @@ class GungloveApp {
           const prevSlotMove = idx > 0 ? s.playerPlan[idx - 1] : null;
           const markedByIdx = s.enemy.markStacks > 0 || s.playerPlan.slice(0, idx).includes('jab');
           const sp = getPlannedSpeed(moveId, prevSlotMove, markedByIdx);
+          const ord = getTurnOrderBadge(sp.speed, s.enemyPlan[idx]);
           return `
             <div class="beat-slot clickable ${active}" data-slot="${idx}">
-              <span class="beat-num">B${idx + 1} <strong class="spd-${sp.speed}${sp.boosted ? ' spd-boost' : ''}">속${sp.speed}${sp.boosted ? '↑' : ''}</strong></span>
-              <span class="beat-speed">탄 ${ammoAfter}</span>
+              <span class="beat-num">B${idx + 1} <span class="ord-inline ${ord.cls}">${ord.shortText}</span></span>
+              <span class="beat-speed bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span>
               <span class="beat-label" style="color:${def.accent}">${moveIconSvg(moveId, def.accent)} ${def.name}</span>
-              <span class="beat-sub">${def.gunLabel}</span>
+              <span class="beat-sub">잔탄 ${ammoAfter}</span>
             </div>
           `;
         })
         .join('');
 
-      // Estimate distance & setup context at the NEXT slot for live accuracy % preview
+      // Estimate distance, combo streak & setup context at the NEXT slot for live accuracy & turn-order preview
       let simPlanDist = Math.abs(s.enemy.pos - s.player.pos);
+      let plannedAttackStreak = 0;
       for (const qm of s.playerPlan) {
         if (qm === 'step_in' || qm === 'upper') simPlanDist = Math.max(1, simPlanDist - 1);
         if (qm === 'backstep' || qm === 'cross') simPlanDist = Math.min(6, simPlanDist + 1);
+        if (MOVES[qm].kind === 'attack') plannedAttackStreak += 1;
+        else plannedAttackStreak = 0;
       }
       const prevQueued = s.playerPlan.length > 0 ? s.playerPlan[s.playerPlan.length - 1] : null;
+      const nextSlotIdx = s.playerPlan.length;
+      const nextEnemyBeat = nextSlotIdx < 3 ? s.enemyPlan[nextSlotIdx] : undefined;
 
       const renderAttackBtn = (moveId: MoveId) => {
         const st = getEffectiveMoveStats(moveId, s.perks, true);
@@ -1492,50 +1529,56 @@ class GungloveApp {
           targetHasGuardOrShield: s.enemy.shield > 0 || s.enemy.guarding,
           counterReady: s.player.counterReady || prevQueued === 'slip',
           hadJabSetup: prevQueued === 'jab',
+          hadHookSetup: prevQueued === 'hook',
           hadStepInSetup: prevQueued === 'step_in',
           hadBackstepSetup: prevQueued === 'backstep',
+          comboChain: plannedAttackStreak,
           gymLevels: effGym,
         });
         const accPct = Math.round(accPreview.chance * 100);
         const accCls = accPct >= 100 ? 'acc-100' : accPct >= 85 ? 'acc-hi' : accPct <= 60 ? 'acc-low' : 'acc-mid';
+        const comboHint =
+          plannedAttackStreak >= 2
+            ? '🔥3타!'
+            : prevQueued === 'jab' && moveId === 'cross'
+              ? '원투+3'
+              : prevQueued === 'jab' && moveId === 'upper'
+                ? '셋업↑'
+                : prevQueued === 'jab' && moveId === 'hook'
+                  ? '+1탄↑'
+                  : prevQueued === 'hook' && moveId === 'upper'
+                    ? '바디+2'
+                    : null;
         const trait =
-          adaptLv > 0
+          comboHint ??
+          (adaptLv > 0
             ? `학습Lv${adaptLv}`
-            : moveId === 'jab'
-              ? '표식'
-              : moveId === 'cross'
-                ? st.ignoreCornerRecoil || effGym.cross >= 3
-                  ? '관통·안전'
-                  : '반동'
-                : moveId === 'upper'
-                  ? '넉백'
-                  : s.enemy.shield > 0
-                    ? `실드x${s.enemy.shield}파쇄!`
-                    : '실드파쇄';
-        const hookHotCls = moveId === 'hook' && s.enemy.shield > 0 ? 'hook-hot' : '';
+            : moveId === 'hook' && s.enemy.shield > 0
+              ? `실드x${s.enemy.shield}파쇄!`
+              : rangeText);
+        const hookHotCls =
+          (moveId === 'hook' && s.enemy.shield > 0) || comboHint ? 'hook-hot' : '';
         const markedForNext = s.enemy.markStacks > 0 || s.playerPlan.includes('jab');
         const sp = getPlannedSpeed(moveId, prevQueued, markedForNext);
+        const ord = nextSlotIdx < 3 ? getTurnOrderBadge(sp.speed, nextEnemyBeat) : null;
 
         return `
           <button class="move-btn ${hookHotCls}" data-move="${moveId}" style="--accent:${st.accent}" ${affordable ? '' : 'disabled'}>
             <div class="move-top">
               <div class="move-title-wrap">
                 ${moveIconSvg(moveId, st.accent)}
-                <div>
-                  <div class="move-name" style="color:${st.accent}">${st.name}</div>
-                  <div class="move-gun">${st.gunLabel}</div>
-                </div>
+                <div class="move-name" style="color:${st.accent}">${st.name}</div>
               </div>
               <div class="move-badges">
-                <span class="spd-pill spd-${sp.speed}${sp.boosted ? ' spd-boost' : ''}">속${sp.speed}${sp.boosted ? '↑' : ''}·${speedLabel(sp.speed)}</span>
+                <span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span>
                 <span class="move-cost">-${st.ammoCost}탄</span>
               </div>
             </div>
             <div class="move-chips">
-              <span class="stat-chip dmg">DMG ${st.damage}</span>
+              ${ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : ''}
+              <span class="stat-chip dmg">${st.damage}뎀</span>
               <span class="stat-chip acc ${accCls}">${accPct}%</span>
-              <span class="stat-chip">${rangeText}</span>
-              <span class="stat-chip" style="${adaptLv > 0 ? 'color:#f87171;border-color:#991b1b' : ''}">${trait}</span>
+              <span class="stat-chip ${comboHint ? 'combo-hot-chip' : ''}" style="${adaptLv > 0 && !comboHint ? 'color:#f87171;border-color:#991b1b' : ''}">${trait}</span>
             </div>
           </button>
         `;
@@ -1546,15 +1589,16 @@ class GungloveApp {
         const affordable = s.mode === 'playing' && s.playerPlan.length < 3;
         const sub =
           moveId === 'slip'
-            ? '회피+2'
+            ? '회피'
             : moveId === 'step_in'
-              ? '앞 1칸'
+              ? '앞1칸'
               : s.perks.includes('phantom_backstep')
                 ? '뒤1·잔상'
-                : '뒤 1칸';
+                : '뒤1칸';
         const backstepBonusNow =
           moveId === 'backstep' && effGym.backstep >= 3 && !s.playerPlan.includes('backstep');
-        const gainBadge = moveId === 'slip' ? '회피+2' : `+${st.ammoGain + (backstepBonusNow ? 1 : 0)}`;
+        const gainBadge = moveId === 'slip' ? '+2탄' : `+${st.ammoGain + (backstepBonusNow ? 1 : 0)}`;
+        const ord = nextSlotIdx < 3 ? getTurnOrderBadge(st.speed, nextEnemyBeat) : null;
 
         return `
           <button class="move-btn footwork-btn" data-move="${moveId}" style="--accent:${st.accent}" ${affordable ? '' : 'disabled'}>
@@ -1566,8 +1610,8 @@ class GungloveApp {
               <span class="move-cost gain">${gainBadge}</span>
             </div>
             <div class="move-chips">
-              <span class="stat-chip spd-chip spd-${st.speed}">속${st.speed}·${speedLabel(st.speed)}</span>
-              <span class="stat-chip">${sub}</span>
+              <span class="bolts spd-${st.speed}">${speedBolts(st.speed)}</span>
+              ${ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : `<span class="stat-chip">${sub}</span>`}
             </div>
           </button>
         `;
@@ -1585,7 +1629,7 @@ class GungloveApp {
 
       plannerEl.innerHTML = `
         <div class="planner-head">
-          <span>내 3박자 · <strong style="color:#7dd3fc">속4&gt;3&gt;2&gt;1</strong> (동속=나 선공)</span>
+          <span>내 3박자 · <strong style="color:#fde047">⚡많을수록 선공</strong> (동속=나)</span>
           <span>탄창 ${s.player.ammo} → <strong style="color:var(--brass)">${projectedEndAmmo}</strong></span>
         </div>
         <div class="beat-row">${playerSlotsHtml}</div>
@@ -1757,11 +1801,11 @@ class GungloveApp {
           <div class="modal-card">
             <h2 class="modal-title">GUNGLOVE 이종 격투장 규칙</h2>
             <ul class="help-list">
-              <li><strong>안개전 & 템포 힌트:</strong> 1턴은 3칸 모두 ???, 2턴부터도 기본 <strong>1공개 · 1템포 힌트(⚡고속?/🔥묵직?) · 1???</strong>만 보입니다. <strong>위빙 회피·헛침 유도·훅 실드 파쇄</strong>로 다음 턴 추가 간파 및 페인트 폭로!</li>
-              <li><strong>명중률 & 트레이닝 체육관:</strong> Lv0 공격은 75~80%에서 시작하며(카운터·빈틈 +20% · 표식 +15% · 잽→어퍼 100%), <strong>5스테이지 보스 클리어 포인트(🏆 PT)</strong>로 체육관에서 7개 기술을 영구 강화할 수 있습니다!</li>
-              <li><strong>지속 실드 & 훅 파쇄:</strong> 적의 가드·방패 진격·숄더 롤은 턴이 넘어가도 유지되는 <strong>지속 실드(피격 -2 · 넉백 버팀)</strong>를 쌓습니다. <strong>훅(3뎀)</strong>으로 치면 모든 실드를 일괄 파쇄(+2~3뎀 · 적 -1탄 · 빈틈)!</li>
-              <li><strong>원-투 스나이프(잽→라이트):</strong> 잽 표식 적엔 2~5칸 · +3뎀(총 6). <strong>셋업 샷건(잽→어퍼):</strong> 선공 + 100% 확정 + 넉백 2! (무셋업 끝사거리 어퍼는 50% 확률로 적이 조롱 회피!)</li>
-              <li><strong>위빙 스침 & 잔상 백스텝:</strong> 위빙은 중·강타 88% / 고속 75% 회피(+2탄·카운터, 연속 -20%). 실패 시 <strong>스침(피해 반감·반격 실패)</strong>, 헛위빙=빈틈!</li>
+              <li><strong>우선순위(⚡):</strong> <strong>⚡가 많을수록 선공</strong>(⚡⚡⚡⚡ 위빙·가드 → ⚡⚡⚡ 잽·스텝 → ⚡⚡ 훅 → ⚡ 라이트·어퍼 · 동속=나 선공). 내 슬롯·버튼에 <strong>🟢선공 / 🔴후공</strong>이 실시간 표시됩니다!</li>
+              <li><strong>복싱 콤보 체인:</strong> 연속 공격 시 <strong>2연타(+1뎀·명중+15%)</strong>, <strong>3연타 피니셔(+3뎀·100%·관통·+1탄)</strong>!</li>
+              <li><strong>5대 콤비네이션:</strong> 잽→라이트(원투+3) · 잽→어퍼(선공↑·넉백2) · <strong>잽→훅(선공↑·+1탄 회수)</strong> · <strong>훅→어퍼(+2·관통)</strong> · <strong>잽→훅→어퍼(4탄 3연타 풀콤보!)</strong></li>
+              <li><strong>지속 실드 & 훅 파쇄:</strong> 적의 방어 기술은 턴이 넘어가도 유지되는 <strong>지속 실드(피격 -2·넉백 버팀)</strong>를 쌓습니다. <strong>훅(3뎀)</strong>으로 치면 모든 실드를 일괄 파쇄(+2~3뎀·적 -1탄·빈틈)!</li>
+              <li><strong>위빙 스침 & 체육관(GYM):</strong> 위빙 성공 시 +2탄·카운터(+2·관통), 실패 시 스침(피해 반감). 5R 클리어 포인트(🏆 PT)로 체육관에서 7개 기술을 영구 강화!</li>
             </ul>
             <button class="primary-btn" id="btn-close-help">링으로 돌아가기</button>
           </div>

@@ -209,8 +209,10 @@ export interface AttackAccuracyInput {
   targetHasGuardOrShield: boolean;
   counterReady: boolean;
   hadJabSetup: boolean;
+  hadHookSetup?: boolean;
   hadStepInSetup: boolean;
   hadBackstepSetup: boolean;
+  comboChain?: number; // 0=1st hit, 1=2nd consecutive attack, 2+=3rd hit finisher!
   gymLevels: GymLevels;
 }
 
@@ -219,6 +221,13 @@ export function getPlayerAttackAccuracy(input: AttackAccuracyInput): {
   isFarUpper: boolean;
 } {
   const lv = input.gymLevels;
+  const chain = input.comboChain ?? 0;
+
+  // 3-HIT COMBO FINISHER is always 100% locked-in accuracy!
+  if (chain >= 2) {
+    return { chance: 1.0, isFarUpper: false };
+  }
+
   let chance = 1.0;
   let isFarUpper = false;
 
@@ -233,6 +242,7 @@ export function getPlayerAttackAccuracy(input: AttackAccuracyInput): {
     const isUnsetupFar =
       input.distAfterAdvance === 2 &&
       !input.hadJabSetup &&
+      !input.hadHookSetup &&
       !input.counterReady &&
       !input.targetExposed;
     if (isUnsetupFar) {
@@ -243,6 +253,7 @@ export function getPlayerAttackAccuracy(input: AttackAccuracyInput): {
       const closeBonuses = [0, 0.08, 0.16, 0.25];
       chance = 0.75 + closeBonuses[Math.min(3, lv.upper)];
       if (input.hadJabSetup) chance += 0.25;
+      else if (input.hadHookSetup) chance += 0.15;
     }
   } else if (input.move === 'hook') {
     const bonuses = [0, 0.07, 0.14, 0.2];
@@ -250,6 +261,11 @@ export function getPlayerAttackAccuracy(input: AttackAccuracyInput): {
     if (input.targetHasGuardOrShield) chance += 0.1;
   } else {
     return { chance: 1.0, isFarUpper: false };
+  }
+
+  // Combo chain 2-HIT rhythm bonus (+15% accuracy!)
+  if (chain === 1 && !isFarUpper) {
+    chance += 0.15;
   }
 
   // Tactical accuracy boosts (Counter / Exposed / Step-in & Backstep Gym training)

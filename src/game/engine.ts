@@ -95,6 +95,7 @@ export function projectAmmoTimeline(
 ): number[] {
   let ammo = startAmmo;
   let backstepBonusUsed = false;
+  let attackStreak = 0;
   const out: number[] = [];
   for (let i = 0; i < plan.length; i++) {
     const m = plan[i];
@@ -117,6 +118,19 @@ export function projectAmmoTimeline(
       } else {
         gain = 0;
       }
+    }
+    if (def.kind === 'attack') {
+      attackStreak += 1;
+      // Infight Combo (Jab -> Hook) refunds +1 ammo so 4-ammo 3-hit combos (Jab->Hook->Upper) work!
+      if (m === 'hook' && i > 0 && plan[i - 1] === 'jab') {
+        gain += 1;
+      }
+      // 3-HIT COMBO FINISHER refunds +1 ammo!
+      if (attackStreak >= 3) {
+        gain += 1;
+      }
+    } else {
+      attackStreak = 0;
     }
     ammo = Math.max(0, Math.min(maxAmmo, ammo - def.ammoCost + gain));
     out.push(ammo);
@@ -169,7 +183,7 @@ function getEffectiveSpeed(
   playerPerks: PerkId[],
 ): number {
   const base = MOVES[moveId].speed;
-  if (moveId === 'upper' && actor.lastHitMove === 'jab') {
+  if ((moveId === 'upper' || moveId === 'hook') && actor.lastHitMove === 'jab') {
     return 3;
   }
   if (
@@ -250,6 +264,7 @@ export function resolveExchange(
   let prevBeatPlayerBackstep = false;
   let playerSlipUses = 0;
   let enemySlipUses = 0;
+  let playerComboHits = 0;
 
   for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
     if (winner) break;
@@ -332,6 +347,7 @@ export function resolveExchange(
         actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
+        if (isPlayer) playerComboHits = 0;
         events.push({
           beatIndex,
           actor: actor.side,
@@ -359,6 +375,7 @@ export function resolveExchange(
       if (stats.kind === 'defense') {
         actor.lastHitMove = null;
         actor.lastMove = move;
+        if (isPlayer) playerComboHits = 0;
 
         if (move === 'slip') {
           actor.slipping = true;
@@ -588,6 +605,7 @@ export function resolveExchange(
       if (stats.kind === 'move') {
         actor.lastHitMove = null;
         actor.lastMove = move;
+        if (isPlayer) playerComboHits = 0;
         if (stats.advanceBefore > 0) shiftFighter(actor, target, stats.advanceBefore);
         if (stats.recoilAfter > 0) shiftFighter(actor, target, -stats.recoilAfter);
         if (isPlayer && move === 'backstep' && actor.pos < actorPosBefore) {
@@ -650,6 +668,7 @@ export function resolveExchange(
 
       // 4. Attack moves
       const hadJabSetup = actor.lastHitMove === 'jab';
+      const hadHookSetup = actor.lastHitMove === 'hook';
       const hadStepInSetup = actor.lastMove === 'step_in';
       const hadBackstepSetup = actor.lastMove === 'backstep';
       const iaidoUsed = stats.requiresIaido ? actor.iaidoCharge : 0;
@@ -685,6 +704,7 @@ export function resolveExchange(
         actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
+        if (isPlayer) playerComboHits = 0;
 
         const whiffTags = cornerRecoil ? ['WHIFF!', '코너 반동·빈틈'] : ['WHIFF!', '빈틈'];
         // Perk: Phantom Backstep (6-A) — same-beat OR previous-beat backstep whiff grants +2 ammo & Counter!
@@ -770,6 +790,7 @@ export function resolveExchange(
         actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
+        if (isPlayer) playerComboHits = 0;
         target.counterReady = true;
         events.push({
           beatIndex,
@@ -804,6 +825,7 @@ export function resolveExchange(
         actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
+        if (isPlayer) playerComboHits = 0;
         target.shoulderRolling = false;
         target.counterReady = true;
         events.push({
@@ -844,9 +866,10 @@ export function resolveExchange(
 
         if (isSignaturePerfectSlip || rng() < slipChance) {
           applyRecoil();
-          actor.exposed = true;
+          // Slip grants Counter (+2 & pierce) +2 ammo WITHOUT double-dipping Exposed!
           actor.lastHitMove = null;
           actor.lastMove = move;
+          if (isPlayer) playerComboHits = 0;
           target.slipping = false;
           target.counterReady = true;
           target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
@@ -890,6 +913,7 @@ export function resolveExchange(
         actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
+        if (isPlayer) playerComboHits = 0;
         target.flowing = false;
         actor.hp = Math.max(0, actor.hp - 2);
 
@@ -937,7 +961,7 @@ export function resolveExchange(
         continue;
       }
 
-      // Case B3: Player Base Accuracy Roll (70~80% Lv0 -> up to 100% via Gym/Setups; far-edge Uppercut triggers cocky dodge!)
+      // Case B3: Player Base Accuracy Roll (75~80% Lv0 -> up to 100% via Gym/Setups/Combos!)
       if (isPlayer) {
         const acc = getPlayerAttackAccuracy({
           move,
@@ -947,12 +971,15 @@ export function resolveExchange(
           targetHasGuardOrShield: target.guarding || target.shield > 0 || target.iaidoStanceActive,
           counterReady: actor.counterReady,
           hadJabSetup,
+          hadHookSetup,
           hadStepInSetup,
           hadBackstepSetup,
+          comboChain: playerComboHits,
           gymLevels: effectiveGym,
         });
         if (acc.chance < 1 && rng() >= acc.chance) {
           const pct = Math.round(acc.chance * 100);
+          playerComboHits = 0;
           if (acc.isFarUpper) {
             const taunt = getUpperFarTaunt(target.spriteId);
             actor.exposed = true;
@@ -1055,6 +1082,33 @@ export function resolveExchange(
       if (move === 'upper' && hadJabSetup) {
         knockback = 2;
         bonusTags.push('셋업 샷건!');
+      }
+
+      // Synergy 2b: Infight Flurry (Jab -> Hook: speed 3 +1 ammo refund!)
+      if (isPlayer && move === 'hook' && hadJabSetup) {
+        actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+        bonusTags.push('인파이트 연타 (+1탄)');
+      }
+
+      // Synergy 2c: Body-Head Break (Hook -> Uppercut: +2 dmg & guard pierce!)
+      if (isPlayer && move === 'upper' && hadHookSetup) {
+        damage += 2;
+        pierceGuard = true;
+        bonusTags.push('바디-헤드 (+2·관통)');
+      }
+
+      // Boxing Combo Chain (Player consecutive hits in a turn: 2-HIT +1, 3-HIT FINISHER +3 & pierce & +1 ammo!)
+      if (isPlayer) {
+        playerComboHits += 1;
+        if (playerComboHits === 2) {
+          damage += 1;
+          bonusTags.push('2-HIT COMBO (+1)');
+        } else if (playerComboHits >= 3) {
+          damage += 3;
+          pierceGuard = true;
+          actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+          bonusTags.push('3-HIT FINISHER!! (+3·+1탄)');
+        }
       }
 
       // Gym Lv3 Jab Mastery: +1 bonus damage when jabbing an already-marked target!
@@ -1596,7 +1650,11 @@ export function detectPlannedCombos(
       shieldStillUp = true;
     }
     if (plan[i] === 'upper' && simDist !== undefined && simDist >= 3) {
-      const hasSetup = i > 0 && (plan[i - 1] === 'jab' || plan[i - 1] === 'slip');
+      const hasSetup =
+        (i > 0 && (plan[i - 1] === 'jab' || plan[i - 1] === 'hook' || plan[i - 1] === 'slip')) ||
+        (i === 2 &&
+          MOVES[plan[0]].kind === 'attack' &&
+          MOVES[plan[1]].kind === 'attack');
       if (!hasSetup) {
         tags.push(`B${i + 1} 끝사거리 어퍼 (50% 회피 주의!)`);
       }
@@ -1607,6 +1665,12 @@ export function detectPlannedCombos(
       }
       if (plan[i] === 'jab' && plan[i + 1] === 'upper') {
         tags.push('셋업 샷건 (선공·확정·넉백2)');
+      }
+      if (plan[i] === 'jab' && plan[i + 1] === 'hook') {
+        tags.push('인파이트 연타 (선공·+1탄)');
+      }
+      if (plan[i] === 'hook' && plan[i + 1] === 'upper') {
+        tags.push('바디-헤드 (+2·관통)');
       }
       if (plan[i] === 'slip' && MOVES[plan[i + 1]].kind === 'attack') {
         tags.push('위빙 카운터 (+2·관통)');
@@ -1623,6 +1687,14 @@ export function detectPlannedCombos(
       if (plan[i] === 'step_in' || plan[i] === 'upper') simDist = Math.max(1, simDist - 1);
       if (plan[i] === 'backstep' || plan[i] === 'cross') simDist = Math.min(6, simDist + 1);
     }
+  }
+  if (
+    plan.length === 3 &&
+    MOVES[plan[0]].kind === 'attack' &&
+    MOVES[plan[1]].kind === 'attack' &&
+    MOVES[plan[2]].kind === 'attack'
+  ) {
+    tags.push('🔥 3-HIT 피니셔 (+3·관통·+1탄)');
   }
   return tags;
 }

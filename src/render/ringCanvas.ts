@@ -824,8 +824,13 @@ export class RingCanvas {
 
     // HIT / WALL SLAM / GUARD BREAK / SLIP GRAZE!
     const isGraze = ev.bonusTags.some((t) => t.includes('위빙 스침'));
+    const is3HitFinisher = ev.bonusTags.some((t) => t.includes('3-HIT FINISHER'));
+    const isBodyHead = ev.bonusTags.some((t) => t.includes('바디-헤드'));
+    const is2Hit = ev.bonusTags.some((t) => t.includes('2-HIT COMBO'));
     const isFatal = Boolean(options?.isFatalBlow);
-    const isMega = !isGraze && (isFatal || ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break');
+    const isMega =
+      !isGraze &&
+      (isFatal || is3HitFinisher || ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break');
     const isHeavy = !isGraze && (ev.damage >= 4 || isMega);
     if (isGraze) {
       if (actorIsPlayer) {
@@ -885,13 +890,23 @@ export class RingCanvas {
       this.punchZoom(targetX, chestY, 1.1);
       this.spawnCrowdFlashes(4);
 
-      if (ev.type === 'wall_slam') this.spawnBanner('WALL SLAM!!', '#f97316');
+      if (is3HitFinisher) this.spawnBanner('3-HIT FINISHER!!', '#f5b82e');
+      else if (ev.type === 'wall_slam') this.spawnBanner('WALL SLAM!!', '#f97316');
       else if (ev.type === 'guard_break') {
         const isShieldShatter = ev.bonusTags.some((t) => t.includes('실드 파쇄'));
         this.spawnBanner(isShieldShatter ? 'SHIELD SHATTER!!' : 'GUARD BREAK!', '#c084fc');
       }
+      else if (isBodyHead) this.spawnBanner('BODY-HEAD BREAK!!', '#c084fc');
       else if (ev.bonusTags.some((t) => t.includes('COUNTER'))) this.spawnBanner('COUNTER SHOT!!', '#4ade80');
       else if (ev.bonusTags.some((t) => t.includes('원-투'))) this.spawnBanner('1-2 SNIPE!!', '#38bdf8');
+    }
+
+    if (is3HitFinisher) {
+      this.spawnRing(targetX, chestY, 64, '#fde047');
+      this.spawnParticles(targetX, chestY, dir, 18, '#fde047', 'spark');
+      this.spawnPopup(actorX, chestY - 46, '3-HIT FINISHER! +1탄', '#fde047', 1.2);
+    } else if (is2Hit) {
+      this.spawnPopup(actorX, chestY - 44, '2-HIT COMBO!', '#38bdf8', 1.05);
     }
 
     if (ev.type === 'wall_slam') {

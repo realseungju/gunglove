@@ -49,8 +49,9 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
 
     expect(jabHit?.type).toBe('attack_hit');
     expect(crossHit?.type).toBe('attack_hit');
-    expect(crossHit?.damage).toBe(6);
+    expect(crossHit?.damage).toBe(7); // 3 base + 3 snipe + 1 (2-HIT COMBO)
     expect(crossHit?.bonusTags).toContain('원-투 스나이프 +3');
+    expect(crossHit?.bonusTags).toContain('2-HIT COMBO (+1)');
     expect(crossHit?.actorPosAfter).toBe(1); // recoiled 2 -> 1 after cross
     expect(res.player.pos).toBe(0); // then backstepped 1 -> 0 on Beat 3
   });
@@ -74,7 +75,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     expect(resDodge.events.find((ev) => ev.type === 'attack_dodged')).toBeDefined();
     const counterCross = resDodge.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
-    expect(counterCross?.damage).toBe(7);
+    expect(counterCross?.damage).toBe(5); // 3 base + 2 COUNTER (no double-dip Exposed!)
 
     // Empty slip whiff
     p.ammo = 1;
@@ -220,8 +221,9 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       () => 0.1,
     );
     const crossEv = res.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
-    expect(crossEv?.damage).toBe(9); // base 3 + 2*3 = 9!
+    expect(crossEv?.damage).toBe(12); // base 3 + 2*3 (double mark) + 3 (3-HIT FINISHER!) = 12!
     expect(crossEv?.bonusTags).toContain('원-투 스나이프 +6');
+    expect(crossEv?.bonusTags).toContain('3-HIT FINISHER!! (+3·+1탄)');
   });
 
   it('generates dynamic Samurai plans and projects ammo cleanly', () => {
@@ -618,7 +620,39 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     const upperHit = resSetup.events.find((e) => e.actor === 'player' && e.move === 'upper');
     expect(upperHit?.type).toBe('attack_hit');
-    expect(upperHit?.damage).toBe(4);
+    expect(upperHit?.damage).toBe(5); // 4 base + 1 (2-HIT COMBO!)
+  });
+
+  it('Boxing Combinations: Jab->Hook->Upper 3-hit full combo works on 4 ammo with speed promo, Body-Head pierce, and 3-HIT Finisher', () => {
+    // Ammo projection: start 4 -> Jab(-1=3) -> Hook(-1,+1 refund=3) -> Upper(-2,+1 finisher=2)
+    expect(projectAmmoTimeline(4, 4, ['jab', 'hook', 'upper'])).toEqual([3, 3, 2]);
+
+    const p = createPlayer();
+    const e = createEnemy(ENEMIES[4]); // Magnum King (26 HP so he survives to take Beat 3!)
+    p.pos = 2;
+    e.pos = 4;
+
+    // Even with worst RNG on Beat 3 (0.99), 3-HIT FINISHER is 100% guaranteed accuracy!
+    let calls = 0;
+    const res = resolveExchange(
+      p,
+      e,
+      ['jab', 'hook', 'upper'],
+      ['step_in', 'guard', 'guard'],
+      [],
+      undefined,
+      () => (++calls <= 2 ? 0.1 : 0.99),
+    );
+    const hookEv = res.events.find((ev) => ev.actor === 'player' && ev.move === 'hook');
+    const upperEv = res.events.find((ev) => ev.actor === 'player' && ev.move === 'upper');
+    expect(hookEv?.bonusTags).toContain('인파이트 연타 (+1탄)');
+    expect(hookEv?.bonusTags).toContain('2-HIT COMBO (+1)');
+    expect(upperEv?.type).toBe('attack_hit');
+    expect(upperEv?.bonusTags).toContain('바디-헤드 (+2·관통)');
+    expect(upperEv?.bonusTags).toContain('3-HIT FINISHER!! (+3·+1탄)');
+    // Upper dmg: 4 base + 2 (Body-Head) + 3 (3-HIT) + 2 (Exposed from Hook guard_break!) = 11 dmg, piercing B3 guard!
+    expect(upperEv?.damage).toBe(11);
+    expect(res.player.ammo).toBe(2);
   });
 
   it('Base accuracy (75-80% Lv0) misses cleanly without Exposed, while Gym upgrades unlock 100% accuracy & skill masteries', () => {
