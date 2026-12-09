@@ -566,9 +566,10 @@ export function resolveExchange(
 
     let playerBacksteppedMoved = false;
     let playerSteppedMoved = false;
+    let playerShuffleRetreated = false;
     let jokerTrapActive = false;
     let jokerTrapTriggered = false;
-    let enemyWeakenedByCounterJab = false;
+    let enemyCounterJabStunned = false;
     const beatHitReceived: Record<Side, boolean> = { player: false, enemy: false };
     const beatHeavyInterrupt: Record<Side, boolean> = { player: false, enemy: false };
 
@@ -667,6 +668,39 @@ export function resolveExchange(
           targetAmmoAfter: target.ammo,
           iaidoChargeAfter: 0,
           summary: `${actor.name} 발도가 풀려 헛동작! (빈틈 노출)`,
+        });
+        continue;
+      }
+
+      // 1a. Check Counter-Jab / Stopper-Jab Stun! Cancels enemy's follow-up attack on this beat!
+      if (!isPlayer && enemyCounterJabStunned && stats.kind === 'attack') {
+        const isStopper = hasPerk(playerPerks, 'stopper_jab');
+        if (isStopper) actor.exposed = true;
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        chargeOverdrive(20);
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'barrage_broken',
+          damage: 0,
+          bonusTags: isStopper
+            ? ['⚡ 스톱퍼 잽 저지!', '공격 무효 · 빈틈!']
+            : ['⚡ 카운터 잽 저지!', '적 공격 무효화!'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          actorShieldAfter: actor.shield,
+          targetShieldAfter: target.shield,
+          overdriveAfter: player.overdrive,
+          summary: `${actor.name} 선공 카운터 잽에 막혀 ${stats.shortLabel} 무효화!${isStopper ? ' (빈틈!)' : ''}`,
         });
         continue;
       }
@@ -1642,16 +1676,17 @@ export function resolveExchange(
           target.hp = Math.max(0, target.hp - 2);
           whiffTags.push('🤠 유물 도탄 +2!');
         }
-        // Perk: Phantom Backstep (6-A) — same-beat OR previous-beat backstep whiff grants +2 ammo & Counter!
+        // Perk: Phantom Backstep (6-A) OR Butterfly Shuffle — backstep/shuffle-jab whiff grants +2 ammo & Counter!
         if (
           !isPlayer &&
           target.side === 'player' &&
-          hasPerk(playerPerks, 'phantom_backstep') &&
-          (playerPlan[beatIndex] === 'backstep' || prevBeatPlayerBackstep)
+          ((hasPerk(playerPerks, 'phantom_backstep') &&
+            (playerPlan[beatIndex] === 'backstep' || prevBeatPlayerBackstep)) ||
+            (hasPerk(playerPerks, 'butterfly_shuffle') && playerShuffleRetreated))
         ) {
           target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
           target.counterReady = true;
-          whiffTags.push('잔상 +2탄·카운터!');
+          whiffTags.push(playerShuffleRetreated ? '🦋 나비 셔플 +2탄·카운터!' : '잔상 +2탄·카운터!');
           if (hasPerk(playerPerks, 'phantom_counter')) {
             target.phantomPriority = true;
             whiffTags.push('팬텀 최우선!');
@@ -2466,22 +2501,26 @@ export function resolveExchange(
       }
 
       // === JAB & CROSS OUTBOXING UPGRADE ===
-      // 1) Counter-Jab: fast Jab beating a slower enemy attack (speed <= 2) deals +1 & weakens enemy beat attack -1!
+      // 1) Perk Counter-Jab / Fusion Stopper-Jab: fast Jab beating an enemy attack has 40%/60%/65% chance to CANCEL enemy's attack!
       if (
         isPlayer &&
         move === 'jab' &&
         beatFirstActor === 'player' &&
         MOVES[eMove].kind === 'attack' &&
-        eSpeed <= 2
+        hasPerk(playerPerks, 'counter_jab')
       ) {
-        damage += 1;
-        enemyWeakenedByCounterJab = true;
-        if (target.spriteId === 'asura') asuraCounterplays += 1;
-        bonusTags.push('⚡ 카운터 잽 (+1·적 공격 -1!)');
-      }
-      if (!isPlayer && enemyWeakenedByCounterJab) {
-        damage = Math.max(1, damage - 1);
-        bonusTags.push('카운터 잽 약화 -1');
+        const isStopper = hasPerk(playerPerks, 'stopper_jab');
+        const stunChance = isStopper ? 0.65 : target.markStacks > 0 ? 0.6 : 0.4;
+        if (rng() < stunChance) {
+          enemyCounterJabStunned = true;
+          if (target.spriteId === 'asura') asuraCounterplays += 1;
+          if (isStopper) {
+            actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+            bonusTags.push('⚡ 스톱퍼 잽 스턴! (+1탄·적 공격 무효!)');
+          } else {
+            bonusTags.push('⚡ 카운터 잽 스턴! (적 공격 무효!)');
+          }
+        }
       }
       // 2) Cross Long-Range Bonus (+1 dmg & 2x Lucky Crit at dist >= 3) & Marked Cross Guard Pierce!
       const isLongRangeCross = isPlayer && move === 'cross' && dist >= 3;
@@ -2911,15 +2950,20 @@ export function resolveExchange(
         bonusTags.push('풋워크 +1');
       }
 
-      // Perk: Infight Rush (step_in -> upper/hook +2)
+      // Perk: Infight Rush (step_in -> upper/hook OR point-blank dist === 1 upper/hook: +2!)
       if (
         isPlayer &&
-        hadStepInSetup &&
+        (hadStepInSetup || dist === 1) &&
         (move === 'upper' || move === 'hook') &&
         hasPerk(playerPerks, 'infight_rush')
       ) {
         damage += 2;
-        bonusTags.push('인파이트 +2');
+        bonusTags.push(dist === 1 && !hadStepInSetup ? '인파이트 밀착 +2' : '인파이트 +2');
+      }
+      // Perk: Dragon's Breath point-blank dist === 1 extra flame +1!
+      if (isPlayer && move === 'upper' && dist === 1 && hasPerk(playerPerks, 'dragons_breath')) {
+        damage += 1;
+        bonusTags.push('🔥 초근접 소이탄 +1');
       }
 
       // Perk: Ricochet (jab/cross vs corner enemy +2) & Fusion Quick Ricochet (cross anywhere +2!)
@@ -3225,6 +3269,25 @@ export function resolveExchange(
         shiftFighter(target, actor, -1);
       }
 
+      // === DISTANCE FALLOFF: Uppercut 2-tile spread (70%, Gym Lv3 85%) & Jab/Cross max-range falloff chance! ===
+      if (move === 'upper' && dist >= 2 && !(isPlayer && enemy.rangeInverted) && damage > 0) {
+        const mult = isPlayer && effectiveGym.upper >= 3 ? 0.85 : 0.7;
+        damage = Math.max(1, Math.round(damage * mult));
+        bonusTags.push(mult >= 0.85 ? '💨 2칸 산탄 감쇠(85%)' : '💨 2칸 산탄 감쇠(70%)');
+      } else if (
+        (move === 'jab' || move === 'cross') &&
+        dist === effectiveMaxRange &&
+        damage > 0 &&
+        !(isPlayer && isOverdriveTurn) &&
+        !(isPlayer && (hasPerk(playerPerks, 'hawk_eye') || hasPerk(playerPerks, 'pierce_scope')))
+      ) {
+        const threshold = move === 'jab' ? 0.6 : 0.65; // 40% chance for Jab, 35% chance for Cross!
+        if (rng() >= threshold) {
+          damage = Math.max(1, Math.round(damage * 0.7));
+          bonusTags.push('💨 끝사거리 감쇠(70%)');
+        }
+      }
+
       // Shaolin Monk Golden Body: first hit each turn deals 0 damage & sheds golden shell!
       let goldenBodyBlocked = false;
       if (isPlayer && target.spriteId === 'monk' && target.goldenBodyReady) {
@@ -3328,10 +3391,25 @@ export function resolveExchange(
         }
       }
 
-      // Apply recoil after firing
+      // Apply recoil after firing (+ Shuffle Jab auto-backstep after fast Jab hit!)
       const cornerRecoil = applyRecoil();
       if (cornerRecoil) {
         bonusTags.push('코너 반동·빈틈!');
+      }
+      if (
+        isPlayer &&
+        move === 'jab' &&
+        beatFirstActor === 'player' &&
+        hasPerk(playerPerks, 'shuffle_jab')
+      ) {
+        const prevShufflePos = actor.pos;
+        shiftFighter(actor, target, -1);
+        if (actor.pos < prevShufflePos) {
+          playerBacksteppedMoved = true;
+          playerSteppedMoved = true;
+          playerShuffleRetreated = true;
+          bonusTags.push('🦋 셔플 백스텝!');
+        }
       }
 
       // Apply Jab / Reaper mark (up to 2 stacks with Double Mark OR Reaper!)
@@ -4469,22 +4547,15 @@ export function detectPlannedCombos(
     } else if (enemyRaisesShield) {
       shieldStillUp = true;
     }
-    if (plan[i] === 'upper' && simDist !== undefined && simDist >= 3) {
-      const hasSetup =
-        (i > 0 && (plan[i - 1] === 'jab' || plan[i - 1] === 'hook' || plan[i - 1] === 'slip')) ||
-        (i === 2 &&
-          MOVES[plan[0]].kind === 'attack' &&
-          MOVES[plan[1]].kind === 'attack');
-      if (!hasSetup) {
-        tags.push(`B${i + 1} 끝사거리 어퍼 (50% 회피 주의!)`);
-      }
+    if (plan[i] === 'upper' && simDist !== undefined && simDist === 2) {
+      tags.push(`B${i + 1} 어퍼 2칸 산탄 감쇠(70%) · 1칸=100%!`);
     }
     if (i < plan.length - 1) {
       if (plan[i] === 'jab' && plan[i + 1] === 'cross') {
         tags.push(hasPerk(perks, 'quick_draw') ? '원-투·퀵드로우' : '원-투 스나이프 (+3)');
       }
       if (plan[i] === 'jab' && plan[i + 1] === 'upper') {
-        tags.push('셋업 샷건 (선공·확정·넉백2)');
+        tags.push('셋업 샷건 (전진밀착·선공·넉백2)');
       }
       if (plan[i] === 'jab' && plan[i + 1] === 'hook') {
         tags.push('인파이트 연타 (선공·+1탄)');
@@ -4504,7 +4575,8 @@ export function detectPlannedCombos(
       }
     }
     if (simDist !== undefined) {
-      if (plan[i] === 'step_in' || plan[i] === 'upper') simDist = Math.max(1, simDist - 1);
+      if (plan[i] === 'step_in') simDist = Math.max(1, simDist - 1);
+      if (plan[i] === 'jab' && !hasPerk(perks, 'shuffle_jab')) simDist = Math.max(1, simDist - 1);
       if (plan[i] === 'backstep' || plan[i] === 'cross') simDist = Math.min(6, simDist + 1);
     }
   }

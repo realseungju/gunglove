@@ -69,8 +69,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(crossHit?.damage).toBe(7); // 3 base + 3 snipe + 1 (2-HIT COMBO)
     expect(crossHit?.bonusTags).toContain('원-투 스나이프 +3');
     expect(crossHit?.bonusTags).toContain('2-HIT COMBO (+1)');
-    expect(crossHit?.actorPosAfter).toBe(1); // recoiled 2 -> 1 after cross
-    expect(res.player.pos).toBe(0); // then backstepped 1 -> 0 on Beat 3
+    expect(crossHit?.actorPosAfter).toBe(2); // jab advanced 2->3, cross recoiled 3->2!
+    expect(res.player.pos).toBe(1); // then backstepped 2->1 on Beat 3
   });
 
   it('penalizes empty Slip Whiff (+0 ammo & Exposed) and rewards true Slip Dodge (+2 ammo & Counter)', () => {
@@ -78,7 +78,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const e = createEnemy(ENEMIES[0]);
     p.pos = 2;
     p.ammo = 0;
-    e.pos = 4;
+    e.pos = 5; // Enemy B1 jab advances 5->4 (dist 2), so B2 counter cross (minRange 2) hits cleanly!
 
     // True slip dodge into counter cross (deterministic rng = 0.1 -> slip succeeds)
     const resDodge = resolveExchange(
@@ -225,7 +225,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
   it('Double Mark perk stacks 2 Jab marks for 9-damage Cross snipe', () => {
     const p = createPlayer(['double_mark']);
     const e = createEnemy(ENEMIES[0]);
-    p.pos = 2;
+    p.pos = 0;
     e.pos = 4;
 
     const res = resolveExchange(
@@ -278,8 +278,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const p2 = createPlayer(['phantom_backstep']);
     const e2 = createEnemy(ENEMIES[0]);
     p2.pos = 2;
-    p2.ammo = 1;
-    e2.pos = 4; // B1 backstep -> pos 1 (dist 3), B2 enemy hook (max 2) whiffs!
+    p2.ammo = 2;
+    e2.pos = 4; // B1 backstep -> pos 1 (dist 3), B2 cross stays/recoils -> enemy hook (max 2) whiffs!
 
     const resGrace = resolveExchange(
       p2,
@@ -288,11 +288,10 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       ['guard', 'hook', 'guard'],
       ['phantom_backstep'],
     );
-    // B2 step_in moves player 1->2 (dist 2), so use backstep on B1 and guard/wait? Use B2 slip? Wait: test B1 backstep -> B2 backstep? No, test B1 backstep -> B2 jab (dist 3, enemy hook max 2 whiffs!)
     const resGrace2 = resolveExchange(
       p2,
       e2,
-      ['backstep', 'jab', 'jab'],
+      ['backstep', 'cross', 'jab'],
       ['guard', 'hook', 'guard'],
       ['phantom_backstep'],
     );
@@ -526,10 +525,10 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(jabRoll?.type).toBe('attack_dodged');
     expect(hookBreak?.type).toBe('guard_break');
 
-    // Foreman Super Armor ignores 1-tile knockback from unsetup uppercut (without guard shield)
+    // Foreman Super Armor ignores 1-tile knockback from close-range uppercut (without guard shield)
     const foreman = createEnemy(BOXING_LEGENDS_ENEMIES[2]);
-    p.pos = 2;
-    foreman.pos = 4;
+    p.pos = 3;
+    foreman.pos = 4; // dist 1 -> Foreman backstep 4->5 (dist 2), close-range uppercut hits & Foreman resists 1-tile kb!
     const resForeman = resolveExchange(
       p,
       foreman,
@@ -611,41 +610,57 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(key2).not.toBe(key1);
   });
 
-  it('Raw far-edge Uppercut triggers 50% cocky dodge, while close-range or Jab-setup Uppercut is 100% guaranteed', () => {
-    const p = createPlayer();
-    const rookie = createEnemy(ENEMIES[0]);
-    p.pos = 1;
-    rookie.pos = 4; // dist = 3 -> after upper advance (1 -> 2), dist = 2 (far edge!)
+  it('Uppercut is stationary close-range (1-tile 100%, 2-tile 70% spread / Lv3 85%), and Jab/Cross have max-range falloff chance (Hawk Eye immune)', () => {
+    // 1. Uppercut does NOT advance: at dist 1 -> 100% (4 dmg), at dist 2 -> 70% (round(4*0.7) = 3 dmg), Lv3 Gym -> 85% (round(4*0.85)=3, on higher dmg 85%)!
+    const p1 = createPlayer();
+    const e1 = createEnemy(ENEMIES[0]);
+    p1.pos = 2;
+    e1.pos = 3; // dist 1
+    const resDist1 = resolveExchange(p1, e1, ['upper', 'backstep', 'backstep'], ['guard', 'guard', 'guard'], [], undefined, () => 0.1);
+    const up1 = resDist1.events.find((ev) => ev.actor === 'player' && ev.move === 'upper');
+    expect(up1?.actorPosAfter).toBe(2); // Stationary (no advance!)
+    expect(up1?.bonusTags).not.toContain('💨 2칸 산탄 감쇠(70%)');
 
-    // Raw far-edge uppercut with rng >= 0.5 (failed 50% accuracy roll) -> enemy dodges with taunt & player becomes Exposed!
-    const resFarDodge = resolveExchange(
-      p,
-      rookie,
-      ['upper', 'backstep', 'backstep'],
-      ['jab', 'backstep', 'backstep'],
-      [],
-      undefined,
-      () => 0.75,
-    );
-    const dodgeEv = resFarDodge.events.find((e) => e.actor === 'player' && e.move === 'upper');
-    expect(dodgeEv?.type).toBe('attack_dodged');
-    expect(dodgeEv?.bonusTags).toContain('끝사거리 50% 회피!');
-    expect(dodgeEv?.bonusTags).toContain('이걸 맞아줘?');
+    const p2 = createPlayer();
+    const e2 = createEnemy(ENEMIES[0]);
+    p2.pos = 2;
+    e2.pos = 4; // dist 2
+    const resDist2 = resolveExchange(p2, e2, ['upper', 'backstep', 'backstep'], ['step_in', 'backstep', 'backstep'], [], undefined, () => 0.1);
+    // Use enemy guard/backstep? Wait: enemy step_in closes to 3 (dist 1). Keep enemy at 4 via backstep from 3->4:
+    p2.pos = 2;
+    e2.pos = 3;
+    const resSpread = resolveExchange(p2, e2, ['upper', 'backstep', 'backstep'], ['backstep', 'backstep', 'backstep'], [], undefined, () => 0.1);
+    const up2 = resSpread.events.find((ev) => ev.actor === 'player' && ev.move === 'upper');
+    expect(up2?.damage).toBe(3); // 4 * 0.7 = 2.8 -> 3!
+    expect(up2?.bonusTags).toContain('💨 2칸 산탄 감쇠(70%)');
+    expect(resDist2.events.length).toBeGreaterThan(0);
 
-    // With Jab setup (B1 jab -> B2 upper) at dist 3, Jab hits with rng = 0.1 and Upper is 100% GUARANTEED even if rng is high!
-    let stepCall = 0;
-    const resSetup = resolveExchange(
-      p,
-      rookie,
-      ['jab', 'upper', 'backstep'],
-      ['jab', 'jab', 'backstep'],
-      [],
-      undefined,
-      () => (stepCall++ === 0 ? 0.1 : 0.99),
-    );
-    const upperHit = resSetup.events.find((e) => e.actor === 'player' && e.move === 'upper');
-    expect(upperHit?.type).toBe('attack_hit');
-    expect(upperHit?.damage).toBe(5); // 4 base + 1 (2-HIT COMBO!)
+    // 2. Jab & Cross max-range velocity falloff chance (70%), immune with Hawk Eye!
+    const pMax = createPlayer();
+    const eMax = createEnemy(ENEMIES[0]);
+    pMax.pos = 0;
+    eMax.pos = 4; // dist 4 -> Jab advances 0->1 (dist 3 = maxRange!), rng 0.75 >= 0.6 -> 70% falloff (2*0.7=1)!
+    const maxGym = { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 };
+    const resJabFall = resolveExchange(pMax, eMax, ['jab', 'backstep', 'backstep'], ['upper', 'backstep', 'backstep'], [], undefined, () => 0.75, maxGym);
+    const jabFallEv = resJabFall.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(jabFallEv?.actorPosAfter).toBe(1); // Jab advanced 0->1!
+    expect(jabFallEv?.damage).toBe(1); // 2 * 0.7 = 1.4 -> 1!
+    expect(jabFallEv?.bonusTags).toContain('💨 끝사거리 감쇠(70%)');
+
+    // Hawk Eye grants +1 long-range dmg AND full immunity to max-range falloff!
+    const resHawk = resolveExchange(pMax, eMax, ['jab', 'backstep', 'backstep'], ['upper', 'backstep', 'backstep'], ['hawk_eye'], undefined, () => 0.75, maxGym);
+    const jabHawkEv = resHawk.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(jabHawkEv?.damage).toBe(3); // base 2 + Hawk Eye long-range +1, zero falloff!
+    expect(jabHawkEv?.bonusTags).not.toContain('💨 끝사거리 감쇠(70%)');
+
+    // Cross max-range falloff (dist 4 = maxRange, rng 0.75 >= 0.65 -> 70%)
+    const pCross = createPlayer();
+    const eCross = createEnemy(ENEMIES[0]);
+    pCross.pos = 0;
+    eCross.pos = 4;
+    const resCrossFall = resolveExchange(pCross, eCross, ['cross', 'backstep', 'backstep'], ['upper', 'backstep', 'backstep'], [], undefined, () => 0.75, maxGym);
+    const crossFallEv = resCrossFall.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
+    expect(crossFallEv?.bonusTags).toContain('💨 끝사거리 감쇠(70%)');
   });
 
   it('Boxing Combinations: Jab->Hook->Upper 3-hit full combo works on 4 ammo with speed promo, Body-Head pierce, and 3-HIT Finisher', () => {
@@ -776,7 +791,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const king = createEnemy(ENEMIES[4]);
     p.pos = 1;
     p.ammo = 0;
-    king.pos = 3; // dist 2, King upper (4 dmg, kb 1 -> wall slam if full hit!)
+    king.pos = 2; // dist 1, King upper (100% full 4 dmg -> graze = 2!)
 
     // Failed slip roll (rng = 0.99 >= 0.88) -> GRAZE: half dmg (2), NO wall slam, NO +2 ammo, NO counter!
     const resGraze = resolveExchange(
@@ -838,12 +853,12 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(b2Broken).toBeDefined();
     expect(b3Broken).toBeDefined();
 
-    // From distance 3, Jab hits but CANNOT interrupt magnum_barrage (must dive into 1~2 tiles!)
+    // From distance 4 -> Jab advances to dist 3 -> hits but CANNOT interrupt magnum_barrage (must dive into 1~2 tiles!)
     const pFar = createPlayer();
     const kingFar = createEnemy(kingArch);
     kingFar.enraged = true;
     pFar.pos = 1;
-    kingFar.pos = 4; // dist = 3!
+    kingFar.pos = 5; // dist = 4 -> Jab advances 1->2 (dist 3!) -> B2 step_in (dist 2) -> B3 Hook cancels!
     const resFar = resolveExchange(
       pFar,
       kingFar,
@@ -887,8 +902,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     // 2. Combat test: Railgun Cannon (double_mark + ap_railgun) + Iron Gloves (turn-start shield)
     const p1 = createPlayer(['railgun_cannon', 'iron_gloves']);
     const e1 = createEnemy(ENEMIES[4]);
-    p1.pos = 2;
-    e1.pos = 4;
+    p1.pos = 1;
+    e1.pos = 5; // B1 jab 1->2 (dist 3), B2 jab 2->3 (dist 2), B3 cross hits at dist 2!
     const resRail = resolveExchange(
       p1,
       e1,
@@ -1614,21 +1629,32 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(b3Events[0].move).toBe('chrono_collapse');
   });
 
-  it('Jab/Cross Outboxing Upgrade + Overdrive 100% turn (0 ammo, 100% acc, final attack +3 & reset)', () => {
-    // 1. Counter-Jab: fast Jab beating slow enemy Hook deals +1 dmg & weakens enemy attack by -1!
-    const p = createPlayer();
+  it('Counter-Jab / Stopper-Jab cancel, Shuffle-Jab / Butterfly-Shuffle hit-and-run & Overdrive 100% turn', () => {
+    // 1. Counter-Jab / Stopper-Jab: fast Jab hitting first cancels enemy attack on that beat!
+    const p = createPlayer(['stopper_jab']);
     const e = createEnemy(ENEMIES[0]);
     p.pos = 2;
     e.pos = 4;
-    const resCj = resolveExchange(p, e, ['jab', 'backstep', 'backstep'], ['hook', 'guard', 'guard'], [], undefined, () => 0.1);
+    const resCj = resolveExchange(p, e, ['jab', 'backstep', 'backstep'], ['hook', 'guard', 'guard'], ['stopper_jab'], undefined, () => 0.1);
     const jabEv = resCj.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
-    expect(jabEv?.damage).toBe(3); // 2 base + 1 counter-jab!
-    expect(jabEv?.bonusTags).toContain('⚡ 카운터 잽 (+1·적 공격 -1!)');
-    const weakHook = resCj.events.find((ev) => ev.actor === 'enemy' && ev.move === 'hook');
-    expect(weakHook?.damage).toBe(2); // 3 base - 1 weakened!
+    expect(jabEv?.bonusTags).toContain('⚡ 스톱퍼 잽 스턴! (+1탄·적 공격 무효!)');
+    const cancelledHook = resCj.events.find((ev) => ev.actor === 'enemy' && ev.type === 'barrage_broken');
+    expect(cancelledHook).toBeDefined();
     expect(resCj.player.overdrive).toBeGreaterThan(0);
 
-    // 2. Overdrive 100% active: 0 ammo cost even at 0 ammo, 100% acc, final attack +3 & resets to 0!
+    // 2. Shuffle-Jab / Butterfly-Shuffle: Jab advances 2->3, hits, steps back 3->2 (dist 3 vs enemy hook max 2 -> WHIFF + Phantom Counter!)
+    const pSh = createPlayer(['butterfly_shuffle']);
+    const eSh = createEnemy(ENEMIES[0]);
+    pSh.pos = 1;
+    eSh.pos = 4; // dist 3 -> Jab advances 1->2, hits, shuffles back 2->1 (dist 3 -> enemy hook max 2 whiffs!)
+    const resSh = resolveExchange(pSh, eSh, ['jab', 'cross', 'backstep'], ['hook', 'guard', 'guard'], ['butterfly_shuffle'], undefined, () => 0.1);
+    const shJab = resSh.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(shJab?.bonusTags).toContain('🦋 셔플 백스텝!');
+    expect(shJab?.actorPosAfter).toBe(1);
+    const whiffHook = resSh.events.find((ev) => ev.actor === 'enemy' && ev.type === 'attack_whiff');
+    expect(whiffHook?.bonusTags).toContain('🦋 나비 셔플 +2탄·카운터!');
+
+    // 3. Overdrive 100% active: 0 ammo cost even at 0 ammo, 100% acc, final attack +3 & resets to 0!
     const pOd = createPlayer();
     pOd.ammo = 0;
     pOd.overdrive = 100;

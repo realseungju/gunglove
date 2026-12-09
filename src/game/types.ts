@@ -230,7 +230,9 @@ export type PerkId =
   | 'thorn_shield'
   | 'chrono_mag'
   | 'executioner'
-  // Mythic Fusions (10 base + 6 Transcendent = 16!)
+  | 'counter_jab'
+  | 'shuffle_jab'
+  // Mythic Fusions (10 base + 6 Transcendent + 2 Jab = 18!)
   | 'railgun_cannon'
   | 'quick_ricochet'
   | 'inferno_hammer'
@@ -246,7 +248,9 @@ export type PerkId =
   | 'aegis_reflector'
   | 'phase_step'
   | 'zero_nova'
-  | 'godslayer_rail';
+  | 'godslayer_rail'
+  | 'stopper_jab'
+  | 'butterfly_shuffle';
 
 export type PerkBuild = 'sniper' | 'brawler' | 'tech' | 'combo' | 'wildcard' | 'mythic';
 

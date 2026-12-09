@@ -729,7 +729,7 @@ export class RingCanvas {
     if (actorIsPlayer) this.playerPose = attackPose;
     else this.enemyPose = attackPose;
 
-    const muzzleTile = ev.actorPosBefore + (ev.move === 'upper' || ev.move === 'magnum_rush' ? dir : 0);
+    const muzzleTile = ev.actorPosBefore + (ev.move === 'jab' || ev.move === 'magnum_rush' ? dir : 0);
     const muzzleX = this.tileCenterX(muzzleTile) + dir * 24;
     const muzzleY = ev.move === 'upper' || ev.move === 'iaido_cleave' ? chestY - 12 : chestY;
 

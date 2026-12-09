@@ -66,9 +66,9 @@ export const GYM_SKILL_DEFS: Record<GymSkillId, GymSkillDef> = {
     gunLabel: '샷건 근접 제어',
     accent: '#f97316',
     levelDescs: [
-      '근접 명중 +8% · 끝사거리 50% → 60%',
-      '근접 명중 +16% · 끝사거리 70%',
-      '근접 100% · 끝사거리 80% · 벽꿍 +1뎀',
+      '어퍼컷 기본 명중 +8% (75% → 83%)',
+      '어퍼컷 기본 명중 +16% (91%)',
+      '어퍼컷 명중 100% · 벽꿍 +1 · 2칸 감쇠 70%→85% 완화',
     ],
   },
   hook: {
@@ -357,22 +357,10 @@ export function getPlayerAttackAccuracy(input: AttackAccuracyInput): {
     chance = 0.75 + bonuses[Math.min(3, lv.cross)];
     if (input.targetMarked) chance += 0.15;
   } else if (input.move === 'upper') {
-    const isUnsetupFar =
-      input.distAfterAdvance === 2 &&
-      !input.hadJabSetup &&
-      !input.hadHookSetup &&
-      !input.counterReady &&
-      !input.targetExposed;
-    if (isUnsetupFar) {
-      isFarUpper = true;
-      const farBonuses = [0, 0.1, 0.2, 0.3];
-      chance = 0.5 + farBonuses[Math.min(3, lv.upper)];
-    } else {
-      const closeBonuses = [0, 0.08, 0.16, 0.25];
-      chance = 0.75 + closeBonuses[Math.min(3, lv.upper)];
-      if (input.hadJabSetup) chance += 0.25;
-      else if (input.hadHookSetup) chance += 0.15;
-    }
+    const closeBonuses = [0, 0.08, 0.16, 0.25];
+    chance = 0.75 + closeBonuses[Math.min(3, lv.upper)];
+    if (input.hadJabSetup) chance += 0.25;
+    else if (input.hadHookSetup) chance += 0.15;
   } else if (input.move === 'hook') {
     const bonuses = [0, 0.07, 0.14, 0.2];
     chance = 0.8 + bonuses[Math.min(3, lv.hook)];

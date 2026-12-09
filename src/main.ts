@@ -2359,7 +2359,8 @@ class GungloveApp {
       let simPlanDist = Math.abs(s.enemy.pos - s.player.pos);
       let plannedAttackStreak = 0;
       for (const qm of s.playerPlan) {
-        if (qm === 'step_in' || qm === 'upper') simPlanDist = Math.max(1, simPlanDist - 1);
+        if (qm === 'step_in') simPlanDist = Math.max(1, simPlanDist - 1);
+        if (qm === 'jab' && !hasPerk(s.perks, 'shuffle_jab')) simPlanDist = Math.max(1, simPlanDist - 1);
         if (qm === 'backstep' || qm === 'cross') simPlanDist = Math.min(6, simPlanDist + 1);
         if (MOVES[qm].kind === 'attack') plannedAttackStreak += 1;
         else plannedAttackStreak = 0;
@@ -2613,12 +2614,6 @@ class GungloveApp {
         btn.addEventListener('mouseenter', () => {
           const st = getEffectiveMoveStats(moveId, s.perks, true, s.relics, Boolean(s.enemy.rangeInverted));
           if (st.kind === 'attack') {
-            const lastQueued = s.playerPlan[s.playerPlan.length - 1];
-            const hasUpperSetup =
-              lastQueued === 'jab' ||
-              lastQueued === 'slip' ||
-              s.player.counterReady ||
-              s.enemy.exposed;
             this.ringCanvas?.setRangePreview({
               side: 'player',
               minRange: st.minRange,
@@ -2626,7 +2621,6 @@ class GungloveApp {
               advanceBefore: st.advanceBefore,
               accent: st.accent,
               label: st.name,
-              farRiskRange: moveId === 'upper' && !hasUpperSetup ? 2 : undefined,
             });
           } else {
             this.ringCanvas?.setRangePreview(null);
@@ -2905,7 +2899,7 @@ class GungloveApp {
                           <span class="relic-status-pill ${eq ? 'is-eq' : unlocked ? 'is-open' : 'is-lock'}">${eq ? '장착 중' : unlocked ? '해금됨' : '미해금'}</span>
                         </div>
                         <div class="relic-popup-desc">${r.desc}</div>
-                        <div class="relic-popup-note">※ 트레이닝 체육관에서는 보스 유물 1종만 기본 장착할 수 있습니다. (다른 유물 장착 시 기존 유물 자동 교체)</div>
+                        <div class="relic-popup-note">※ 체육관 기본 장착은 1종이며, <strong>🏆 연전 돌파 보너스</strong>로 1리그부터 연속 클리어하며 격파한 보스 유물은 해당 런 동안 모두 누적 중첩됩니다!</div>
                         <div class="relic-popup-actions">
                           ${
                             unlocked
@@ -3022,16 +3016,16 @@ class GungloveApp {
           : tab === 'combo'
             ? `
             <ul class="help-list">
-              <li><strong>잽 아웃복싱(카운터 잽):</strong> 빠른 잽(⚡⚡⚡)이 느린 적 공격(⚡~⚡⚡)보다 먼저 적중하면 <strong>+1뎀 & 해당 박자 적 공격력 -1 약화!</strong></li>
-              <li><strong>라이트 장거리 저격 & 표식 강화:</strong> 3칸↑ 장거리 적중 시 <strong>+1뎀 & 럭키 크리 2배!</strong> 표식 적에겐 <strong>속도 1→2 승격 · 가드 관통 · 코너 반동 면제!</strong></li>
-              <li><strong>복싱 콤보 체인:</strong> 연속 공격 시 <strong>2연타(+1뎀·명중+15%)</strong>, <strong>3연타 피니셔(+3뎀·100%·관통·+1탄)</strong>! (잽→훅→어퍼는 4탄 풀콤보!)</li>
-              <li><strong>⚡ 오버드라이브 (OD 100%):</strong> 적중/피격 +15%, 회피/파쇄 +25% 충전! 100%에서 <strong>🔥 OVERDRIVE 발동</strong> 시 1턴 동안 <strong>탄창 소모 0 · 명중 100% · 마지막 공격 +3뎀!</strong></li>
+              <li><strong>전진 잽 & 초근접 어퍼컷:</strong> <strong>잽(⚡⚡⚡)은 1칸 전진하며 타격</strong>하는 진입·시동기! <strong>어퍼컷(샷건)</strong>은 제자리 초근접 전용으로 <strong>1칸=100% 풀딜 / 2칸=70% 산탄 감쇠</strong>(Lv3 85%).</li>
+              <li><strong>원거리 끝사거리 감쇠 & 라이트:</strong> 잽(3칸 40%)·라이트(끝칸 35%)는 끝사거리에서 70% 감쇠 확률(호크 아이·오버드라이브 면제). 라이트는 <strong>3칸↑ +1뎀·크리 2배</strong> & 표식 적 <strong>속도 2·관통</strong>!</li>
+              <li><strong>신규 잽 특전:</strong> <strong>⚡ 카운터 잽</strong>(선공 시 40~60% 적 공격 무효화!) · <strong>🦋 셔플 잽</strong>(선공 적중 후 자동 백스텝 히트앤런!) + 신화 결합(스톱퍼 잽 · 나비 셔플)!</li>
+              <li><strong>복싱 콤보 & ⚡ 오버드라이브:</strong> 2연타(+1)·3연타 피니셔(+3·100%·관통·+1탄)! OD 100% 발동 시 1턴 <strong>0탄·100%·막타 +3뎀!</strong></li>
             </ul>
           `
             : `
             <ul class="help-list">
               <li><strong>5슬롯 특전 & 16종 신화 결합:</strong> 기본 특전 32종 중 5개 보유 가능. 짝이 맞는 재료 2개를 <strong>✨결합</strong>하면 2슬롯→1슬롯으로 압축하며 상위 신화 효과를 얻습니다!</li>
-              <li><strong>보스 유물 9종:</strong> 1~6리그 보스 + 초월의 탑 50F/70F/100F 보스 격파 시 해금. 체육관에서 1종 기본 장착 가능!</li>
+              <li><strong>보스 유물 9종 & 🏆 연전 돌파 중첩:</strong> 체육관 기본 장착 1종 + <strong>1리그부터 이어서 격파한 보스 유물은 해당 런 동안 모두 누적 중첩</strong>됩니다!</li>
               <li><strong>🗼 초월의 탑 (31F~100F):</strong> <strong>14종 링 변이</strong>(상단 배지 탭 시 효과 확인) + 10층마다 초월 보스 7인(조커·엠퍼러·레비아탄·아수라·제로데이·프로메테우스·알파&오메가) + X5층 비밀의 제단!</li>
               <li><strong>자동 이어하기 & 스타터 드래프트:</strong> 매 턴 진행이 자동 저장되며, 41F↑ 체크포인트 시작 시 <strong>스타터 특전 2~3개</strong>를 먼저 고르고 입장합니다!</li>
             </ul>

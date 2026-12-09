@@ -46,7 +46,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
     name: '호크 아이',
     build: 'sniper',
     tag: '스나이퍼',
-    desc: '3~5칸 원거리 공격 명중률 +15% & 피해 +1',
+    desc: '3~5칸 원거리 공격 명중 +15% · 피해 +1 & 끝사거리 감쇠 완전 면제!',
     accent: '#7dd3fc',
   },
   mag_recycle: {
@@ -64,7 +64,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
     name: '소이탄 샷건',
     build: 'brawler',
     tag: '인파이터',
-    desc: '어퍼컷(샷건) 피해 +1 & 코너 벽꿍 추가 피해 +2 (총 +4)',
+    desc: '어퍼컷(샷건) 피해 +1 · 벽꿍 +2 · 1칸 초근접 적중 시 화염 +1 추가!',
     accent: '#f97316',
   },
   hammer_hook: {
@@ -88,7 +88,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
     name: '인파이트 러시',
     build: 'brawler',
     tag: '인파이터',
-    desc: '스텝인 직후 박자의 근접 공격(어퍼·훅) 피해 +2',
+    desc: '스텝인 직후 또는 1칸 초근접 밀착 시 어퍼·훅 피해 +2!',
     accent: '#fb923c',
   },
   iron_gloves: {
@@ -375,6 +375,22 @@ export const PERKS: Record<PerkId, PerkDef> = {
     desc: '적 HP 30% 이하일 때 모든 공격 피해 +2 & 가드 관통!',
     accent: '#fb7185',
   },
+  counter_jab: {
+    id: 'counter_jab',
+    name: '⚡ 카운터 잽',
+    build: 'tech',
+    tag: '테크니션',
+    desc: '잽이 적 공격보다 🟢선공 적중 시 40%(표식 적 60%) 확률로 해당 박자 적 후속 공격 무효화!',
+    accent: '#facc15',
+  },
+  shuffle_jab: {
+    id: 'shuffle_jab',
+    name: '🦋 셔플 잽',
+    build: 'sniper',
+    tag: '스나이퍼',
+    desc: '잽이 🟢선공 적중 시 타격 직후 자동으로 1칸 백스텝 후퇴! (전진 타격→이탈 히트앤런)',
+    accent: '#38bdf8',
+  },
 
   // === NEW 6 TRANSCENDENT MYTHIC FUSIONS (Total 16!) ===
   blood_reaper: {
@@ -436,6 +452,26 @@ export const PERKS: Record<PerkId, PerkDef> = {
     accent: '#fde047',
     isFusion: true,
     ingredients: ['pierce_scope', 'chrono_mag'],
+  },
+  stopper_jab: {
+    id: 'stopper_jab',
+    name: '⚡ 스톱퍼 잽',
+    build: 'mythic',
+    tag: '신화 결합',
+    desc: '카운터 잽+스피드 데몬 계승 · 선공 잽 무효화 확률 65% & 저지 성공 시 적 빈틈+탄창 +1!',
+    accent: '#fde047',
+    isFusion: true,
+    ingredients: ['counter_jab', 'speed_demon'],
+  },
+  butterfly_shuffle: {
+    id: 'butterfly_shuffle',
+    name: '🦋 나비 셔플',
+    build: 'mythic',
+    tag: '신화 결합',
+    desc: '셔플 잽+잔상 백스텝 계승 · 셔플 잽 후퇴로 적 공격 헛침/끝사거리 유도 시 잔상 회피(+2탄·카운터)!',
+    accent: '#fde047',
+    isFusion: true,
+    ingredients: ['shuffle_jab', 'phantom_backstep'],
   },
 };
 

@@ -30,11 +30,11 @@ const SHIELD_MOVES = new Set<MoveId>([
 
 const ADVANCE_MOVES = new Set<MoveId>([
   'step_in',
+  'jab',
   'phalanx_march',
   'flow_step',
   'peekaboo_step',
   'blitz_flurry',
-  'upper',
   'magnum_rush',
   'butterfly_sting',
   'gunkata_parry',

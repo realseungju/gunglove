@@ -178,14 +178,16 @@ function chooseBotPlan(
       // Phantom Joker trap: NEVER attack into it! Slip/Backstep/Step-in triggers -4 backfire!
       prefs = ['slip', 'backstep', 'step_in'];
     } else if (eMove === 'emperor_decree') {
-      // Magnum Emperor 6th Golden Bullet: interrupt at 1~2 tiles with Hook/Upper for -6 backfire!
+      // Magnum Emperor 6th Golden Bullet: interrupt at 1~2 tiles with Hook/Upper/Jab for -6 backfire!
       prefs =
         simDist <= 2
           ? ['hook', 'upper', 'jab', 'step_in']
-          : ['step_in', 'upper', 'hook'];
+          : simDist === 3
+            ? ['jab', 'step_in', 'hook']
+            : ['step_in', 'jab', 'hook'];
     } else if (eMove === 'tidal_wave') {
       // Leviathan Tsunami (2~5 unslippable): dive to dist 1 safe zone!
-      prefs = simDist <= 1 ? ['jab', 'hook', 'upper'] : ['step_in', 'upper', 'jab'];
+      prefs = simDist <= 1 ? ['jab', 'hook', 'upper'] : ['step_in', 'jab', 'hook'];
     } else if ((enemy.stealthGlitchTiles?.length ?? 0) > 0) {
       // Zero-Day Stealth Glitch: scan & shatter with Jab/Cross!
       prefs = ['jab', 'cross', 'step_in', 'backstep'];
@@ -205,8 +207,8 @@ function chooseBotPlan(
           ? prevMove === 'jab'
             ? ['hook', 'upper', 'jab', 'step_in']
             : ['jab', 'hook', 'step_in']
-          : simDist === 3 && prevMove === 'jab'
-            ? ['upper', 'step_in'] // jab->upper advances 1 (dist 3 -> 2) at speed 3!
+          : simDist === 3
+            ? ['jab', 'step_in'] // advancing Jab closes 3->2 at speed 3 and interrupts!
             : ['step_in', 'jab'];
     } else if (
       simEnemyShield > 0 &&
@@ -274,7 +276,7 @@ function chooseBotPlan(
       prefs = simDist <= 2 ? ['upper', 'hook', 'jab', 'cross'] : ['cross', 'jab', 'step_in'];
     } else if (enemy.spriteId === 'omega_mkx' && enemy.omegaProtocol === 'sniper' && simDist >= 2) {
       // Dive to dist 1 in Sniper protocol for +2 System Error & Exposed!
-      prefs = simDist === 2 ? ['step_in', 'upper', 'jab'] : ['step_in', 'jab', 'cross'];
+      prefs = simDist === 2 ? ['jab', 'step_in', 'upper'] : ['step_in', 'jab', 'cross'];
     } else if (enemy.spriteId === 'monk' && enemy.goldenBodyReady && b === 0) {
       // Pop Monk Golden Body with cheap fast Jab before big hits!
       prefs = simDist <= 3 ? ['jab', 'step_in'] : ['step_in', 'jab'];
@@ -283,7 +285,7 @@ function chooseBotPlan(
       prefs = simDist <= 2 ? ['hook', 'upper', 'jab'] : ['cross', 'step_in', 'jab'];
     } else if (enemy.spriteId === 'ares' && isAresLavaTile(simPlayerPos, enemy.aresLavaDepth ?? 0) && b === 0) {
       // Escape Ares shrinking lava zone immediately!
-      prefs = ['step_in', 'upper', 'hook'];
+      prefs = ['step_in', 'jab', 'hook'];
     } else if (enemy.spriteId === 'reaper' && enemy.reaperTiles?.includes(simPlayerPos) && b === 0) {
       // Step off Reaper doom line tile!
       prefs = simDist >= 2 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
@@ -318,7 +320,7 @@ function chooseBotPlan(
     } else if (eMove === 'deadeye_snipe') {
       // Dive into 1-tile sniper blindspot if close (especially when aim is locked & unslippable!)
       if (simDist <= 2) {
-        prefs = ['step_in', 'upper', 'jab'];
+        prefs = ['step_in', 'jab', 'upper'];
       } else if ((enemy.deadshotAim ?? 0) > 0) {
         prefs = ['step_in', 'jab', 'cross'];
       } else {
@@ -349,25 +351,28 @@ function chooseBotPlan(
       prefs = simDist <= 3 ? ['slip', 'backstep', 'jab'] : ['jab', 'step_in', 'cross'];
     } else if (prevMove === 'slip') {
       prefs =
-        simDist >= 2 && simDist <= 4
-          ? ['cross', 'upper', 'hook', 'jab', 'step_in']
-          : simDist <= 2
-            ? ['upper', 'hook', 'jab', 'step_in']
-            : ['step_in', 'jab'];
+        simDist === 1
+          ? ['upper', 'hook', 'jab', 'step_in']
+          : simDist === 2
+            ? ['cross', 'hook', 'upper', 'jab', 'step_in']
+            : simDist <= 4
+              ? ['cross', 'jab', 'step_in']
+              : ['step_in', 'jab'];
     } else if (prevMove === 'jab') {
       prefs =
-        simDist >= 2 && simDist <= 4
-          ? ['cross', 'upper', 'hook', 'step_in']
-          : simDist <= 2
-            ? ['upper', 'hook', 'backstep']
-            : ['step_in', 'cross'];
+        simDist === 1
+          ? ['upper', 'hook', 'backstep']
+          : simDist === 2
+            ? ['cross', 'hook', 'upper', 'step_in']
+            : simDist <= 4
+              ? ['cross', 'jab', 'step_in']
+              : ['step_in', 'cross'];
     } else if (simDist >= 4) {
       prefs = ['step_in', 'jab', 'cross'];
     } else if (simDist === 1) {
-      prefs = ['hook', 'jab', 'upper', 'backstep'];
+      prefs = ['hook', 'upper', 'jab', 'backstep'];
     } else {
       // Against Philosopher, sort preferred attacks by least-adapted first!
-      // Avoid raw far-edge Uppercut at dist === 3 without Jab/Slip setup (50% dodge risk!)
       const attacks: MoveId[] =
         enemy.spriteId === 'ali'
           ? ['jab', 'hook', 'step_in', 'backstep']
@@ -421,7 +426,7 @@ function chooseBotPlan(
       if (picked !== 'hook') simEnemyShield = Math.min(3, simEnemyShield + 1);
     }
 
-    if (picked === 'step_in' || picked === 'upper') {
+    if (picked === 'step_in' || picked === 'jab') {
       simDist = Math.max(1, simDist - 1);
       simPlayerPos = Math.min(5, simPlayerPos + 1);
     }
@@ -437,7 +442,7 @@ function chooseBotPlan(
     }
     if (
       eMove === 'step_in' ||
-      eMove === 'upper' ||
+      eMove === 'jab' ||
       eMove === 'phalanx_march' ||
       eMove === 'flow_step' ||
       eMove === 'gunkata_parry' ||
