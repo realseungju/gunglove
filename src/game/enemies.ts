@@ -17,6 +17,13 @@ const SHIELD_MOVES = new Set<MoveId>([
   'peekaboo_step',
   'mafia_guard',
   'spin_reload',
+  'iron_shirt',
+  'red_hare_charge',
+  'heavy_plating',
+  'plasma_wall',
+  'booster_jump',
+  'ares_aegis',
+  'chrono_freeze',
 ]);
 
 const ADVANCE_MOVES = new Set<MoveId>([
@@ -29,6 +36,13 @@ const ADVANCE_MOVES = new Set<MoveId>([
   'magnum_rush',
   'butterfly_sting',
   'gunkata_parry',
+  'vajra_smash',
+  'berserk_charge',
+  'assassinate',
+  'red_hare_charge',
+  'musou_rampage',
+  'ares_aegis',
+  'war_stomp',
 ]);
 
 export const ENEMIES: EnemyArchetype[] = [
@@ -385,7 +399,378 @@ export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
   },
 ];
 
-export const LEAGUE_ORDER: LeagueId[] = ['arena', 'western', 'legends'];
+export const MARTIAL_ENEMIES: EnemyArchetype[] = [
+  {
+    id: 'temujin',
+    name: '테무진 "파르티안"',
+    title: 'R16 · 몽골 궁기병 사수',
+    maxHp: 25,
+    maxAmmo: 5,
+    styleTip: '공격마다 뒤로 2칸 자동 후퇴! 스텝인·어퍼컷으로 오른쪽 코너(6칸)까지 몰아 벽꿍으로 봉쇄!',
+    passiveDesc: '파르티안 후퇴 사격(2칸 자동 후퇴) · 기마 속사(⚡⚡⚡⚡) · 페인트 35%',
+    hideOneBeat: true,
+    feintChance: 0.35,
+    patterns: [
+      ['parthian_shot', 'horse_volley', 'step_in'],
+      ['horse_volley', 'parthian_shot', 'guard'],
+      ['step_in', 'parthian_shot', 'horse_volley'],
+      ['parthian_shot', 'backstep', 'horse_volley'],
+      ['horse_volley', 'slip', 'parthian_shot'],
+      ['parthian_shot', 'horse_volley', 'parthian_shot'],
+      ['guard', 'parthian_shot', 'horse_volley'],
+      ['step_in', 'horse_volley', 'parthian_shot'],
+    ],
+  },
+  {
+    id: 'monk',
+    name: '소림 "금강" 무승',
+    title: 'R17 · 철포삼 무적 권법가',
+    maxHp: 26,
+    maxAmmo: 4,
+    styleTip: '매 턴 첫 피격 0뎀(금강불괴)! 1박자 잽으로 껍질을 벗긴 뒤 2·3박자 콤보·훅 파쇄로 폭딜!',
+    passiveDesc: '금강불괴(매 턴 첫 피격 0뎀 무효화) · 철포삼 지속 실드+2 · 페인트 35%',
+    hideOneBeat: true,
+    feintChance: 0.35,
+    patterns: [
+      ['iron_shirt', 'arhat_palm', 'vajra_smash'],
+      ['step_in', 'arhat_palm', 'iron_shirt'],
+      ['arhat_palm', 'vajra_smash', 'iron_shirt'],
+      ['iron_shirt', 'step_in', 'vajra_smash'],
+      ['slip', 'arhat_palm', 'vajra_smash'],
+      ['iron_shirt', 'arhat_palm', 'arhat_palm'],
+      ['step_in', 'vajra_smash', 'iron_shirt'],
+      ['arhat_palm', 'iron_shirt', 'vajra_smash'],
+    ],
+  },
+  {
+    id: 'ragnar',
+    name: '라그나르 "버서커"',
+    title: 'R18 · 바이킹 광전사 (중간보스)',
+    maxHp: 29,
+    maxAmmo: 4,
+    styleTip: '잃은 HP 6마다 공격력 +1 영구 광폭화! 후반 끌지 말고 위빙 카운터+3연타 피니셔로 한 번에 컷!',
+    passiveDesc: '피의 광폭(잃은 HP 6당 피해 +1, 최대 +3) · 발할라 함성(HP+3·빈틈) · 페인트 40%',
+    hideOneBeat: true,
+    feintChance: 0.4,
+    patterns: [
+      ['axe_throw', 'berserk_charge', 'valhalla_roar'],
+      ['berserk_charge', 'axe_throw', 'step_in'],
+      ['step_in', 'berserk_charge', 'berserk_charge'],
+      ['axe_throw', 'valhalla_roar', 'berserk_charge'],
+      ['guard', 'berserk_charge', 'axe_throw'],
+      ['berserk_charge', 'valhalla_roar', 'axe_throw'],
+      ['step_in', 'axe_throw', 'berserk_charge'],
+      ['slip', 'berserk_charge', 'valhalla_roar'],
+    ],
+  },
+  {
+    id: 'kage',
+    name: '카게 "분신"',
+    title: 'R19 · 그림자 닌자 암살자',
+    maxHp: 25,
+    maxAmmo: 5,
+    styleTip: '분신술 중 단일 타격은 통나무 회피+후퇴! 광역 훅으로 분신을 무시하거나 잽으로 먼저 빼세요!',
+    passiveDesc: '그림자 분신(단일 공격 0뎀 회피+2칸 후퇴 / 훅은 관통!) · 수리검(⚡⚡⚡⚡) · 페인트 45%',
+    hideOneBeat: true,
+    feintChance: 0.45,
+    patterns: [
+      ['shadow_clone', 'shuriken_burst', 'assassinate'],
+      ['shuriken_burst', 'shadow_clone', 'assassinate'],
+      ['step_in', 'assassinate', 'shadow_clone'],
+      ['shadow_clone', 'assassinate', 'shuriken_burst'],
+      ['slip', 'shuriken_burst', 'assassinate'],
+      ['shuriken_burst', 'assassinate', 'shadow_clone'],
+      ['shadow_clone', 'shuriken_burst', 'shuriken_burst'],
+      ['backstep', 'shadow_clone', 'assassinate'],
+    ],
+  },
+  {
+    id: 'lubu',
+    name: '여포 "무쌍"',
+    title: 'R20 · 삼국 무신 (리그 4 보스)',
+    maxHp: 33,
+    maxAmmo: 5,
+    styleTip: '1~4칸 방천화극 & 적토마 2칸 실드 돌진! 2P 무쌍 난무(관통)는 위빙·잔상 회피로 받아치세요!',
+    passiveDesc: '방천화극(1~4칸) · 적토마 2칸 돌진 · 2P 각성(+1·가드관통 무쌍 난무) · 페인트 45%',
+    hideOneBeat: true,
+    feintChance: 0.45,
+    patterns: [
+      ['red_hare_charge', 'halberd_sweep', 'halberd_sweep'],
+      ['halberd_sweep', 'red_hare_charge', 'halberd_sweep'],
+      ['guard', 'halberd_sweep', 'red_hare_charge'],
+      ['halberd_sweep', 'slip', 'halberd_sweep'],
+      ['red_hare_charge', 'guard', 'halberd_sweep'],
+      ['halberd_sweep', 'halberd_sweep', 'red_hare_charge'],
+      ['step_in', 'halberd_sweep', 'guard'],
+      ['red_hare_charge', 'halberd_sweep', 'slip'],
+    ],
+    phase2Patterns: [
+      ['red_hare_charge', 'musou_rampage', 'halberd_sweep'],
+      ['musou_rampage', 'red_hare_charge', 'musou_rampage'],
+      ['halberd_sweep', 'musou_rampage', 'red_hare_charge'],
+      ['red_hare_charge', 'halberd_sweep', 'musou_rampage'],
+      ['slip', 'musou_rampage', 'halberd_sweep'],
+      ['musou_rampage', 'halberd_sweep', 'red_hare_charge'],
+      ['guard', 'musou_rampage', 'musou_rampage'],
+      ['red_hare_charge', 'musou_rampage', 'musou_rampage'],
+    ],
+  },
+];
+
+export const CYBER_ENEMIES: EnemyArchetype[] = [
+  {
+    id: 'brutus',
+    name: '"개틀링" 브루투스',
+    title: 'R21 · 회전 미니건 사이보그',
+    maxHp: 26,
+    maxAmmo: 6,
+    styleTip: '미니건 예열 시 피해 2→4→6 폭증! 어퍼컷·라이트(넉백)나 훅으로 예열을 계속 0으로 리셋!',
+    passiveDesc: '회전 예열(2→4→6뎀 · 넉백/훅 피격 시 초기화) · 중장갑 실드+2 · 페인트 40%',
+    hideOneBeat: true,
+    feintChance: 0.4,
+    patterns: [
+      ['heavy_plating', 'gatling_spin', 'gatling_spin'],
+      ['gatling_spin', 'gatling_spin', 'heavy_plating'],
+      ['step_in', 'gatling_spin', 'gatling_spin'],
+      ['heavy_plating', 'gatling_spin', 'step_in'],
+      ['gatling_spin', 'heavy_plating', 'gatling_spin'],
+      ['gatling_spin', 'gatling_spin', 'gatling_spin'],
+      ['backstep', 'gatling_spin', 'heavy_plating'],
+      ['heavy_plating', 'step_in', 'gatling_spin'],
+    ],
+  },
+  {
+    id: 'tesla',
+    name: '"테슬라" 쇼커',
+    title: 'R22 · 플라즈마 장판 공학자',
+    maxHp: 24,
+    maxAmmo: 5,
+    styleTip: '감전 지뢰가 링 2칸에 설치됩니다! 박자 종료 시 감전 칸을 피해 이동·어퍼·라이트 반동 활용!',
+    passiveDesc: '감전 지뢰(2칸 전기 장판 · 박자 종료 시 위 있으면 -2 HP) · 아크 방전 · 페인트 40%',
+    hideOneBeat: true,
+    feintChance: 0.4,
+    patterns: [
+      ['shock_mine', 'arc_bolt', 'plasma_wall'],
+      ['arc_bolt', 'shock_mine', 'arc_bolt'],
+      ['plasma_wall', 'shock_mine', 'arc_bolt'],
+      ['shock_mine', 'plasma_wall', 'arc_bolt'],
+      ['backstep', 'shock_mine', 'arc_bolt'],
+      ['shock_mine', 'arc_bolt', 'arc_bolt'],
+      ['slip', 'shock_mine', 'arc_bolt'],
+      ['arc_bolt', 'plasma_wall', 'shock_mine'],
+    ],
+  },
+  {
+    id: 'mirror09',
+    name: '"미러-09"',
+    title: 'R23 · 카피 안드로이드 (중간보스)',
+    maxHp: 26,
+    maxAmmo: 5,
+    styleTip: '2턴부터 직전 턴 내가 쓴 3박자 패턴을 그대로 복사! 함정 패턴을 설계하고 다음 턴 역카운터!',
+    passiveDesc: '미러 복사 AI(직전 턴 플레이어 3박자 복사 실행!) · 4무기 완벽 모방 · 페인트 25%',
+    hideOneBeat: true,
+    feintChance: 0.25,
+    patterns: [
+      ['jab', 'cross', 'guard'],
+      ['step_in', 'upper', 'hook'],
+      ['jab', 'hook', 'backstep'],
+      ['guard', 'jab', 'cross'],
+      ['slip', 'upper', 'jab'],
+      ['step_in', 'jab', 'hook'],
+      ['jab', 'upper', 'backstep'],
+      ['hook', 'guard', 'cross'],
+    ],
+  },
+  {
+    id: 'valkyrie',
+    name: '"발키리" 바주카',
+    title: 'R24 · 중장갑 로켓 포격수',
+    maxHp: 28,
+    maxAmmo: 4,
+    styleTip: '스플래시 미사일은 위빙 불가(2~5칸)! 1칸 초근접이 유일한 안전지대 → 파고들어 제트킥만 위빙!',
+    passiveDesc: '위빙 불가 스플래시 미사일(2~5칸 · 1칸 사각지대) · 부스터 2칸 후퇴 · 페인트 45%',
+    hideOneBeat: true,
+    feintChance: 0.45,
+    patterns: [
+      ['booster_jump', 'splash_missile', 'jet_kick'],
+      ['splash_missile', 'booster_jump', 'splash_missile'],
+      ['jet_kick', 'splash_missile', 'booster_jump'],
+      ['booster_jump', 'splash_missile', 'splash_missile'],
+      ['jet_kick', 'booster_jump', 'splash_missile'],
+      ['guard', 'splash_missile', 'jet_kick'],
+      ['splash_missile', 'jet_kick', 'booster_jump'],
+      ['booster_jump', 'jet_kick', 'splash_missile'],
+    ],
+  },
+  {
+    id: 'omega_mkx',
+    name: '오메가 매그넘 MK-X',
+    title: 'R25 · 풀 아스널 메카 (리그 5 보스)',
+    maxHp: 33,
+    maxAmmo: 6,
+    styleTip: '플레이어와 동일한 원-투·셋업샷건·바디-헤드 콤보 구사! 잽 표식 직후 위빙으로 연계를 끊으세요!',
+    passiveDesc: '4무기 풀콤보 시너지 · 2P 각성(+1·가드관통 풀 아스널) · 페인트 50%',
+    hideOneBeat: true,
+    feintChance: 0.5,
+    patterns: [
+      ['jab', 'cross', 'guard'],
+      ['step_in', 'jab', 'upper'],
+      ['jab', 'hook', 'upper'],
+      ['guard', 'jab', 'cross'],
+      ['slip', 'jab', 'upper'],
+      ['step_in', 'hook', 'upper'],
+      ['jab', 'cross', 'backstep'],
+      ['guard', 'hook', 'cross'],
+    ],
+    phase2Patterns: [
+      ['jab', 'omega_overdrive', 'cross'],
+      ['step_in', 'jab', 'omega_overdrive'],
+      ['omega_overdrive', 'guard', 'omega_overdrive'],
+      ['jab', 'hook', 'omega_overdrive'],
+      ['slip', 'omega_overdrive', 'upper'],
+      ['guard', 'jab', 'omega_overdrive'],
+      ['omega_overdrive', 'jab', 'upper'],
+      ['jab', 'cross', 'omega_overdrive'],
+    ],
+  },
+];
+
+export const MYTHIC_ENEMIES: EnemyArchetype[] = [
+  {
+    id: 'reaper',
+    name: '"리퍼" 데드아이',
+    title: 'R26 · 저승사자 건슬링어',
+    maxHp: 27,
+    maxAmmo: 5,
+    styleTip: '사신의 표식 2중첩 시 선고 즉사 처형! 위빙 회피에 성공하면 표식 1스택이 정화됩니다!',
+    passiveDesc: '사신의 낙인(표식 2중첩 시 선고 즉사 처형 · 위빙 성공 시 표식 -1 정화) · 페인트 45%',
+    hideOneBeat: true,
+    feintChance: 0.45,
+    patterns: [
+      ['reaper_brand', 'reaper_brand', 'death_toll'],
+      ['reaper_brand', 'death_toll', 'backstep'],
+      ['backstep', 'reaper_brand', 'death_toll'],
+      ['guard', 'reaper_brand', 'reaper_brand'],
+      ['reaper_brand', 'slip', 'death_toll'],
+      ['step_in', 'reaper_brand', 'death_toll'],
+      ['reaper_brand', 'guard', 'death_toll'],
+      ['death_toll', 'reaper_brand', 'reaper_brand'],
+    ],
+  },
+  {
+    id: 'ares',
+    name: '"아레스" 워로드',
+    title: 'R27 · 불타는 링의 전쟁신',
+    maxHp: 30,
+    maxAmmo: 5,
+    styleTip: '양쪽 코너(1·7칸)에 상시 화염! 벽꿍 화상 +2 & 코너 대기 -2 → 훅으로 반사실드 깨고 중앙 점유!',
+    passiveDesc: '불타는 양쪽 코너(벽꿍 화상+2·코너 턴종료 -2) · 반사 아이기스+2 · 페인트 45%',
+    hideOneBeat: true,
+    feintChance: 0.45,
+    patterns: [
+      ['ares_aegis', 'flame_lance', 'war_stomp'],
+      ['flame_lance', 'ares_aegis', 'flame_lance'],
+      ['ares_aegis', 'war_stomp', 'flame_lance'],
+      ['step_in', 'ares_aegis', 'war_stomp'],
+      ['flame_lance', 'war_stomp', 'ares_aegis'],
+      ['ares_aegis', 'flame_lance', 'ares_aegis'],
+      ['war_stomp', 'ares_aegis', 'flame_lance'],
+      ['slip', 'flame_lance', 'war_stomp'],
+    ],
+  },
+  {
+    id: 'musashi',
+    name: '"무사시" 검성',
+    title: 'R28 · 이도류 검성 (중간보스)',
+    maxHp: 28,
+    maxAmmo: 4,
+    styleTip: '이도류 발도는 2뎀 견제와 동시에 발도 기 축적! 기 쌓이면 선공 타격으로 즉시 해제 & 관통참 위빙!',
+    passiveDesc: '이도류 발도(공격+기 동시 축적 · 피격 해제) · 가드관통 쌍검참 · 페인트 50%',
+    hideOneBeat: true,
+    feintChance: 0.5,
+    patterns: [
+      ['dual_iaido', 'cross_slash', 'heaven_cleave'],
+      ['dual_iaido', 'dual_iaido', 'heaven_cleave'],
+      ['step_in', 'dual_iaido', 'cross_slash'],
+      ['guard', 'dual_iaido', 'cross_slash'],
+      ['dual_iaido', 'slip', 'heaven_cleave'],
+      ['dual_iaido', 'cross_slash', 'dual_iaido'],
+      ['step_in', 'dual_iaido', 'heaven_cleave'],
+      ['dual_iaido', 'guard', 'cross_slash'],
+    ],
+  },
+  {
+    id: 'old_bolt',
+    name: '"올드 볼트"',
+    title: 'R29 · 전설의 건복싱 스승',
+    maxHp: 30,
+    maxAmmo: 5,
+    styleTip: '플레이어가 보유한 특전 최대 2개를 역장착해 출전! 내 빌드의 시너지 조건을 역봉쇄하세요!',
+    passiveDesc: '제자의 기술 역습(플레이어 특전 2종 역장착!) · 정점 건복싱 콤보 · 페인트 50%',
+    hideOneBeat: true,
+    feintChance: 0.5,
+    patterns: [
+      ['jab', 'cross', 'slip'],
+      ['jab', 'hook', 'upper'],
+      ['slip', 'cross', 'jab'],
+      ['step_in', 'jab', 'upper'],
+      ['guard', 'jab', 'cross'],
+      ['jab', 'upper', 'backstep'],
+      ['hook', 'upper', 'guard'],
+      ['backstep', 'jab', 'cross'],
+    ],
+  },
+  {
+    id: 'chronos',
+    name: '"크로노스"',
+    title: 'R30 · 시간의 신 (최종 보스 · 3P)',
+    maxHp: 36,
+    maxAmmo: 6,
+    styleTip: 'P1 매 턴 1박자 속도 역전(⚡ 최선공!) → P2 HP 66%↓ 1회 시간 되감기(+6HP) → P3 33%↓ 전원 0탄 서든데스!',
+    passiveDesc: '3페이즈: P1 B1 속도역전 · P2 1회 시간되감기(+6HP·풀탄) · P3 전원 0탄 서든데스 · 페인트 55%',
+    hideOneBeat: true,
+    feintChance: 0.55,
+    patterns: [
+      ['chrono_pulse', 'time_rift', 'chrono_freeze'],
+      ['chrono_pulse', 'chrono_freeze', 'time_rift'],
+      ['time_rift', 'chrono_pulse', 'chrono_freeze'],
+      ['chrono_pulse', 'time_rift', 'chrono_pulse'],
+      ['chrono_freeze', 'chrono_pulse', 'time_rift'],
+      ['chrono_pulse', 'slip', 'time_rift'],
+      ['step_in', 'chrono_pulse', 'time_rift'],
+      ['chrono_pulse', 'chrono_pulse', 'chrono_freeze'],
+    ],
+    phase2Patterns: [
+      ['chrono_collapse', 'time_rift', 'chrono_freeze'],
+      ['chrono_pulse', 'chrono_collapse', 'chrono_freeze'],
+      ['chrono_freeze', 'chrono_collapse', 'time_rift'],
+      ['time_rift', 'chrono_collapse', 'chrono_pulse'],
+      ['chrono_collapse', 'chrono_freeze', 'time_rift'],
+      ['slip', 'chrono_collapse', 'time_rift'],
+      ['chrono_pulse', 'time_rift', 'chrono_collapse'],
+      ['chrono_collapse', 'chrono_pulse', 'chrono_collapse'],
+    ],
+    phase3Patterns: [
+      ['chrono_collapse', 'chrono_freeze', 'chrono_pulse'],
+      ['chrono_pulse', 'chrono_freeze', 'chrono_collapse'],
+      ['chrono_freeze', 'chrono_collapse', 'chrono_pulse'],
+      ['slip', 'chrono_pulse', 'chrono_collapse'],
+      ['chrono_collapse', 'slip', 'chrono_freeze'],
+      ['chrono_pulse', 'chrono_collapse', 'chrono_freeze'],
+      ['chrono_freeze', 'chrono_pulse', 'chrono_collapse'],
+      ['chrono_collapse', 'chrono_pulse', 'slip'],
+    ],
+  },
+];
+
+export const LEAGUE_ORDER: LeagueId[] = [
+  'arena',
+  'western',
+  'legends',
+  'martial',
+  'cyber',
+  'mythic',
+];
 
 export const LEAGUES: Record<
   LeagueId,
@@ -414,6 +799,30 @@ export const LEAGUES: Record<
     subtitle: 'R11~R15 · 플로이드·팩맨·포어맨·아이언 타이거·알리안',
     clearPt: 5,
     enemies: BOXING_LEGENDS_ENEMIES,
+  },
+  martial: {
+    id: 'martial',
+    name: '리그 4 · 세계 무술 & 고대 무인',
+    shortLabel: '고대 무술',
+    subtitle: 'R16~R20 · 테무진·소림 무승·라그나르·카게·여포',
+    clearPt: 6,
+    enemies: MARTIAL_ENEMIES,
+  },
+  cyber: {
+    id: 'cyber',
+    name: '리그 5 · 사이버 중화기 & 메카',
+    shortLabel: '사이버 메카',
+    subtitle: 'R21~R25 · 브루투스·테슬라·미러-09·발키리·오메가 MK-X',
+    clearPt: 7,
+    enemies: CYBER_ENEMIES,
+  },
+  mythic: {
+    id: 'mythic',
+    name: '리그 6 · 신화 & 레전드 파이널',
+    shortLabel: '신화 파이널',
+    subtitle: 'R26~R30 · 리퍼·아레스·무사시·올드 볼트·크로노스',
+    clearPt: 10,
+    enemies: MYTHIC_ENEMIES,
   },
 };
 
@@ -445,6 +854,16 @@ function pickFeintDisguise(move: MoveId, archetype: EnemyArchetype): MoveId | nu
     if (archetype.id === 'deadshot') return 'laser_aim';
     if (archetype.id === 'wicks') return 'gunkata_parry';
     if (archetype.id === 'ricochet_boss') return 'spin_reload';
+    if (archetype.id === 'temujin') return 'backstep';
+    if (archetype.id === 'monk') return 'iron_shirt';
+    if (archetype.id === 'ragnar') return 'valhalla_roar';
+    if (archetype.id === 'kage') return 'shadow_clone';
+    if (archetype.id === 'lubu') return 'red_hare_charge';
+    if (archetype.id === 'brutus') return 'heavy_plating';
+    if (archetype.id === 'tesla') return 'shock_mine';
+    if (archetype.id === 'valkyrie') return 'booster_jump';
+    if (archetype.id === 'ares') return 'ares_aegis';
+    if (archetype.id === 'chronos') return 'chrono_freeze';
     if (archetype.id === 'floyd') return 'shoulder_roll';
     if (archetype.id === 'tyson') return 'peekaboo_step';
     if (archetype.id === 'ali') return 'ali_shuffle';
@@ -471,6 +890,34 @@ function pickFeintDisguise(move: MoveId, archetype: EnemyArchetype): MoveId | nu
       return 'pencil_counter';
     case 'ricochet_boss':
       return 'ricochet_shot';
+    case 'temujin':
+      return 'parthian_shot';
+    case 'monk':
+      return 'vajra_smash';
+    case 'ragnar':
+      return 'berserk_charge';
+    case 'kage':
+      return 'assassinate';
+    case 'lubu':
+      return 'halberd_sweep';
+    case 'brutus':
+      return 'gatling_spin';
+    case 'tesla':
+      return 'arc_bolt';
+    case 'valkyrie':
+      return 'splash_missile';
+    case 'omega_mkx':
+      return 'cross';
+    case 'reaper':
+      return 'death_toll';
+    case 'ares':
+      return 'flame_lance';
+    case 'musashi':
+      return 'cross_slash';
+    case 'old_bolt':
+      return 'cross';
+    case 'chronos':
+      return 'time_rift';
     case 'floyd':
       return 'pull_counter';
     case 'pacman':
@@ -646,6 +1093,26 @@ function repairAmmoForPattern(
         fallback = 'gunkata_parry';
       } else if (archetype.id === 'ricochet_boss') {
         fallback = 'spin_reload';
+      } else if (archetype.id === 'monk') {
+        fallback = 'iron_shirt';
+      } else if (archetype.id === 'ragnar') {
+        fallback = 'valhalla_roar';
+      } else if (archetype.id === 'kage') {
+        fallback = 'shadow_clone';
+      } else if (archetype.id === 'lubu') {
+        fallback = 'red_hare_charge';
+      } else if (archetype.id === 'brutus') {
+        fallback = 'heavy_plating';
+      } else if (archetype.id === 'tesla') {
+        fallback = rng() < 0.55 ? 'shock_mine' : 'plasma_wall';
+      } else if (archetype.id === 'valkyrie') {
+        fallback = dist <= 1 ? 'jet_kick' : 'booster_jump';
+      } else if (archetype.id === 'ares') {
+        fallback = 'ares_aegis';
+      } else if (archetype.id === 'musashi') {
+        fallback = 'dual_iaido';
+      } else if (archetype.id === 'chronos') {
+        fallback = 'chrono_freeze';
       } else if (archetype.id === 'spartan') {
         fallback = 'phalanx_march';
       } else if (archetype.id === 'philosopher') {
@@ -726,6 +1193,49 @@ export function planEnemyBeats(
     return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
   }
 
+  // Special Musashi dynamic Dual-Iaido planner!
+  if (archetype.id === 'musashi') {
+    const moves: MoveId[] = [];
+    let simCharge = enemy.iaidoCharge;
+    let simAmmo = enemy.ammo;
+    let simDist = dist;
+
+    for (let b = 0; b < 3; b++) {
+      if (simCharge === 0) {
+        if (simDist >= 4 && rng() < 0.45) {
+          moves.push('step_in');
+          simDist = Math.max(1, simDist - 1);
+          simAmmo = Math.min(enemy.maxAmmo, simAmmo + 1);
+        } else {
+          moves.push('dual_iaido');
+          simCharge = Math.min(3, simCharge + 1);
+          simAmmo = Math.min(enemy.maxAmmo, simAmmo + 1);
+        }
+      } else if (simCharge >= 2 || rng() < 0.65) {
+        const useHeaven = simDist <= 2 && simAmmo >= 1 && rng() < 0.6;
+        const strike: MoveId = useHeaven ? 'heaven_cleave' : 'cross_slash';
+        moves.push(strike);
+        simCharge = 0;
+        if (useHeaven) simAmmo = Math.max(0, simAmmo - 1);
+      } else {
+        moves.push('dual_iaido');
+        simCharge = Math.min(3, simCharge + 1);
+        simAmmo = Math.min(enemy.maxAmmo, simAmmo + 1);
+      }
+    }
+
+    if (scoutState) scoutState.lastPatternKey = moves.join(',');
+    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
+  }
+
+  // Special Mirror-09 Copy AI: Turn 2+ copies the player's EXACT previous 3-beat plan!
+  if (archetype.id === 'mirror09' && turnNumber >= 2 && recentPlayerMoves.length >= 3) {
+    const copied = recentPlayerMoves.slice(-3);
+    const repaired = repairAmmoForPattern(copied, archetype, enemy, dist, rng);
+    if (scoutState) scoutState.lastPatternKey = repaired.join(',');
+    return applyScoutVisibility(repaired, archetype, turnNumber, scoutState, rng);
+  }
+
   // Special Magnum King Phase 2 signature: 3-beat Unslippable Barrage turn!
   // Fires guaranteed on the first turn after awakening, then repeats every 2 turns (fully telegraphed alarm!)
   if (archetype.id === 'king' && enemy.enraged) {
@@ -743,13 +1253,20 @@ export function planEnemyBeats(
     }
   }
 
-  // Standard & Phase 2 patterns (Magnum King, Ricochet Boss & Muhammad Alian)
+  // Standard, Phase 2, and Chronos Phase 3 patterns!
   const basePool =
-    (archetype.id === 'king' || archetype.id === 'ricochet_boss' || archetype.id === 'ali') &&
-    enemy.enraged &&
-    archetype.phase2Patterns
-      ? archetype.phase2Patterns
-      : archetype.patterns;
+    archetype.id === 'chronos' && (enemy.chronosPhase ?? 1) >= 3 && archetype.phase3Patterns
+      ? archetype.phase3Patterns
+      : (archetype.id === 'king' ||
+            archetype.id === 'ricochet_boss' ||
+            archetype.id === 'ali' ||
+            archetype.id === 'lubu' ||
+            archetype.id === 'omega_mkx' ||
+            archetype.id === 'chronos') &&
+          enemy.enraged &&
+          archetype.phase2Patterns
+        ? archetype.phase2Patterns
+        : archetype.patterns;
 
   const kitHasShield = basePool.some((pat) => pat.some((m) => SHIELD_MOVES.has(m)));
 

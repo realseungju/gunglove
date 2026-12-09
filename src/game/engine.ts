@@ -1,6 +1,7 @@
 import { createZeroGymLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import { hasPerk } from './perks';
+import { hasRelic } from './relics';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -10,6 +11,7 @@ import type {
   MoveId,
   PerkId,
   PlannedBeat,
+  RelicId,
   Side,
 } from './types';
 
@@ -37,6 +39,14 @@ export function createPlayer(perks: PerkId[] = []): FighterState {
     flowing: false,
     gunkataParrying: false,
     deadshotAim: 0,
+    goldenBodyReady: false,
+    cloneStacks: 0,
+    spinUp: 0,
+    shockTiles: [],
+    copiedPerks: [],
+    chronosPhase: undefined,
+    chronosRewindUsed: false,
+    tempoReversedBeat: undefined,
     iaidoCharge: 0,
     iaidoStanceActive: false,
     adaptedMoves: {},
@@ -70,6 +80,14 @@ export function createEnemy(archetype: EnemyArchetype): FighterState {
     flowing: false,
     gunkataParrying: false,
     deadshotAim: 0,
+    goldenBodyReady: archetype.id === 'monk',
+    cloneStacks: 0,
+    spinUp: 0,
+    shockTiles: [],
+    copiedPerks: [],
+    chronosPhase: archetype.id === 'chronos' ? 1 : undefined,
+    chronosRewindUsed: false,
+    tempoReversedBeat: archetype.id === 'chronos' ? 0 : undefined,
     iaidoCharge: 0,
     iaidoStanceActive: false,
     adaptedMoves: {},
@@ -84,6 +102,8 @@ export function cloneFighter(f: FighterState): FighterState {
   return {
     ...f,
     adaptedMoves: { ...f.adaptedMoves },
+    shockTiles: f.shockTiles ? [...f.shockTiles] : undefined,
+    copiedPerks: f.copiedPerks ? [...f.copiedPerks] : undefined,
   };
 }
 
@@ -254,6 +274,36 @@ function getUpperFarTaunt(spriteId: FighterState['spriteId']): string {
       return '읽혔다.';
     case 'ricochet_boss':
       return '각도가 뻔해!';
+    case 'temujin':
+      return '말보다 느리군!';
+    case 'monk':
+      return '헛된 일격이다.';
+    case 'ragnar':
+      return '하하하! 빗나갔다!';
+    case 'kage':
+      return '허상을 쳤군.';
+    case 'lubu':
+      return '가소롭구나!';
+    case 'brutus':
+      return '예열 완료.';
+    case 'tesla':
+      return '계산된 궤적이다.';
+    case 'mirror09':
+      return '패턴 예측 완료.';
+    case 'valkyrie':
+      return '사거리 미달!';
+    case 'omega_mkx':
+      return '타겟 오차 감지.';
+    case 'reaper':
+      return '죽음은 피할 수 없다.';
+    case 'ares':
+      return '나약한 주먹이군!';
+    case 'musashi':
+      return '간격이 틀렸다.';
+    case 'old_bolt':
+      return '아직 멀었어, 제자!';
+    case 'chronos':
+      return '시간이 어긋났다.';
     default:
       return '이걸 맞아줘?';
   }
@@ -271,6 +321,7 @@ export function resolveExchange(
   enemyFeintFlags?: boolean[],
   rng: () => number = Math.random,
   gymLevels?: GymLevels,
+  playerRelics: RelicId[] = [],
 ): ExchangeResult {
   const effectiveGym = gymLevels ?? createZeroGymLevels();
   const player = cloneFighter(initialPlayer);
@@ -280,8 +331,41 @@ export function resolveExchange(
   player.breakStormReady = false;
   player.trapStepReady = false;
   player.phantomPriority = false;
+  player.aliAutoDodgeUsed = false;
   if (hasPerk(playerPerks, 'iron_gloves')) {
     player.shield = Math.min(2, player.shield + 1);
+  }
+  // Boss Relic: Magnum King (HP <= 50% once/round -> full ammo + enraged +1 dmg!)
+  if (
+    hasRelic(playerRelics, 'relic_king') &&
+    !player.relicKingUsed &&
+    player.hp <= Math.ceil(player.maxHp / 2)
+  ) {
+    player.relicKingUsed = true;
+    player.enraged = true;
+    player.ammo = player.maxAmmo;
+  }
+  // Shaolin Monk refreshes Golden Body at the start of every turn!
+  if (enemy.spriteId === 'monk') {
+    enemy.goldenBodyReady = true;
+  }
+  // Old Bolt copies up to 2 of player's active perks (fallback: double_mark + counter_gloves)
+  if (enemy.spriteId === 'old_bolt' && (!enemy.copiedPerks || enemy.copiedPerks.length === 0)) {
+    enemy.copiedPerks =
+      playerPerks.length >= 2
+        ? playerPerks.slice(0, 2)
+        : playerPerks.length === 1
+          ? [playerPerks[0], 'counter_gloves']
+          : ['double_mark', 'counter_gloves'];
+  }
+  // Chronos Phase 1 tempo reversal on Beat 1; Phase 3 sudden death grants +1 ammo/turn to both!
+  if (enemy.spriteId === 'chronos') {
+    const ph = enemy.chronosPhase ?? 1;
+    enemy.tempoReversedBeat = ph === 1 ? 0 : undefined;
+    if (ph >= 3) {
+      player.ammo = Math.min(player.maxAmmo, player.ammo + 1);
+      enemy.ammo = Math.min(enemy.maxAmmo, enemy.ammo + 1);
+    }
   }
   const hasOverclockTrio =
     hasPerk(playerPerks, 'overclock_trio') &&
@@ -328,9 +412,10 @@ export function resolveExchange(
 
     const pSpeed = getEffectiveSpeed(player, enemy, pMove, playerPerks);
     const eSpeed = getEffectiveSpeed(enemy, player, eMove, playerPerks);
+    const isTempoReversed = enemy.spriteId === 'chronos' && enemy.tempoReversedBeat === beatIndex;
 
     const order: { actor: FighterState; target: FighterState; move: MoveId }[] =
-      pSpeed >= eSpeed
+      (isTempoReversed ? pSpeed <= eSpeed : pSpeed >= eSpeed)
         ? [
             { actor: player, target: enemy, move: pMove },
             { actor: enemy, target: player, move: eMove },
@@ -345,7 +430,13 @@ export function resolveExchange(
       if (winner) break;
       const { actor, target, move } = step;
       const isPlayer = actor.side === 'player';
-      const stats = getEffectiveMoveStats(move, playerPerks, isPlayer);
+      const actorPerks = isPlayer ? playerPerks : (actor.copiedPerks ?? []);
+      const stats = getEffectiveMoveStats(
+        move,
+        actorPerks,
+        isPlayer || actorPerks.length > 0,
+        isPlayer ? playerRelics : undefined,
+      );
       const isFeintStep = !isPlayer && Boolean(enemyFeintFlags?.[beatIndex]);
 
       const actorPosBefore = actor.pos;
@@ -732,6 +823,169 @@ export function resolveExchange(
             wasFeint: isFeintStep,
             summary: `${actor.name} ${label}! (지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
           });
+        } else if (move === 'iron_shirt' || move === 'heavy_plating') {
+          actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 2);
+          const label = move === 'iron_shirt' ? '철포삼' : '중장갑 전개';
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', label, `실드 ${actor.shield}`]
+              : [label, `실드 ${actor.shield}`, `+${stats.ammoGain}탄`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} ${label}! (지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+          });
+        } else if (move === 'plasma_wall' || move === 'chrono_freeze' || move === 'booster_jump') {
+          if (move === 'booster_jump') shiftFighter(actor, target, -2);
+          actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 1);
+          const label =
+            move === 'booster_jump'
+              ? '부스터 후퇴'
+              : move === 'chrono_freeze'
+                ? '시간 방벽'
+                : '플라즈마 방벽';
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', label, `실드 ${actor.shield}`]
+              : [label, `실드 ${actor.shield}`, `+${stats.ammoGain}탄`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} ${label}! (지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+          });
+        } else if (move === 'ares_aegis') {
+          shiftFighter(actor, target, 1);
+          actor.guarding = true;
+          actor.guardReflect = true;
+          actor.shield = Math.min(3, actor.shield + 2);
+          actor.shieldReflect = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '아이기스', `반사실드 ${actor.shield}`]
+              : ['아이기스', `반사실드 ${actor.shield}`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            actorShieldReflectAfter: actor.shieldReflect,
+            targetShieldAfter: target.shield,
+            targetShieldReflectAfter: target.shieldReflect,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 전쟁신의 아이기스! (반사실드 ${actor.shield} · 훅으로 파쇄!)`,
+          });
+        } else if (move === 'valhalla_roar') {
+          actor.hp = Math.min(actor.maxHp, actor.hp + 3);
+          actor.exposed = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'move_step',
+            damage: 0,
+            bonusTags: ['HP +3', '+2탄', '빈틈 노출!'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            summary: `${actor.name} 발할라 함성! (HP +3 · +2탄 · 빈틈 노출!)`,
+          });
+        } else if (move === 'shadow_clone') {
+          actor.cloneStacks = 1;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'slip_ready',
+            damage: 0,
+            bonusTags: isFeintStep ? ['페인트!', '분신술!'] : ['분신 1스택!', '훅으로 관통'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            cloneStacksAfter: 1,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 그림자 분신술! (단일 타격 통나무 회피 / 훅은 분신 관통!)`,
+          });
+        } else if (move === 'shock_mine') {
+          const secondTile =
+            target.pos + 1 < actor.pos
+              ? target.pos + 1
+              : Math.max(RING_MIN, target.pos - 1);
+          const tiles = Array.from(new Set([target.pos, secondTile])).filter((t) => t !== actor.pos);
+          actor.shockTiles = tiles;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', `감전 ${tiles.map((t) => t + 1).join('·')}칸!`]
+              : [`감전 ${tiles.map((t) => t + 1).join('·')}칸!`, '이동 회피!'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            shockTilesAfter: [...tiles],
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 감전 지뢰 설치! (${tiles.map((t) => `${t + 1}번`).join('·')} 칸 — 벗어나세요!)`,
+          });
         } else {
           actor.guarding = true;
           actor.shield = Math.min(3, actor.shield + 1);
@@ -786,15 +1040,16 @@ export function resolveExchange(
           actor.stepGuardActive = true;
           grantedStepGuard = true;
         }
-        if (move === 'peekaboo_step') {
-          actor.guarding = true; // Tyson ducks behind tight peek-a-boo guard while rushing 2 tiles!
+        if (move === 'peekaboo_step' || move === 'red_hare_charge') {
+          actor.guarding = true;
           actor.shield = Math.min(3, actor.shield + 1);
         }
+        const rushShieldLabel = move === 'red_hare_charge' ? '적토마 실드' : '피카부 실드';
         const moveTags: string[] =
-          move === 'peekaboo_step'
+          move === 'peekaboo_step' || move === 'red_hare_charge'
             ? isFeintStep
-              ? ['페인트!', `피카부 실드 ${actor.shield}`, `+${stats.ammoGain}탄`]
-              : [`피카부 실드 ${actor.shield}`, `+${stats.ammoGain}탄`]
+              ? ['페인트!', `${rushShieldLabel} ${actor.shield}`, `+${stats.ammoGain}탄`]
+              : [`${rushShieldLabel} ${actor.shield}`, `+${stats.ammoGain}탄`]
             : isFeintStep
               ? ['페인트!', `+${stats.ammoGain}탄`]
               : [extraBackstepAmmo ? '+2탄(훈련)' : `+${stats.ammoGain}탄`];
@@ -907,11 +1162,18 @@ export function resolveExchange(
         if (isPlayer) playerComboHits = 0;
 
         const whiffTags =
-          move === 'deadeye_snipe' && dist < stats.minRange
-            ? ['저격 사각지대!', '빈틈']
+          (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
+            ? [move === 'splash_missile' ? '미사일 사각지대!' : '저격 사각지대!', '빈틈']
             : cornerRecoil
               ? ['WHIFF!', '코너 반동·빈틈']
               : ['WHIFF!', '빈틈'];
+        // Boss Relic: Ricochet Revolver — 50% lucky chance a missed/whiffed player shot bounces off the wall for 2 dmg!
+        let relicRicochetHit = false;
+        if (isPlayer && hasRelic(playerRelics, 'relic_ricochet') && rng() < 0.5) {
+          relicRicochetHit = true;
+          target.hp = Math.max(0, target.hp - 2);
+          whiffTags.push('🤠 유물 도탄 +2!');
+        }
         // Perk: Phantom Backstep (6-A) — same-beat OR previous-beat backstep whiff grants +2 ammo & Counter!
         if (
           !isPlayer &&
@@ -957,10 +1219,34 @@ export function resolveExchange(
           iaidoChargeAfter: actor.iaidoCharge,
           deadshotAimAfter: actor.deadshotAim,
           summary:
-            move === 'deadeye_snipe' && dist < stats.minRange
-              ? `${actor.name} 필중 저격 불가! (1칸 초근접 사각지대 · 빈틈)`
-              : `${actor.name} ${stats.shortLabel} 헛격발! (사거리 밖)`,
+            (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
+              ? `${actor.name} ${stats.shortLabel} 불가! (1칸 초근접 사각지대 · 빈틈)`
+              : relicRicochetHit
+                ? `${actor.name} 헛격발 → 🤠 유물 도탄 반사 2뎀 명중!`
+                : `${actor.name} ${stats.shortLabel} 헛격발! (사거리 밖)`,
         });
+        if (relicRicochetHit && target.hp <= 0) {
+          winner = actor.side;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'ko',
+            damage: 0,
+            bonusTags: ['🤠 유물 도탄 K.O.!'],
+            actorPosBefore: actor.pos,
+            actorPosAfter: actor.pos,
+            targetPosBefore: target.pos,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: 0,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            summary: `${target.name} 유물 도탄 K.O.! ${actor.name} 승리!`,
+          });
+          break;
+        }
         continue;
       }
 
@@ -1008,19 +1294,25 @@ export function resolveExchange(
         continue;
       }
 
-      // Case B0.5: Muhammad Alian passive — auto-evades slow (speed <= 1) non-counter attacks!
+      // Case B0.5: Muhammad Alian passive OR Player Relic Ali — auto-evades slow (speed <= 1) non-counter attacks!
       const actorEffSpeed = getEffectiveSpeed(actor, target, move, playerPerks);
-      if (
-        isPlayer &&
-        target.spriteId === 'ali' &&
+      const isRelicAliDodge =
+        !isPlayer &&
+        hasRelic(playerRelics, 'relic_ali') &&
+        !target.aliAutoDodgeUsed &&
         actorEffSpeed <= 1 &&
-        !actor.counterReady
+        !actor.counterReady &&
+        !effectiveUnslippable;
+      if (
+        (isPlayer && target.spriteId === 'ali' && actorEffSpeed <= 1 && !actor.counterReady) ||
+        isRelicAliDodge
       ) {
         applyRecoil();
         actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
         if (isPlayer) playerComboHits = 0;
+        if (isRelicAliDodge) target.aliAutoDodgeUsed = true;
         target.counterReady = true;
         events.push({
           beatIndex,
@@ -1029,7 +1321,9 @@ export function resolveExchange(
           move,
           type: 'attack_dodged',
           damage: 0,
-          bonusTags: ['알리 셔플 회피!', '느린 공격 무효'],
+          bonusTags: isRelicAliDodge
+            ? ['🦋 나비 유물 회피!', '카운터 장전']
+            : ['알리 셔플 회피!', '느린 공격 무효'],
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -1038,7 +1332,39 @@ export function resolveExchange(
           targetHpAfter: target.hp,
           actorAmmoAfter: actor.ammo,
           targetAmmoAfter: target.ammo,
-          summary: `${target.name} 나비처럼 자동 회피! (느린 공격 무효 · 셋업/카운터 필수)`,
+          summary: isRelicAliDodge
+            ? `${target.name} 🦋 나비 유물 자동 회피! (느린 공격 무효 → 카운터!)`
+            : `${target.name} 나비처럼 자동 회피! (느린 공격 무효 · 셋업/카운터 필수)`,
+        });
+        continue;
+      }
+
+      // Case B0.55: Kage Shadow Clone — non-Hook single-target strikes hit a log decoy & Kage retreats 2 tiles!
+      if (isPlayer && (target.cloneStacks ?? 0) > 0 && move !== 'hook' && !stats.guardBreak) {
+        applyRecoil();
+        target.cloneStacks = 0;
+        shiftFighter(target, actor, -2);
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        playerComboHits = 0;
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'attack_dodged',
+          damage: 0,
+          bonusTags: ['통나무 바꿔치기!', '훅으로 관통!'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          cloneStacksAfter: 0,
+          summary: `${target.name} 그림자 분신 바꿔치기! (0뎀 회피·후퇴 · 훅으로 분신 관통!)`,
         });
         continue;
       }
@@ -1180,6 +1506,10 @@ export function resolveExchange(
               target.hp = Math.min(target.maxHp, target.hp + 2);
               dodgeTags.push('HP +2');
             }
+            if (target.side === 'player' && target.markStacks > 0) {
+              target.markStacks = Math.max(0, target.markStacks - 1);
+              dodgeTags.push('표식 정화 -1!');
+            }
 
             events.push({
               beatIndex,
@@ -1316,16 +1646,23 @@ export function resolveExchange(
           const cornerRecoil = applyRecoil();
           actor.lastHitMove = null;
           actor.lastMove = move;
+          let relicBounceHit = false;
+          const missTags = cornerRecoil
+            ? ['빗나감!', `명중 ${pct}%`, '코너 반동·빈틈']
+            : ['빗나감!', `명중 ${pct}%`];
+          if (hasRelic(playerRelics, 'relic_ricochet') && rng() < 0.5) {
+            relicBounceHit = true;
+            target.hp = Math.max(0, target.hp - 2);
+            missTags.push('🤠 유물 도탄 +2!');
+          }
           events.push({
             beatIndex,
             actor: actor.side,
             target: target.side,
             move,
             type: 'attack_whiff',
-            damage: 0,
-            bonusTags: cornerRecoil
-              ? ['빗나감!', `명중 ${pct}%`, '코너 반동·빈틈']
-              : ['빗나감!', `명중 ${pct}%`],
+            damage: relicBounceHit ? 2 : 0,
+            bonusTags: missTags,
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -1336,8 +1673,32 @@ export function resolveExchange(
             targetAmmoAfter: target.ammo,
             actorShieldAfter: actor.shield,
             targetShieldAfter: target.shield,
-            summary: `${actor.name} ${stats.shortLabel} 빗나감! (명중 ${pct}%)`,
+            summary: relicBounceHit
+              ? `${actor.name} 빗나감 → 🤠 유물 도탄 반사 2뎀!`
+              : `${actor.name} ${stats.shortLabel} 빗나감! (명중 ${pct}%)`,
           });
+          if (relicBounceHit && target.hp <= 0) {
+            winner = actor.side;
+            events.push({
+              beatIndex,
+              actor: actor.side,
+              target: target.side,
+              move,
+              type: 'ko',
+              damage: 0,
+              bonusTags: ['🤠 유물 도탄 K.O.!'],
+              actorPosBefore: actor.pos,
+              actorPosAfter: actor.pos,
+              targetPosBefore: target.pos,
+              targetPosAfter: target.pos,
+              actorHpAfter: actor.hp,
+              targetHpAfter: 0,
+              actorAmmoAfter: actor.ammo,
+              targetAmmoAfter: target.ammo,
+              summary: `${target.name} 유물 도탄 K.O.! ${actor.name} 승리!`,
+            });
+            break;
+          }
           continue;
         }
       }
@@ -1383,11 +1744,44 @@ export function resolveExchange(
         bonusTags.push('실탄 격발!!');
       }
 
-      // Samurai Iaido charge scaling!
-      if (move === 'iaido_slash' && iaidoUsed > 0) {
+      // League 4, 5, 6 boss attack bonuses!
+      if (isPlayer && move === 'hook' && (target.cloneStacks ?? 0) > 0) {
+        target.cloneStacks = 0;
+        bonusTags.push('분신 관통!');
+      }
+      if (actor.spriteId === 'ragnar') {
+        const berserk = Math.min(3, Math.floor((actor.maxHp - actor.hp) / 6));
+        if (berserk > 0) {
+          damage += berserk;
+          bonusTags.push(`피의 광폭 +${berserk}!`);
+        }
+      }
+      if (move === 'assassinate' && target.exposed) {
+        damage += 2;
+        bonusTags.push('급소 암살 +2!');
+      }
+      if (move === 'gatling_spin') {
+        const sp = actor.spinUp ?? 0;
+        if (sp > 0) {
+          damage += sp * 2;
+          bonusTags.push(`예열 Lv${sp} +${sp * 2}!`);
+        }
+        actor.spinUp = Math.min(2, sp + 1);
+      }
+      if (move === 'arc_bolt' && actor.shockTiles?.includes(target.pos)) {
+        damage += 1;
+        bonusTags.push('감전 증폭 +1!');
+      }
+      if (move === 'dual_iaido') {
+        actor.iaidoCharge = Math.min(3, actor.iaidoCharge + 1);
+        bonusTags.push(`쌍검 기 ${actor.iaidoCharge}/3`);
+      }
+
+      // Samurai & Musashi Iaido charge scaling!
+      if ((move === 'iaido_slash' || move === 'cross_slash') && iaidoUsed > 0) {
         damage += iaidoUsed; // 3 / 4 / 5
         bonusTags.push(`발도 ${iaidoUsed}중첩!`);
-      } else if (move === 'iaido_cleave' && iaidoUsed > 0) {
+      } else if ((move === 'iaido_cleave' || move === 'heaven_cleave') && iaidoUsed > 0) {
         damage += iaidoUsed * 2; // 6 / 8 / 10
         bonusTags.push(`발도 ${iaidoUsed}중첩!`);
       }
@@ -1568,10 +1962,9 @@ export function resolveExchange(
         bonusTags.push('퀵 리코셰 +2');
       }
 
-      // Synergy 3: Slip Counter
+      // Synergy 3: Slip Counter (player OR Old Bolt with copied counter_gloves!)
       if (actor.counterReady) {
-        const counterBonus =
-          isPlayer && hasPerk(playerPerks, 'counter_gloves') ? 4 : 2;
+        const counterBonus = hasPerk(actorPerks, 'counter_gloves') ? 4 : 2;
         damage += counterBonus;
         pierceGuard = true;
         actor.counterReady = false;
@@ -1580,8 +1973,7 @@ export function resolveExchange(
 
       // Synergy 4: Whiff Punish (Exposed target) + Fusion Reaper Pursuit (+2 ammo!)
       if (target.exposed) {
-        const punishBonus =
-          isPlayer && hasPerk(playerPerks, 'clinch_punish') ? 4 : 2;
+        const punishBonus = hasPerk(actorPerks, 'clinch_punish') ? 4 : 2;
         damage += punishBonus;
         target.exposed = false;
         bonusTags.push(`헛침 추격 +${punishBonus}`);
@@ -1695,6 +2087,11 @@ export function resolveExchange(
         target.deadshotAim = 0;
         bonusTags.push('조준 해제!');
       }
+      // Brutus Gatling Spin-up reset on Hook or Knockback hit!
+      if ((target.spinUp ?? 0) > 0 && (move === 'hook' || knockback > 0)) {
+        target.spinUp = 0;
+        bonusTags.push('예열 초기화!');
+      }
 
       // Philosopher Adaptation Passive (Counter ignores adaptation!)
       let philosopherRetaliated = false;
@@ -1770,10 +2167,12 @@ export function resolveExchange(
         }
       }
 
-      // Knockback & Corner Wall Slam
+      // Knockback & Corner Wall Slam (Ares Burning Corners add +2 flame burn!)
+      const isAresArena = actor.spriteId === 'ares' || target.spriteId === 'ares';
       const wallSlamBonus =
         stats.wallSlamBonus +
         (isPlayer && move === 'upper' && effectiveGym.upper >= 3 ? 1 : 0) +
+        (isAresArena ? 2 : 0) +
         bodyHeadExtraWall;
       let wallSlammed = false;
       if (knockback > 0) {
@@ -1781,16 +2180,49 @@ export function resolveExchange(
         if (hitWall) {
           wallSlammed = true;
           damage += wallSlamBonus;
-          bonusTags.push(`벽꿍 +${wallSlamBonus}!`);
+          bonusTags.push(isAresArena ? `🔥 화염 벽꿍 +${wallSlamBonus}!` : `벽꿍 +${wallSlamBonus}!`);
         }
       }
       if (philosopherRetaliated) {
         shiftFighter(target, actor, -1);
       }
 
-      // Signature Execution Check (Ali Butterfly Sting <20% HP, Tyson Peekaboo Upper wall-slam <25% HP!)
+      // Shaolin Monk Golden Body: first hit each turn deals 0 damage & sheds golden shell!
+      let goldenBodyBlocked = false;
+      if (isPlayer && target.spriteId === 'monk' && target.goldenBodyReady) {
+        target.goldenBodyReady = false;
+        goldenBodyBlocked = true;
+        damage = 0;
+        knockback = 0;
+        bonusTags.push('금강불괴! (0뎀·껍질 해제)');
+      }
+
+      // LUCKY CRITICAL HIT (Player attacks: 12% base, 20% clutch/counter/3-HIT, OR 100% on 3-HIT with Relic Omega!)
+      let isLuckyEvent = false;
+      if (isPlayer && !goldenBodyBlocked && damage > 0) {
+        const guaranteedOmega = playerComboHits >= 3 && hasRelic(playerRelics, 'relic_omega');
+        const clutchBoost =
+          actor.hp <= Math.ceil(actor.maxHp * 0.35) || wasCounter || playerComboHits >= 3;
+        const luckyRoll = guaranteedOmega ? 0.35 : rng();
+        const luckyMin = clutchBoost ? 0.23 : 0.31;
+        if (guaranteedOmega || (luckyRoll >= luckyMin && luckyRoll < 0.43)) {
+          damage += 2;
+          actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+          isLuckyEvent = true;
+          bonusTags.push(
+            guaranteedOmega ? '⚡ 오버클럭 확정 크리! +2·+1탄' : '🍀 럭키 크리티컬! +2·+1탄',
+          );
+        }
+      }
+
+      // Signature Execution Check (Ali <20% HP, Tyson wall-slam <25% HP, Reaper 2-mark Death Toll!)
       let executed = false;
-      if (!slipGrazed && stats.executeThreshold && target.hp > 0) {
+      if (!slipGrazed && move === 'death_toll' && target.markStacks >= 2 && target.hp > 0) {
+        executed = true;
+        damage = Math.max(damage, target.hp);
+        target.markStacks = 0;
+        bonusTags.push('💀 사신의 선고 처형!!');
+      } else if (!slipGrazed && stats.executeThreshold && target.hp > 0) {
         const preRatio = target.hp / target.maxHp;
         const postRatio = Math.max(0, target.hp - damage) / target.maxHp;
         const wallConditionOk = move !== 'peekaboo_upper' || wallSlammed;
@@ -1801,15 +2233,33 @@ export function resolveExchange(
         }
       }
 
+      // LUCKY CLUTCH 1HP SURVIVAL (20% once/round when player would drop from >1 HP to 0 by non-execution!)
+      if (
+        !isPlayer &&
+        !executed &&
+        !target.luckyGutsUsed &&
+        target.hp > 1 &&
+        target.hp - damage <= 0
+      ) {
+        const gutsRoll = rng();
+        if (gutsRoll >= 0.25 && gutsRoll < 0.45) {
+          target.luckyGutsUsed = true;
+          damage = target.hp - 1;
+          isLuckyEvent = true;
+          bonusTags.push('🍀 기적의 투혼! 1HP 생존!!');
+        }
+      }
+
       // Apply recoil after firing
       const cornerRecoil = applyRecoil();
       if (cornerRecoil) {
         bonusTags.push('코너 반동·빈틈!');
       }
 
-      // Apply Jab mark (up to 2 stacks with Double Mark perk!)
+      // Apply Jab / Reaper mark (up to 2 stacks with Double Mark OR Reaper!)
       if (stats.marksTarget) {
-        const maxStacks = isPlayer && hasPerk(playerPerks, 'double_mark') ? 2 : 1;
+        const maxStacks =
+          hasPerk(actorPerks, 'double_mark') || move === 'reaper_brand' ? 2 : 1;
         target.markStacks = Math.min(maxStacks, target.markStacks + 1);
         bonusTags.push(target.markStacks > 1 ? `표식 x${target.markStacks}` : '표식');
       }
@@ -1846,20 +2296,57 @@ export function resolveExchange(
         actorShieldAfter: actor.shield,
         targetShieldAfter: target.shield,
         targetShieldReflectAfter: target.shieldReflect,
-        iaidoChargeAfter: target.iaidoCharge,
+        iaidoChargeAfter: actor.spriteId === 'musashi' ? actor.iaidoCharge : target.iaidoCharge,
         deadshotAimAfter: actor.spriteId === 'deadshot' ? actor.deadshotAim : target.deadshotAim,
+        spinUpAfter: actor.spriteId === 'brutus' ? actor.spinUp : target.spinUp,
+        cloneStacksAfter: target.cloneStacks,
+        isLucky: isLuckyEvent,
         cutInText: move === 'magnum_barrage' && beatIndex > 0 ? undefined : stats.cutInText,
         cutInColor: stats.cutInColor,
         isExecution: executed,
         wasFeint: isFeintStep,
         summary: executed
           ? `${actor.name} ${stats.shortLabel} 즉사 처형!! (-${damage} HP)`
-          : piercedSlip
-            ? `${actor.name} 위빙 불가 탄막 직격! (-${damage} HP)`
-            : slipGrazed
-              ? `${target.name} 위빙 아슬아슬 스침! (-${damage} HP · 반격 실패)`
-              : `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
+          : goldenBodyBlocked
+            ? `${target.name} 금강불괴 발동! 첫 피격 0뎀 무효화 (껍질 해제!)`
+            : piercedSlip
+              ? `${actor.name} 위빙 불가 탄막 직격! (-${damage} HP)`
+              : slipGrazed
+                ? `${target.name} 위빙 아슬아슬 스침! (-${damage} HP · 반격 실패)`
+                : `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
       });
+
+      // Boss Relic: Chronos Hourglass — 1/round auto-revive at 50% HP & full ammo!
+      if (
+        target.hp <= 0 &&
+        target.side === 'player' &&
+        hasRelic(playerRelics, 'relic_chronos') &&
+        !target.relicChronosUsed
+      ) {
+        target.relicChronosUsed = true;
+        target.hp = Math.ceil(target.maxHp / 2);
+        target.ammo = target.maxAmmo;
+        events.push({
+          beatIndex,
+          actor: target.side,
+          target: actor.side,
+          move: 'chrono_freeze',
+          type: 'phase_shift',
+          damage: 0,
+          bonusTags: ['⏳ 시간 되감기 부활!', 'HP 50% · 풀탄창!'],
+          actorPosBefore: target.pos,
+          actorPosAfter: target.pos,
+          targetPosBefore: actor.pos,
+          targetPosAfter: actor.pos,
+          actorHpAfter: target.hp,
+          targetHpAfter: actor.hp,
+          actorAmmoAfter: target.ammo,
+          targetAmmoAfter: actor.ammo,
+          cutInText: 'CHRONOS REWIND!!',
+          cutInColor: '#2dd4bf',
+          summary: `${target.name} ⏳ 크로노스의 모래시계 발동! 시간 되감기 자동 부활!`,
+        });
+      }
 
       // Check target KO
       if (target.hp <= 0) {
@@ -1914,31 +2401,68 @@ export function resolveExchange(
         break;
       }
 
-      // Check Phase 2 Awakening (Magnum King, Ricochet Revolver, Muhammad Alian at HP <= 50%)!
+      // Check Phase 2 Awakening (King, Ricochet, Ali, Lu Bu, Omega MK-X at HP <= 50%)!
       if (
         (target.spriteId === 'king' ||
           target.spriteId === 'ali' ||
-          target.spriteId === 'ricochet_boss') &&
+          target.spriteId === 'ricochet_boss' ||
+          target.spriteId === 'lubu' ||
+          target.spriteId === 'omega_mkx') &&
         !target.enraged &&
         target.hp > 0 &&
         target.hp <= Math.ceil(target.maxHp / 2)
       ) {
         target.enraged = true;
         target.ammo = target.maxAmmo;
-        const isAli = target.spriteId === 'ali';
-        const isRicochet = target.spriteId === 'ricochet_boss';
+        const phaseMeta: Record<
+          string,
+          { move: MoveId; tags: string[]; cut: string; color: string; sum: string }
+        > = {
+          ali: {
+            move: 'butterfly_sting',
+            tags: ['로프 어 도프 각성!', '전 공격 +1'],
+            cut: 'FLOAT LIKE A BUTTERFLY, STING LIKE A BEE!!',
+            color: '#f5b82e',
+            sum: `${target.name} 2페이즈 각성! 로프 어 도프 & 버터플라이 스팅 해방!`,
+          },
+          ricochet_boss: {
+            move: 'russian_roulette',
+            tags: ['6발 각성!', '러시안 룰렛 해금!'],
+            cut: 'SIX BULLETS — MORE THAN ENOUGH!!',
+            color: '#f5b82e',
+            sum: `${target.name} 2페이즈 각성! 6발 풀충전 · 러시안 룰렛 해금!`,
+          },
+          lubu: {
+            move: 'musou_rampage',
+            tags: ['천하무쌍 각성!', '가드관통 난무 해금!'],
+            cut: 'DO NOT PURSUE LU BU!!',
+            color: '#ef4444',
+            sum: `${target.name} 2페이즈 천하무쌍 각성! 가드관통 무쌍 난무 해금!`,
+          },
+          omega_mkx: {
+            move: 'omega_overdrive',
+            tags: ['풀 아스널 각성!', '전 공격 +1'],
+            cut: 'SYSTEM OVERDRIVE: FULL ARSENAL!!',
+            color: '#a78bfa',
+            sum: `${target.name} 2페이즈 시스템 오버드라이브! 풀 아스널 해금!`,
+          },
+          king: {
+            move: 'magnum_rush',
+            tags: ['2페이즈 각성!', '전 공격 +1'],
+            cut: 'BOW TO THE KING!!',
+            color: '#f5b82e',
+            sum: `${target.name} 2페이즈 각성! 탄창 풀충전 · 매그넘 러시 해금!`,
+          },
+        };
+        const pm = phaseMeta[target.spriteId] ?? phaseMeta.king;
         events.push({
           beatIndex,
           actor: target.side,
           target: actor.side,
-          move: isAli ? 'butterfly_sting' : isRicochet ? 'russian_roulette' : 'magnum_rush',
+          move: pm.move,
           type: 'phase_shift',
           damage: 0,
-          bonusTags: isAli
-            ? ['로프 어 도프 각성!', '전 공격 +1']
-            : isRicochet
-              ? ['6발 각성!', '러시안 룰렛 해금!']
-              : ['2페이즈 각성!', '전 공격 +1'],
+          bonusTags: pm.tags,
           actorPosBefore: target.pos,
           actorPosAfter: target.pos,
           targetPosBefore: actor.pos,
@@ -1947,18 +2471,69 @@ export function resolveExchange(
           targetHpAfter: actor.hp,
           actorAmmoAfter: target.ammo,
           targetAmmoAfter: actor.ammo,
-          cutInText: isAli
-            ? 'FLOAT LIKE A BUTTERFLY, STING LIKE A BEE!!'
-            : isRicochet
-              ? 'SIX BULLETS — MORE THAN ENOUGH!!'
-              : 'BOW TO THE KING!!',
-          cutInColor: '#f5b82e',
-          summary: isAli
-            ? `${target.name} 2페이즈 각성! 로프 어 도프 & 버터플라이 스팅 해방!`
-            : isRicochet
-              ? `${target.name} 2페이즈 각성! 6발 풀충전 · 러시안 룰렛 해금!`
-              : `${target.name} 2페이즈 각성! 탄창 풀충전 · 매그넘 러시 해금!`,
+          cutInText: pm.cut,
+          cutInColor: pm.color,
+          summary: pm.sum,
         });
+      }
+
+      // Check Chronos 3-Phase Shifts (P2 <= 66% Time Rewind +6 HP; P3 <= 33% Sudden Death 0 Ammo)!
+      if (target.spriteId === 'chronos' && target.hp > 0) {
+        const curPhase = target.chronosPhase ?? 1;
+        if (curPhase === 1 && !target.chronosRewindUsed && target.hp <= Math.ceil(target.maxHp * 0.66)) {
+          target.chronosPhase = 2;
+          target.chronosRewindUsed = true;
+          target.enraged = true;
+          target.tempoReversedBeat = undefined;
+          target.hp = Math.min(target.maxHp, target.hp + 6);
+          target.ammo = target.maxAmmo;
+          events.push({
+            beatIndex,
+            actor: target.side,
+            target: actor.side,
+            move: 'time_rift',
+            type: 'phase_shift',
+            damage: 0,
+            bonusTags: ['⏳ 2페이즈: 시간 되감기!', 'HP +6 · 풀탄창!'],
+            actorPosBefore: target.pos,
+            actorPosAfter: target.pos,
+            targetPosBefore: actor.pos,
+            targetPosAfter: actor.pos,
+            actorHpAfter: target.hp,
+            targetHpAfter: actor.hp,
+            actorAmmoAfter: target.ammo,
+            targetAmmoAfter: actor.ammo,
+            chronosPhaseAfter: 2,
+            cutInText: 'TIME REWIND!!',
+            cutInColor: '#2dd4bf',
+            summary: `${target.name} 2페이즈: 시간 되감기 발동! (HP +6 · 풀탄창 · 전 공격 +1!)`,
+          });
+        } else if (curPhase === 2 && target.hp <= Math.ceil(target.maxHp * 0.33)) {
+          target.chronosPhase = 3;
+          target.ammo = 0;
+          actor.ammo = 0;
+          events.push({
+            beatIndex,
+            actor: target.side,
+            target: actor.side,
+            move: 'chrono_collapse',
+            type: 'phase_shift',
+            damage: 0,
+            bonusTags: ['⏳ 3페이즈: 서든데스!', '전원 0탄 리셋!'],
+            actorPosBefore: target.pos,
+            actorPosAfter: target.pos,
+            targetPosBefore: actor.pos,
+            targetPosAfter: actor.pos,
+            actorHpAfter: target.hp,
+            targetHpAfter: actor.hp,
+            actorAmmoAfter: 0,
+            targetAmmoAfter: 0,
+            chronosPhaseAfter: 3,
+            cutInText: 'TIME STOPS IN THIS RING.',
+            cutInColor: '#2dd4bf',
+            summary: `${target.name} 3페이즈 돌입! 시간 정지 — 전원 탄창 0 서든데스!!`,
+          });
+        }
       }
     }
 
@@ -2036,10 +2611,168 @@ export function resolveExchange(
           }
         }
       }
+      // Tesla Shocker End-of-Beat Electric Hazard check!
+      if (enemy.shockTiles && enemy.shockTiles.includes(player.pos)) {
+        enemy.shockTiles = enemy.shockTiles.filter((t) => t !== player.pos);
+        player.hp = Math.max(0, player.hp - 2);
+        events.push({
+          beatIndex,
+          actor: 'enemy',
+          target: 'player',
+          move: 'shock_mine',
+          type: 'attack_hit',
+          damage: 2,
+          bonusTags: ['⚡ 감전 장판 -2!'],
+          actorPosBefore: enemy.pos,
+          actorPosAfter: enemy.pos,
+          targetPosBefore: player.pos,
+          targetPosAfter: player.pos,
+          actorHpAfter: enemy.hp,
+          targetHpAfter: player.hp,
+          actorAmmoAfter: enemy.ammo,
+          targetAmmoAfter: player.ammo,
+          shockTilesAfter: [...enemy.shockTiles],
+          summary: `${player.name} 감전 지뢰 위에서 감전! (-2 HP)`,
+        });
+        if (player.hp <= 0) {
+          if (hasRelic(playerRelics, 'relic_chronos') && !player.relicChronosUsed) {
+            player.relicChronosUsed = true;
+            player.hp = Math.ceil(player.maxHp / 2);
+            player.ammo = player.maxAmmo;
+            events.push({
+              beatIndex,
+              actor: 'player',
+              target: 'enemy',
+              move: 'chrono_freeze',
+              type: 'phase_shift',
+              damage: 0,
+              bonusTags: ['⏳ 시간 되감기 부활!'],
+              actorPosBefore: player.pos,
+              actorPosAfter: player.pos,
+              targetPosBefore: enemy.pos,
+              targetPosAfter: enemy.pos,
+              actorHpAfter: player.hp,
+              targetHpAfter: enemy.hp,
+              actorAmmoAfter: player.ammo,
+              targetAmmoAfter: enemy.ammo,
+              cutInText: 'CHRONOS REWIND!!',
+              cutInColor: '#2dd4bf',
+              summary: `${player.name} ⏳ 크로노스의 모래시계 발동! 자동 부활!`,
+            });
+          } else {
+            winner = 'enemy';
+            events.push({
+              beatIndex,
+              actor: 'enemy',
+              target: 'player',
+              move: 'shock_mine',
+              type: 'ko',
+              damage: 0,
+              bonusTags: ['감전 K.O.!'],
+              actorPosBefore: enemy.pos,
+              actorPosAfter: enemy.pos,
+              targetPosBefore: player.pos,
+              targetPosAfter: player.pos,
+              actorHpAfter: enemy.hp,
+              targetHpAfter: 0,
+              actorAmmoAfter: enemy.ammo,
+              targetAmmoAfter: player.ammo,
+              summary: `${player.name} 감전 K.O.! ${enemy.name} 승리!`,
+            });
+          }
+        }
+      }
     }
 
     prevBeatPlayerBackstep = playerBacksteppedMoved;
     prevBeatPlayerStepped = playerSteppedMoved;
+  }
+
+  // End-of-turn Ares Burning Corners hazard!
+  if (!winner && enemy.spriteId === 'ares') {
+    if (player.pos === RING_MIN) {
+      player.hp = Math.max(0, player.hp - 2);
+      events.push({
+        beatIndex: 2,
+        actor: 'enemy',
+        target: 'player',
+        move: 'flame_lance',
+        type: 'attack_hit',
+        damage: 2,
+        bonusTags: ['🔥 코너 화상 -2!'],
+        actorPosBefore: enemy.pos,
+        actorPosAfter: enemy.pos,
+        targetPosBefore: player.pos,
+        targetPosAfter: player.pos,
+        actorHpAfter: enemy.hp,
+        targetHpAfter: player.hp,
+        actorAmmoAfter: enemy.ammo,
+        targetAmmoAfter: player.ammo,
+        summary: `${player.name} 불타는 코너에서 화상! (-2 HP · 중앙으로 탈출하세요!)`,
+      });
+      if (player.hp <= 0) {
+        winner = 'enemy';
+        events.push({
+          beatIndex: 2,
+          actor: 'enemy',
+          target: 'player',
+          move: 'flame_lance',
+          type: 'ko',
+          damage: 0,
+          bonusTags: ['화상 K.O.!'],
+          actorPosBefore: enemy.pos,
+          actorPosAfter: enemy.pos,
+          targetPosBefore: player.pos,
+          targetPosAfter: player.pos,
+          actorHpAfter: enemy.hp,
+          targetHpAfter: 0,
+          actorAmmoAfter: enemy.ammo,
+          targetAmmoAfter: player.ammo,
+          summary: `${player.name} 화상 K.O.! ${enemy.name} 승리!`,
+        });
+      }
+    } else if (enemy.pos === RING_MAX) {
+      enemy.hp = Math.max(0, enemy.hp - 2);
+      events.push({
+        beatIndex: 2,
+        actor: 'player',
+        target: 'enemy',
+        move: 'upper',
+        type: 'attack_hit',
+        damage: 2,
+        bonusTags: ['🔥 아레스 화상 -2!'],
+        actorPosBefore: player.pos,
+        actorPosAfter: player.pos,
+        targetPosBefore: enemy.pos,
+        targetPosAfter: enemy.pos,
+        actorHpAfter: player.hp,
+        targetHpAfter: enemy.hp,
+        actorAmmoAfter: player.ammo,
+        targetAmmoAfter: enemy.ammo,
+        summary: `${enemy.name} 불타는 코너에서 화상! (-2 HP)`,
+      });
+      if (enemy.hp <= 0) {
+        winner = 'player';
+        events.push({
+          beatIndex: 2,
+          actor: 'player',
+          target: 'enemy',
+          move: 'upper',
+          type: 'ko',
+          damage: 0,
+          bonusTags: ['화상 K.O.!'],
+          actorPosBefore: player.pos,
+          actorPosAfter: player.pos,
+          targetPosBefore: enemy.pos,
+          targetPosAfter: enemy.pos,
+          actorHpAfter: player.hp,
+          targetHpAfter: 0,
+          actorAmmoAfter: player.ammo,
+          targetAmmoAfter: enemy.ammo,
+          summary: `${enemy.name} 화상 K.O.! ${player.name} 승리!`,
+        });
+      }
+    }
   }
 
   // Clear beat-temporary states between turns (persist iaidoCharge, adaptedMoves, enraged, markStacks, counterReady!)
@@ -2130,7 +2863,14 @@ export function detectPlannedCombos(
       shownMove === 'peekaboo_step' ||
       shownMove === 'iaido_stance' ||
       shownMove === 'mafia_guard' ||
-      shownMove === 'spin_reload';
+      shownMove === 'spin_reload' ||
+      shownMove === 'iron_shirt' ||
+      shownMove === 'red_hare_charge' ||
+      shownMove === 'heavy_plating' ||
+      shownMove === 'plasma_wall' ||
+      shownMove === 'booster_jump' ||
+      shownMove === 'ares_aegis' ||
+      shownMove === 'chrono_freeze';
     if (shownMove === 'gunkata_parry' && (plan[i] === 'jab' || plan[i] === 'hook')) {
       tags.push(`B${i + 1} 건카타 반격 주의! (어퍼·라이트 추천)`);
     }

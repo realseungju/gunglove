@@ -1,6 +1,24 @@
 export type Side = 'player' | 'enemy';
 
-export type LeagueId = 'arena' | 'western' | 'legends';
+export type LeagueId = 'arena' | 'western' | 'legends' | 'martial' | 'cyber' | 'mythic';
+
+export type RelicId =
+  | 'relic_king'
+  | 'relic_ricochet'
+  | 'relic_ali'
+  | 'relic_lubu'
+  | 'relic_omega'
+  | 'relic_chronos';
+
+export interface RelicDef {
+  id: RelicId;
+  leagueId: LeagueId;
+  bossName: string;
+  name: string;
+  icon: string;
+  accent: string;
+  desc: string;
+}
 
 export type FighterSpriteId =
   | 'player'
@@ -20,7 +38,25 @@ export type FighterSpriteId =
   | 'pacman'
   | 'foreman'
   | 'tyson'
-  | 'ali';
+  | 'ali'
+  // League 4: World Martial Arts & Ancient Warriors
+  | 'temujin'
+  | 'monk'
+  | 'ragnar'
+  | 'kage'
+  | 'lubu'
+  // League 5: Cyber Heavy Weapons & Mecha
+  | 'brutus'
+  | 'tesla'
+  | 'mirror09'
+  | 'valkyrie'
+  | 'omega_mkx'
+  // League 6: Mythic & Legend Finale
+  | 'reaper'
+  | 'ares'
+  | 'musashi'
+  | 'old_bolt'
+  | 'chronos';
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -73,7 +109,45 @@ export type MoveId =
   | 'ali_shuffle'
   | 'flicker_jab'
   | 'rope_a_dope'
-  | 'butterfly_sting';
+  | 'butterfly_sting'
+  // League 4: Martial Arts & Ancient Warriors
+  | 'parthian_shot'
+  | 'horse_volley'
+  | 'iron_shirt'
+  | 'arhat_palm'
+  | 'vajra_smash'
+  | 'axe_throw'
+  | 'berserk_charge'
+  | 'valhalla_roar'
+  | 'shadow_clone'
+  | 'shuriken_burst'
+  | 'assassinate'
+  | 'halberd_sweep'
+  | 'red_hare_charge'
+  | 'musou_rampage'
+  // League 5: Cyber Heavy Weapons & Mecha
+  | 'gatling_spin'
+  | 'heavy_plating'
+  | 'shock_mine'
+  | 'arc_bolt'
+  | 'plasma_wall'
+  | 'splash_missile'
+  | 'jet_kick'
+  | 'booster_jump'
+  | 'omega_overdrive'
+  // League 6: Mythic & Legend Finale
+  | 'reaper_brand'
+  | 'death_toll'
+  | 'ares_aegis'
+  | 'flame_lance'
+  | 'war_stomp'
+  | 'dual_iaido'
+  | 'cross_slash'
+  | 'heaven_cleave'
+  | 'chrono_pulse'
+  | 'time_rift'
+  | 'chrono_freeze'
+  | 'chrono_collapse';
 
 export type PerkId =
   // Sniper Build (6)
@@ -128,6 +202,8 @@ export interface GymMetaState {
   clearsByLeague: Record<LeagueId, number>;
   upgrades: GymLevels;
   pureMode: boolean;
+  unlockedRelics: RelicId[];
+  equippedRelic: RelicId | null;
 }
 
 export interface MoveDef {
@@ -192,6 +268,18 @@ export interface FighterState {
   flowing: boolean; // Philosopher flow_step dodge+soft-counter
   gunkataParrying?: boolean; // Wicks: deflects close jab/hook, counters 2 dmg & steals 1 ammo!
   deadshotAim?: number; // Deadshot sniper laser lock stacks (0..2)
+  goldenBodyReady?: boolean; // Shaolin Monk: nullifies first hit each turn (0 dmg)
+  cloneStacks?: number; // Kage Ninja: shadow clone dodges next non-hook attack & retreats
+  spinUp?: number; // Brutus Gatling: 0..2 spin-up stacks (+2/+4 dmg), reset by knockback/hook
+  shockTiles?: number[]; // Tesla Shocker: electric hazard tiles (0..6) on the ring!
+  copiedPerks?: PerkId[]; // Old Bolt: mirrors up to 2 of player's perks
+  chronosPhase?: 1 | 2 | 3; // Chronos 3-phase boss tracker
+  chronosRewindUsed?: boolean; // Chronos P2 1-time Time Rewind
+  tempoReversedBeat?: number; // Chronos P1 beat index where speed priority is reversed (0 = B1)
+  luckyGutsUsed?: boolean; // Player: 1-per-round clutch 1HP survival trigger
+  relicKingUsed?: boolean; // Relic King: 1-per-round HP<=50% refill
+  relicChronosUsed?: boolean; // Relic Chronos: 1-per-round time rewind revive
+  aliAutoDodgeUsed?: boolean; // Relic Ali: 1-per-turn auto-evade speed 1 attack
   iaidoCharge: number; // Samurai 0..3 charge stacks!
   iaidoStanceActive: boolean; // Samurai -2 dmg & breakable this beat
   adaptedMoves: Partial<Record<MoveId, number>>; // Philosopher adaptation 0..2 per move
@@ -265,6 +353,11 @@ export interface BeatEvent {
   targetShieldReflectAfter?: boolean;
   iaidoChargeAfter?: number;
   deadshotAimAfter?: number;
+  spinUpAfter?: number;
+  cloneStacksAfter?: number;
+  shockTilesAfter?: number[];
+  chronosPhaseAfter?: 1 | 2 | 3;
+  isLucky?: boolean;
   cutInText?: string;
   cutInColor?: string;
   isExecution?: boolean;
@@ -284,6 +377,7 @@ export interface EnemyArchetype {
   feintChance?: number; // 0..0.4 probability a turn includes 1 feint slot
   patterns: MoveId[][];
   phase2Patterns?: MoveId[][];
+  phase3Patterns?: MoveId[][];
 }
 
 export interface ExchangeResult {

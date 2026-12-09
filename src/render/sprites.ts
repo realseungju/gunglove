@@ -432,6 +432,354 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     bootsDark: '#94a3b8',
     eye: '#0d0910',
   },
+  // === LEAGUE 4: WORLD MARTIAL ARTS & ANCIENT WARRIORS ===
+  temujin: {
+    ink: '#0d0910',
+    skinHi: '#f0c49a',
+    skin: '#d49d6e',
+    skinDark: '#9e6b40',
+    hairHi: '#fde047',
+    hair: '#a16207', // fur-trimmed Mongol helm
+    gearHi: '#fde68a',
+    gear: '#eab308',
+    gearDark: '#854d0e',
+    shorts: '#7c2d12', // steppe lamellar armor
+    shortsDark: '#431407',
+    trim: '#facc15',
+    gloveHi: '#d97706',
+    glove: '#92400e',
+    gloveDark: '#451a03',
+    steelHi: '#fef3c7',
+    steel: '#d97706',
+    steelDark: '#78350f',
+    boots: '#451a03',
+    bootsDark: '#270e02',
+    eye: '#0d0910',
+  },
+  monk: {
+    ink: '#0d0910',
+    skinHi: '#f7cfa5',
+    skin: '#dfa675',
+    skinDark: '#ad7345',
+    hairHi: '#fef08a',
+    hair: '#f59e0b', // golden aura & prayer beads
+    gearHi: '#fef08a',
+    gear: '#f59e0b',
+    gearDark: '#b45309',
+    shorts: '#ea580c', // saffron Shaolin robe
+    shortsDark: '#9a3412',
+    trim: '#fde047',
+    gloveHi: '#f7cfa5',
+    glove: '#dfa675',
+    gloveDark: '#ad7345',
+    steelHi: '#fef08a',
+    steel: '#f59e0b',
+    steelDark: '#b45309',
+    boots: '#f8fafc',
+    bootsDark: '#94a3b8',
+    eye: '#0d0910',
+  },
+  ragnar: {
+    ink: '#0d0910',
+    skinHi: '#fbd5b8',
+    skin: '#e0a782',
+    skinDark: '#ae7652',
+    hairHi: '#fcd34d',
+    hair: '#b45309', // braided viking beard
+    gearHi: '#fca5a5',
+    gear: '#dc2626', // berserk warpaint
+    gearDark: '#7f1d1d',
+    shorts: '#44403c', // fur & iron kilt
+    shortsDark: '#1c1917',
+    trim: '#d6d3d1',
+    gloveHi: '#a8a29e',
+    glove: '#57534e',
+    gloveDark: '#292524',
+    steelHi: '#f8fafc',
+    steel: '#94a3b8',
+    steelDark: '#475569',
+    boots: '#57534e',
+    bootsDark: '#292524',
+    eye: '#ef4444',
+  },
+  kage: {
+    ink: '#07050c',
+    skinHi: '#f0d4c2',
+    skin: '#d4ae98',
+    skinDark: '#9c7864',
+    hairHi: '#4f46e5',
+    hair: '#1e1b4b', // midnight ninja cowl
+    gearHi: '#a5b4fc',
+    gear: '#6366f1', // shadow indigo scarf
+    gearDark: '#312e81',
+    shorts: '#0f172a',
+    shortsDark: '#020617',
+    trim: '#818cf8',
+    gloveHi: '#6366f1',
+    glove: '#312e81',
+    gloveDark: '#1e1b4b',
+    steelHi: '#ffffff',
+    steel: '#c7d2fe',
+    steelDark: '#6366f1',
+    boots: '#0f172a',
+    bootsDark: '#020617',
+    eye: '#f43f5e',
+  },
+  lubu: {
+    ink: '#09060a',
+    skinHi: '#f6d0ab',
+    skin: '#d9a479',
+    skinDark: '#a06c45',
+    hairHi: '#fef08a',
+    hair: '#dc2626', // crimson pheasant plumes!
+    gearHi: '#fde68a',
+    gear: '#d97706', // ornate golden-crimson armor
+    gearDark: '#7f1d1d',
+    shorts: '#991b1b',
+    shortsDark: '#450a0a',
+    trim: '#f5b82e',
+    gloveHi: '#fcd34d',
+    glove: '#b91c1c',
+    gloveDark: '#450a0a',
+    steelHi: '#ffffff',
+    steel: '#f5b82e',
+    steelDark: '#991b1b',
+    boots: '#450a0a',
+    bootsDark: '#1f0404',
+    eye: '#fef08a',
+  },
+  // === LEAGUE 5: CYBER HEAVY WEAPONS & MECHA ===
+  brutus: {
+    ink: '#09070f',
+    skinHi: '#cbd5e1',
+    skin: '#64748b', // heavy steel cyborg chassis
+    skinDark: '#334155',
+    hairHi: '#fde047',
+    hair: '#f59e0b', // hazard stripes
+    gearHi: '#fed7aa',
+    gear: '#f97316',
+    gearDark: '#9a3412',
+    shorts: '#1e293b',
+    shortsDark: '#0f172a',
+    trim: '#f59e0b',
+    gloveHi: '#fde047',
+    glove: '#d97706', // rotary gatling arm
+    gloveDark: '#78350f',
+    steelHi: '#f8fafc',
+    steel: '#94a3b8',
+    steelDark: '#334155',
+    boots: '#334155',
+    bootsDark: '#0f172a',
+    eye: '#f97316',
+  },
+  tesla: {
+    ink: '#070a12',
+    skinHi: '#e2e8f0',
+    skin: '#cbd5e1',
+    skinDark: '#64748b',
+    hairHi: '#7dd3fc',
+    hair: '#0284c7', // glowing electric coils
+    gearHi: '#e0f2fe',
+    gear: '#38bdf8',
+    gearDark: '#0369a1',
+    shorts: '#0f172a',
+    shortsDark: '#020617',
+    trim: '#38bdf8',
+    gloveHi: '#bae6fd',
+    glove: '#0ea5e9',
+    gloveDark: '#0c4a6e',
+    steelHi: '#ffffff',
+    steel: '#38bdf8',
+    steelDark: '#0369a1',
+    boots: '#1e293b',
+    bootsDark: '#020617',
+    eye: '#38bdf8',
+  },
+  mirror09: {
+    ink: '#090910',
+    skinHi: '#ffffff',
+    skin: '#cbd5e1', // mirror chrome android!
+    skinDark: '#64748b',
+    hairHi: '#f0abfc',
+    hair: '#a855f7', // holographic visor
+    gearHi: '#e0f2fe',
+    gear: '#38bdf8',
+    gearDark: '#1d4ed8',
+    shorts: '#334155',
+    shortsDark: '#0f172a',
+    trim: '#e879f9',
+    gloveHi: '#f8fafc',
+    glove: '#94a3b8',
+    gloveDark: '#334155',
+    steelHi: '#ffffff',
+    steel: '#e2e8f0',
+    steelDark: '#64748b',
+    boots: '#475569',
+    bootsDark: '#1e293b',
+    eye: '#e879f9',
+  },
+  valkyrie: {
+    ink: '#09070f',
+    skinHi: '#fde68a',
+    skin: '#e2e8f0', // white-crimson mecha exosuit
+    skinDark: '#94a3b8',
+    hairHi: '#fdba74',
+    hair: '#f97316',
+    gearHi: '#fed7aa',
+    gear: '#ea580c',
+    gearDark: '#9a3412',
+    shorts: '#dc2626',
+    shortsDark: '#7f1d1d',
+    trim: '#fef08a',
+    gloveHi: '#fb923c',
+    glove: '#c2410c', // rocket launcher gauntlets
+    gloveDark: '#7c2d12',
+    steelHi: '#ffffff',
+    steel: '#94a3b8',
+    steelDark: '#334155',
+    boots: '#991b1b',
+    bootsDark: '#450a0a',
+    eye: '#fef08a',
+  },
+  omega_mkx: {
+    ink: '#06040c',
+    skinHi: '#e9d5ff',
+    skin: '#4c1d95', // dark cybernetic chassis
+    skinDark: '#2e1065',
+    hairHi: '#fef08a',
+    hair: '#a855f7', // cyber crown
+    gearHi: '#f5d0fe',
+    gear: '#c084fc',
+    gearDark: '#6b21a8',
+    shorts: '#1e1b4b',
+    shortsDark: '#0f0a24',
+    trim: '#f5b82e',
+    gloveHi: '#e9d5ff',
+    glove: '#9333ea',
+    gloveDark: '#4c1d95',
+    steelHi: '#ffffff',
+    steel: '#c084fc',
+    steelDark: '#581c87',
+    boots: '#3b0764',
+    bootsDark: '#1e0436',
+    eye: '#fef08a',
+  },
+  // === LEAGUE 6: MYTHIC & LEGEND FINALE ===
+  reaper: {
+    ink: '#050308',
+    skinHi: '#f8fafc',
+    skin: '#e2e8f0', // pale skull mask
+    skinDark: '#94a3b8',
+    hairHi: '#581c87',
+    hair: '#1e1b4b', // shadow reaper hood
+    gearHi: '#e9d5ff',
+    gear: '#9333ea', // soul violet glow
+    gearDark: '#4c1d95',
+    shorts: '#0f0a18',
+    shortsDark: '#030206',
+    trim: '#c084fc',
+    gloveHi: '#c084fc',
+    glove: '#581c87',
+    gloveDark: '#2e1065',
+    steelHi: '#ffffff',
+    steel: '#c084fc',
+    steelDark: '#581c87',
+    boots: '#0f0a18',
+    bootsDark: '#030206',
+    eye: '#c084fc',
+  },
+  ares: {
+    ink: '#090404',
+    skinHi: '#f5b08a',
+    skin: '#c26944',
+    skinDark: '#7c2d12',
+    hairHi: '#fef08a',
+    hair: '#f97316', // flaming war plume!
+    gearHi: '#fde047',
+    gear: '#dc2626', // molten bronze-crimson armor
+    gearDark: '#7f1d1d',
+    shorts: '#7f1d1d',
+    shortsDark: '#450a0a',
+    trim: '#f59e0b',
+    gloveHi: '#fde047',
+    glove: '#b91c1c',
+    gloveDark: '#450a0a',
+    steelHi: '#fef08a',
+    steel: '#f97316',
+    steelDark: '#9a3412',
+    boots: '#450a0a',
+    bootsDark: '#1f0404',
+    eye: '#fef08a',
+  },
+  musashi: {
+    ink: '#09070f',
+    skinHi: '#f7e1d2',
+    skin: '#e2c0ab',
+    skinDark: '#b28b74',
+    hairHi: '#475569',
+    hair: '#0f172a', // ronin topknot + red headband
+    gearHi: '#fda4af',
+    gear: '#e11d48',
+    gearDark: '#881337',
+    shorts: '#0f172a', // master black-crimson hakama
+    shortsDark: '#020617',
+    trim: '#f5b82e',
+    gloveHi: '#f8fafc',
+    glove: '#94a3b8',
+    gloveDark: '#334155',
+    steelHi: '#ffffff',
+    steel: '#e2e8f0',
+    steelDark: '#64748b',
+    boots: '#0f172a',
+    bootsDark: '#020617',
+    eye: '#f43f5e',
+  },
+  old_bolt: {
+    ink: '#0d0910',
+    skinHi: '#f5d2b2',
+    skin: '#d9a47c',
+    skinDark: '#a06c48',
+    hairHi: '#ffffff',
+    hair: '#cbd5e1', // legendary silver hair & beard!
+    gearHi: '#fef08a',
+    gear: '#f5b82e', // gold mentor headband
+    gearDark: '#b45309',
+    shorts: '#1e3a8a', // veteran navy trunks
+    shortsDark: '#172554',
+    trim: '#f5b82e',
+    gloveHi: '#fef08a',
+    glove: '#dc2626',
+    gloveDark: '#7f1d1d',
+    steelHi: '#ffffff',
+    steel: '#f5b82e',
+    steelDark: '#92400e',
+    boots: '#1e3a8a',
+    bootsDark: '#0f172a',
+    eye: '#38bdf8',
+  },
+  chronos: {
+    ink: '#040a0e',
+    skinHi: '#ccfbf1',
+    skin: '#14b8a6', // astral teal-gold deity!
+    skinDark: '#0f766e',
+    hairHi: '#fef08a',
+    hair: '#f5b82e', // golden time-halo crown!
+    gearHi: '#99f6e4',
+    gear: '#2dd4bf',
+    gearDark: '#115e59',
+    shorts: '#0f172a',
+    shortsDark: '#020617',
+    trim: '#f5b82e',
+    gloveHi: '#fef08a',
+    glove: '#0d9488',
+    gloveDark: '#134e4a',
+    steelHi: '#ffffff',
+    steel: '#2dd4bf',
+    steelDark: '#0f766e',
+    boots: '#0f172a',
+    bootsDark: '#020617',
+    eye: '#fef08a',
+  },
 };
 
 /**
@@ -1130,7 +1478,15 @@ export function drawFighterSprite(
   const isDeadshot = spriteId === 'deadshot';
   const isWicks = spriteId === 'wicks';
   const isRicochet = spriteId === 'ricochet_boss';
-  const isHeavy = isKing || spriteId === 'foreman' || spriteId === 'tyson';
+  const isHeavy =
+    isKing ||
+    spriteId === 'foreman' ||
+    spriteId === 'tyson' ||
+    spriteId === 'lubu' ||
+    spriteId === 'brutus' ||
+    spriteId === 'omega_mkx' ||
+    spriteId === 'ares' ||
+    spriteId === 'chronos';
 
   const shadowY = groundShadowY ?? footY;
   const airLift = Math.max(0, shadowY - footY);
@@ -1207,11 +1563,20 @@ export function drawFighterSprite(
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
   const torsoY = shoulderY - 1;
 
-  // 0. Flowing Cape / Duster / Scarf behind Spartan, Magnum King, or Ricochet Revolver!
-  if (isSpartan || isKing || isRicochet) {
+  // 0. Flowing Cape / Duster / Scarf behind iconic bosses!
+  if (
+    isSpartan ||
+    isKing ||
+    isRicochet ||
+    spriteId === 'lubu' ||
+    spriteId === 'reaper' ||
+    spriteId === 'ares' ||
+    spriteId === 'chronos' ||
+    spriteId === 'kage'
+  ) {
     const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
-    const capeCol = isRicochet ? gear : shorts;
-    const capeDk = isRicochet ? gearDark : shortsDark;
+    const capeCol = isRicochet || spriteId === 'kage' ? gear : shorts;
+    const capeDk = isRicochet || spriteId === 'kage' ? gearDark : shortsDark;
     box3(ctx, px, torsoX - 8 - wave, torsoY + 1, 8, 17, capeDk, ink, capeCol, ink);
     pxRect(ctx, px, torsoX - 7 - wave, torsoY + 2, 5, 14, capeCol);
     pxRect(ctx, px, torsoX - 8 - wave, torsoY + 16, 8, 2, trim);
@@ -1434,6 +1799,66 @@ export function drawFighterSprite(
         // Silver gunslinger swept hair + iconic silver mustache!
         box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
         pxRect(ctx, px, hx + headW - 5, hy + 6, 5, 2, hairHi); // silver mustache
+      } else if (spriteId === 'temujin') {
+        // Fur-trimmed Mongol steppe helm + plume
+        box3(ctx, px, hx - 2, hy - 3, headW + 4, 4, hair, ink, hairHi);
+        pxRect(ctx, px, hx + 2, hy - 6, 3, 3, gear);
+      } else if (spriteId === 'monk') {
+        // Bald Shaolin crown with 3 golden incense dots!
+        pxRect(ctx, px, hx + 2, hy + 1, 1, 1, gearHi);
+        pxRect(ctx, px, hx + 4, hy + 1, 1, 1, gearHi);
+        pxRect(ctx, px, hx + 6, hy + 1, 1, 1, gearHi);
+      } else if (spriteId === 'ragnar') {
+        // Horned Viking helm + braided war beard!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, 4, '#57534e', ink, '#a8a29e');
+        pxRect(ctx, px, hx - 3, hy - 6, 2, 4, '#f8fafc');
+        pxRect(ctx, px, hx + headW + 1, hy - 6, 2, 4, '#f8fafc');
+        box3(ctx, px, hx + 2, hy + 6, headW - 1, 5, hair, ink, hairHi);
+      } else if (spriteId === 'kage') {
+        // Shadow Ninja Cowl + glowing crimson slit!
+        box3(ctx, px, hx - 1, hy - 2, headW + 2, headH + 1, hair, ink, hairHi);
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 2, 3, '#020617');
+        pxRect(ctx, px, hx + headW - 3, hy + 3, 2, 1, pal.eye);
+      } else if (spriteId === 'lubu') {
+        // Iconic Golden Crown + Twin Tall Crimson Pheasant Plumes!
+        box3(ctx, px, hx - 1, hy - 4, headW + 2, 4, gear, ink, gearHi);
+        pxRect(ctx, px, hx - 4, hy - 11, 2, 8, hair);
+        pxRect(ctx, px, hx + 1, hy - 12, 2, 9, hair);
+      } else if (
+        spriteId === 'brutus' ||
+        spriteId === 'tesla' ||
+        spriteId === 'mirror09' ||
+        spriteId === 'valkyrie' ||
+        spriteId === 'omega_mkx'
+      ) {
+        // Cybernetic Mecha Helmet + Glowing Visor!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, 5, hair, ink, hairHi);
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 1, 3, '#09070f');
+        pxRect(ctx, px, hx + 3, hy + 3, headW - 3, 1, pal.eye);
+      } else if (spriteId === 'reaper') {
+        // Shadow Hood + Glowing Violet Eyes!
+        box3(ctx, px, hx - 2, hy - 3, headW + 4, 5, hair, ink, hairHi);
+        pxRect(ctx, px, hx + 3, hy + 3, 2, 2, pal.eye);
+        pxRect(ctx, px, hx + 6, hy + 3, 2, 2, pal.eye);
+      } else if (spriteId === 'ares') {
+        // Flaming War God Helmet!
+        box3(ctx, px, hx - 1, hy - 2, headW + 2, 5, gear, ink, gearHi);
+        box3(ctx, px, hx - 2, hy - 7, headW + 2, 5, hair, ink, hairHi);
+      } else if (spriteId === 'musashi') {
+        // Ronin Topknot + Crimson Headband!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, 4, hair, ink, hairHi);
+        pxRect(ctx, px, hx + 1, hy - 6, 4, 3, hair);
+        pxRect(ctx, px, hx - 1, hy + 1, headW + 1, 2, gear);
+      } else if (spriteId === 'old_bolt') {
+        // Legendary Silver Spiky Hair + Golden Mentor Headband + Beard!
+        box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
+        pxRect(ctx, px, hx - 1, hy + 1, headW + 1, 2, gear);
+        pxRect(ctx, px, hx + headW - 4, hy + 7, 4, 2, hair);
+      } else if (spriteId === 'chronos') {
+        // Astral Time-God Halo Crown + Glowing Eyes!
+        box3(ctx, px, hx - 2, hy - 6, headW + 4, 3, hair, ink, hairHi);
+        pxRect(ctx, px, hx + 3, hy + 3, 2, 2, pal.eye);
+        pxRect(ctx, px, hx + 6, hy + 3, 2, 2, pal.eye);
       }
     }
   }
@@ -1647,6 +2072,45 @@ export function moveIconSvg(moveId: string, color: string): string {
         `<rect x="2" y="2" width="8" height="8" fill="${color}"/>` +
           `<rect x="4" y="4" width="4" height="4" fill="#fef08a"/>` +
           `<rect x="5" y="5" width="2" height="2" fill="#ffffff"/>`,
+      );
+    case 'parthian_shot':
+    case 'horse_volley':
+    case 'shuriken_burst':
+      return s(
+        `<rect x="1" y="5" width="9" height="2" fill="${color}"/>` +
+          `<rect x="8" y="3" width="3" height="6" fill="#fef08a"/>` +
+          `<rect x="0" y="3" width="2" height="2" fill="#ffffff"/>`,
+      );
+    case 'shock_mine':
+    case 'arc_bolt':
+      return s(
+        `<rect x="5" y="1" width="3" height="4" fill="${color}"/>` +
+          `<rect x="3" y="4" width="6" height="2" fill="#ffffff"/>` +
+          `<rect x="4" y="6" width="3" height="5" fill="${color}"/>`,
+      );
+    case 'splash_missile':
+    case 'omega_overdrive':
+    case 'chrono_collapse':
+      return s(
+        `<rect x="1" y="4" width="8" height="4" fill="${color}"/>` +
+          `<rect x="8" y="3" width="3" height="6" fill="#fef08a"/>` +
+          `<rect x="0" y="5" width="2" height="2" fill="#ffffff"/>`,
+      );
+    case 'reaper_brand':
+    case 'death_toll':
+      return s(
+        `<rect x="3" y="2" width="6" height="6" fill="${color}"/>` +
+          `<rect x="4" y="4" width="1" height="1" fill="#09070f"/>` +
+          `<rect x="7" y="4" width="1" height="1" fill="#09070f"/>` +
+          `<rect x="4" y="8" width="4" height="2" fill="#e9d5ff"/>`,
+      );
+    case 'chrono_pulse':
+    case 'time_rift':
+    case 'chrono_freeze':
+      return s(
+        `<rect x="2" y="1" width="8" height="2" fill="${color}"/>` +
+          `<rect x="4" y="3" width="4" height="6" fill="#fef08a"/>` +
+          `<rect x="2" y="9" width="8" height="2" fill="${color}"/>`,
       );
     default:
       return s(

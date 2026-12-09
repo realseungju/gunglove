@@ -56,6 +56,7 @@ import {
   pickRandomPerks,
   replacePerkAt,
 } from './game/perks';
+import { getRelicForLeague, RELIC_ORDER, RELICS } from './game/relics';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -67,6 +68,7 @@ import type {
   MoveId,
   PerkId,
   PlannedBeat,
+  RelicId,
   Side,
 } from './game/types';
 import { RingCanvas } from './render/ringCanvas';
@@ -96,10 +98,13 @@ interface GameSession {
   enemyPlan: PlannedBeat[];
   playerPlan: MoveId[];
   perks: PerkId[];
+  relics: RelicId[];
   perkChoices: PerkId[];
   cornerChoice: CornermanChoice;
   inspectedEnemyBeat: number | null;
   inspectedPerk: PerkId | null;
+  inspectedRelic: RelicId | null;
+  luckyJackpotText: string | null;
   roundHighlights: HighlightClip[];
   tournamentHighlights: HighlightClip[];
   replayReel: HighlightClip[];
@@ -116,7 +121,7 @@ interface GameSession {
   showFusion: boolean;
   showLeagues: boolean;
   pendingSwapPerk: PerkId | null;
-  lastClearReward: { earned: number; isFirstClear: boolean } | null;
+  lastClearReward: { earned: number; isFirstClear: boolean; unlockedRelic: RelicId | null } | null;
   reviveUsedThisRun: boolean;
   perkRerolledThisRound: boolean;
   completedRuns: number;
@@ -135,15 +140,26 @@ function speedBolts(speed: number): string {
 function getTurnOrderBadge(
   mySpeed: number,
   enemyBeat?: PlannedBeat,
+  reversed = false,
 ): { text: string; shortText: string; cls: string } {
   if (!enemyBeat || (enemyBeat.hidden && !enemyBeat.hintKind)) {
-    return { text: '?', shortText: '?', cls: 'ord-unk' };
+    return reversed
+      ? { text: '⏳역전?', shortText: '⏳?', cls: 'ord-mid' }
+      : { text: '?', shortText: '?', cls: 'ord-unk' };
   }
   if (enemyBeat.hidden && enemyBeat.hintKind === 'heavy') {
+    if (reversed) {
+      if (mySpeed <= 1) return { text: '⏳선공확정', shortText: '⏳선공', cls: 'ord-first' };
+      return { text: '⏳후공?', shortText: '⏳후공?', cls: 'ord-second' };
+    }
     if (mySpeed >= 2) return { text: '🟢선공확정', shortText: '🟢선공', cls: 'ord-first' };
     return { text: '🟡동속?', shortText: '🟡동속?', cls: 'ord-mid' };
   }
   if (enemyBeat.hidden && enemyBeat.hintKind === 'fast') {
+    if (reversed) {
+      if (mySpeed <= 2) return { text: '⏳선공확정', shortText: '⏳선공', cls: 'ord-first' };
+      return { text: '⏳반반?', shortText: '⏳반반?', cls: 'ord-mid' };
+    }
     if (mySpeed >= 4) return { text: '🟢선공확정', shortText: '🟢선공', cls: 'ord-first' };
     if (mySpeed === 3) return { text: '🟡반반?', shortText: '🟡반반?', cls: 'ord-mid' };
     return { text: '🔴후공확정', shortText: '🔴후공', cls: 'ord-second' };
@@ -153,8 +169,15 @@ function getTurnOrderBadge(
       ? enemyBeat.displayMove
       : enemyBeat.move;
   const eSpeed = MOVES[shownMove].speed;
-  if (mySpeed >= eSpeed) return { text: '🟢선공', shortText: '🟢선공', cls: 'ord-first' };
-  return { text: '🔴후공', shortText: '🔴후공', cls: 'ord-second' };
+  const wins = reversed ? mySpeed <= eSpeed : mySpeed >= eSpeed;
+  if (wins) {
+    return reversed
+      ? { text: '⏳역선공', shortText: '⏳선공', cls: 'ord-first' }
+      : { text: '🟢선공', shortText: '🟢선공', cls: 'ord-first' };
+  }
+  return reversed
+    ? { text: '⏳역후공', shortText: '⏳후공', cls: 'ord-second' }
+    : { text: '🔴후공', shortText: '🔴후공', cls: 'ord-second' };
 }
 
 function shortRoundTip(arch: EnemyArchetype): string {
@@ -189,6 +212,36 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return 'L3-4 아이언 타이거 · 2칸 실드 돌진 · 1칸 어퍼(25%↓ 처형) 회피';
     case 'ali':
       return 'L3-FINAL 무하마드 알리안 · 속도1 자동회피 · 로프 실드 훅 파쇄!';
+    case 'temujin':
+      return 'R16 테무진 · 사격 후 2칸 자동 후퇴! 스텝인·어퍼로 코너까지 몰아 벽꿍!';
+    case 'monk':
+      return 'R17 소림 무승 · 매 턴 첫 피격 0뎀(금강불괴)! 잽으로 껍질 벗기고 2·3연타!';
+    case 'ragnar':
+      return 'R18 라그나르 · 잃은 HP 6마다 공격력 +1 광폭화! 후반 전에 한 방에 컷!';
+    case 'kage':
+      return 'R19 카게 · 분신술 중 단일 타격 통나무 회피! 훅은 분신 무시 관통 적중!';
+    case 'lubu':
+      return 'R20 여포 · 1~4칸 방천화극 & 적토마 실드 · 2P 가드관통 무쌍 난무 위빙!';
+    case 'brutus':
+      return 'R21 개틀링 브루투스 · 미니건 예열 2→4→6뎀! 넉백·훅으로 예열 0 리셋!';
+    case 'tesla':
+      return 'R22 테슬라 쇼커 · 링 2칸 전기 지뢰(박자 종료 -2 HP)! 이동·반동으로 회피!';
+    case 'mirror09':
+      return 'R23 미러-09 · 직전 턴 내 3박자 패턴 그대로 복사! 함정 깔고 역카운터!';
+    case 'valkyrie':
+      return 'R24 발키리 바주카 · 위빙 불가 미사일(2~5칸)! 1칸 초근접 사각지대 침투!';
+    case 'omega_mkx':
+      return 'R25 오메가 MK-X · 4무기 복싱 콤보 시너지! 잽 표식 직후 위빙으로 차단!';
+    case 'reaper':
+      return 'R26 리퍼 데드아이 · 표식 2중첩 시 선고 즉사 처형! 위빙 성공 시 표식 1정화!';
+    case 'ares':
+      return 'R27 아레스 워로드 · 양쪽 코너 화염(벽꿍+2·대기-2)! 반사실드 훅 파쇄 & 중앙 점유!';
+    case 'musashi':
+      return 'R28 무사시 검성 · 이도류 발도(2뎀+기 충전) · 선공 타격으로 기 해제 & 관통참 위빙!';
+    case 'old_bolt':
+      return 'R29 올드 볼트 · 내 보유 특전 최대 2개 역장착 스승전! 시너지 조건 역봉쇄!';
+    case 'chronos':
+      return 'FINAL 크로노스 · P1 B1 속도역전(⚡ 최선공!) → P2 시간되감기 → P3 0탄 서든데스!';
   }
 }
 
@@ -215,6 +268,7 @@ class GungloveApp {
 
   private createFreshRun(completedRuns: number, leagueId: LeagueId = 'arena'): GameSession {
     const perks: PerkId[] = [];
+    const relics: RelicId[] = this.meta.equippedRelic ? [this.meta.equippedRelic] : [];
     const player = createPlayer(perks);
     const enemyArch = LEAGUES[leagueId].enemies[0];
     const enemy = createEnemy(enemyArch);
@@ -231,10 +285,13 @@ class GungloveApp {
       enemyPlan,
       playerPlan: [],
       perks,
+      relics,
       perkChoices: [],
       cornerChoice: 'heal',
       inspectedEnemyBeat: null,
       inspectedPerk: null,
+      inspectedRelic: null,
+      luckyJackpotText: null,
       roundHighlights: [],
       tournamentHighlights: [],
       replayReel: [],
@@ -508,6 +565,11 @@ class GungloveApp {
       }
       if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
       if (ev.deadshotAimAfter !== undefined) simEnemy.deadshotAim = ev.deadshotAimAfter;
+      if (ev.spinUpAfter !== undefined) simEnemy.spinUp = ev.spinUpAfter;
+      if (ev.cloneStacksAfter !== undefined) simEnemy.cloneStacks = ev.cloneStacksAfter;
+      if (ev.shockTilesAfter !== undefined) simEnemy.shockTiles = [...ev.shockTilesAfter];
+      if (ev.chronosPhaseAfter !== undefined) simEnemy.chronosPhase = ev.chronosPhaseAfter;
+      if (ev.bonusTags.some((t) => t.includes('금강불괴'))) simEnemy.goldenBodyReady = false;
     } else {
       simEnemy.pos = ev.actorPosAfter;
       simEnemy.hp = ev.actorHpAfter;
@@ -522,9 +584,16 @@ class GungloveApp {
       if (ev.bonusTags.some((t) => t.startsWith('표식'))) {
         simPlayer.markStacks = Math.min(2, simPlayer.markStacks + 1);
       }
+      if (ev.bonusTags.some((t) => t.includes('표식 정화'))) {
+        simPlayer.markStacks = Math.max(0, simPlayer.markStacks - 1);
+      }
       if (ev.bonusTags.some((t) => t.includes('원-투'))) simPlayer.markStacks = 0;
       if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
       if (ev.deadshotAimAfter !== undefined) simEnemy.deadshotAim = ev.deadshotAimAfter;
+      if (ev.spinUpAfter !== undefined) simEnemy.spinUp = ev.spinUpAfter;
+      if (ev.cloneStacksAfter !== undefined) simEnemy.cloneStacks = ev.cloneStacksAfter;
+      if (ev.shockTilesAfter !== undefined) simEnemy.shockTiles = [...ev.shockTilesAfter];
+      if (ev.chronosPhaseAfter !== undefined) simEnemy.chronosPhase = ev.chronosPhaseAfter;
       if (ev.type === 'phase_shift') simEnemy.enraged = true;
     }
   }
@@ -553,6 +622,7 @@ class GungloveApp {
       enemyFeintFlags,
       Math.random,
       getEffectiveGymLevels(this.meta),
+      this.state.relics,
     );
 
     // Build exact 6-slot playback order (2 actions per beat, ordered by actual turn execution!)
@@ -944,25 +1014,37 @@ class GungloveApp {
         const reward = awardLeagueClearPoints(this.meta, this.state.leagueId);
         this.meta = reward.nextMeta;
         saveGymMeta(this.meta);
+        const leagueRelic = getRelicForLeague(this.state.leagueId);
+        if (!this.state.relics.includes(leagueRelic)) {
+          this.state.relics = [...this.state.relics, leagueRelic];
+        }
         this.state.lastClearReward = {
           earned: reward.earned,
           isFirstClear: reward.isFirstClear,
+          unlockedRelic: reward.unlockedRelic,
         };
         this.state.mode = 'victory';
-        this.state.logLine =
-          this.state.leagueId === 'legends'
-            ? `전설 복싱 리그 제패! 🏆 +${reward.earned} PT 획득!`
-            : this.state.leagueId === 'western'
-              ? `서부 & 느와르 리그 제패! 🏆 +${reward.earned} PT 획득! 전설 리그에 도전해 보세요!`
-              : `리그 1 제패! 🏆 +${reward.earned} PT 획득! 체육관에서 기술을 강화해 보세요!`;
+        this.state.logLine = `${LEAGUES[this.state.leagueId].name} 제패! 🏆 +${reward.earned} PT · ${RELICS[leagueRelic].icon} ${RELICS[leagueRelic].name} 흡수!`;
         sfx.playVictoryFanfare();
         await adService.maybeShowInterstitial(this.state.completedRuns);
       } else {
         this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
         this.state.cornerChoice = 'heal';
         this.state.perkRerolledThisRound = false;
+        // 20% Round Clear Lucky Jackpot (+1 PT & +4 bonus heal!)
+        if (Math.random() < 0.2) {
+          this.meta = {
+            ...this.meta,
+            points: this.meta.points + 1,
+            totalEarned: this.meta.totalEarned + 1,
+          };
+          saveGymMeta(this.meta);
+          this.state.luckyJackpotText = '🎰 럭키 잭팟 발동!! 보너스 🏆 +1 PT & 추가 HP +4 회복!';
+        } else {
+          this.state.luckyJackpotText = null;
+        }
         this.state.mode = 'perk';
-        this.state.logLine = '승리! 코너맨 정비 & 탄종 개조를 고르세요.';
+        this.state.logLine = this.state.luckyJackpotText ?? '승리! 코너맨 정비 & 탄종 개조를 고르세요.';
       }
     } else {
       this.state.mode = 'ko';
@@ -995,9 +1077,11 @@ class GungloveApp {
 
     const arch = this.getCurrentEnemies()[this.state.roundIndex];
     const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
+    const luckyBonusHeal = this.state.luckyJackpotText ? 4 : 0;
+    this.state.luckyJackpotText = null;
     const prevMaxHp = this.state.player.maxHp;
     const nextMaxHp = this.state.cornerChoice === 'tune' ? prevMaxHp + 3 : prevMaxHp;
-    const healAmount = (this.state.cornerChoice === 'tune' ? 3 : 8) + extraSkipHeal;
+    const healAmount = (this.state.cornerChoice === 'tune' ? 3 : 8) + extraSkipHeal + luckyBonusHeal;
 
     this.state.player = {
       ...createPlayer(this.state.perks),
@@ -1110,6 +1194,7 @@ class GungloveApp {
 
     if (carryOverPerks) {
       const perks = [...this.state.perks];
+      const relics = [...this.state.relics];
       const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
       const arch = LEAGUES[leagueId].enemies[0];
       const player = {
@@ -1128,6 +1213,7 @@ class GungloveApp {
         enemyScout,
         enemyPlan: planEnemyBeats(arch, enemy, player, 1, Math.random, enemyScout),
         perks,
+        relics,
         tournamentHighlights: [...this.state.tournamentHighlights],
         stats: { ...this.state.stats },
       };
@@ -1226,6 +1312,63 @@ class GungloveApp {
         ? `${shieldPrefix}⚡ 로프 실드 · 속도1 자동회피 · 20%↓ 처형!`
         : `${shieldPrefix}알리 셔플(속도1 자동회피) · 20%↓ 처형! · 파악 ${seen}종`;
     }
+    if (e.spriteId === 'temujin') {
+      return `${shieldPrefix}파르티안 2칸 후퇴 · 코너 벽꿍 봉쇄! · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'monk') {
+      return `${shieldPrefix}${e.goldenBodyReady ? '🟡 금강불괴 ON(첫 타 0뎀!)' : '금강 껍질 해제!'} · 잽 후 콤보 · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'ragnar') {
+      const berserk = Math.min(3, Math.floor((e.maxHp - e.hp) / 6));
+      return `${shieldPrefix}🔥 피의 광폭 +${berserk}뎀 · 원턴 컷 필수! · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'kage') {
+      return `${shieldPrefix}${(e.cloneStacks ?? 0) > 0 ? '👤 분신 ON(훅 관통!)' : '분신 없음'} · 수리검(⚡⚡⚡⚡) · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'lubu') {
+      return e.enraged
+        ? `${shieldPrefix}🔥 천하무쌍 각성! 가드관통 무쌍 난무(위빙!)`
+        : `${shieldPrefix}1~4칸 방천화극 · 적토마 2칸 실드 · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'brutus') {
+      return `${shieldPrefix}🔥 미니건 예열 Lv${e.spinUp ?? 0}/2(훅·넉백 초기화!) · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'tesla') {
+      const tiles = e.shockTiles?.length ? `⚡감전 ${e.shockTiles.map((t) => t + 1).join('·')}칸!` : '감전 장판 주의';
+      return `${shieldPrefix}${tiles} · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'mirror09') {
+      return `${shieldPrefix}🪞 직전 턴 플레이어 3박자 복사! · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'valkyrie') {
+      return `${shieldPrefix}🚀 위빙불가 미사일(2~5칸) → 1칸 사각지대! · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'omega_mkx') {
+      return e.enraged
+        ? `${shieldPrefix}⚡ 풀 아스널 오버드라이브(+1·관통!)`
+        : `${shieldPrefix}4무기 복싱 콤보 시너지 · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'reaper') {
+      return `${shieldPrefix}💀 내 표식 ${this.state.player.markStacks}/2(2중첩 처형! 위빙 정화) · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'ares') {
+      return `${shieldPrefix}🔥 양쪽 코너 화염(벽꿍+2·대기-2) · 반사 아이기스! · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'musashi') {
+      return `${shieldPrefix}쌍검 발도 기 ${e.iaidoCharge}/3(피격 해제) · 관통참 위빙! · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'old_bolt') {
+      const cp = (e.copiedPerks ?? []).map((id) => PERKS[id].name).join('·');
+      return `${shieldPrefix}스승 역장착: ${cp || '특전 복사'} · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'chronos') {
+      const ph = e.chronosPhase ?? 1;
+      return ph === 1
+        ? `${shieldPrefix}⏳ P1: B1 속도 역전(⚡ 최선공!) · 파악 ${seen}종`
+        : ph === 2
+          ? `${shieldPrefix}⏳ P2: 시간 되감기 완료(+1) · 33%↓ 서든데스!`
+          : `${shieldPrefix}⏳ P3 서든데스: 전원 0탄 혈전!!`;
+    }
     return `${shieldPrefix}1공개·1힌트·1??? · 파악 ${seen}종`;
   }
 
@@ -1266,6 +1409,11 @@ class GungloveApp {
       return `<span class="inspect-tag perk" style="border-color:${p.accent};color:${p.accent}">${p.tag} · ${p.name}</span><span class="inspect-text">${p.desc}</span>`;
     }
 
+    if (s.inspectedRelic) {
+      const r = RELICS[s.inspectedRelic];
+      return `<span class="inspect-tag perk" style="border-color:${r.accent};color:${r.accent}">${r.icon} 보스 유물 · ${r.name}</span><span class="inspect-text">${r.desc}</span>`;
+    }
+
     return null;
   }
 
@@ -1276,8 +1424,9 @@ class GungloveApp {
     const currentEnemies = this.getCurrentEnemies();
     const roundPill = this.root.querySelector('#round-pill');
     if (roundPill) {
-      const prefix = s.leagueId === 'legends' ? '전설 ' : s.leagueId === 'western' ? '서부 ' : 'R';
-      roundPill.textContent = `${prefix}${s.roundIndex + 1}/${currentEnemies.length}`;
+      const leagueIdx = LEAGUE_ORDER.indexOf(s.leagueId);
+      const absRound = leagueIdx * 5 + s.roundIndex + 1;
+      roundPill.textContent = `R${absRound}/30`;
     }
     const leagueBtn = this.root.querySelector('#btn-league');
     if (leagueBtn) {
@@ -1603,7 +1752,8 @@ class GungloveApp {
           const prevSlotMove = idx > 0 ? s.playerPlan[idx - 1] : null;
           const markedByIdx = s.enemy.markStacks > 0 || s.playerPlan.slice(0, idx).includes('jab');
           const sp = getPlannedSpeed(moveId, prevSlotMove, markedByIdx);
-          const ord = getTurnOrderBadge(sp.speed, s.enemyPlan[idx]);
+          const isRevSlot = s.enemy.spriteId === 'chronos' && s.enemy.tempoReversedBeat === idx;
+          const ord = getTurnOrderBadge(sp.speed, s.enemyPlan[idx], isRevSlot);
           return `
             <div class="beat-slot clickable ${active}" data-slot="${idx}">
               <span class="beat-num">B${idx + 1} <span class="ord-inline ${ord.cls}">${ord.shortText}</span></span>
@@ -1628,8 +1778,10 @@ class GungloveApp {
       const nextSlotIdx = s.playerPlan.length;
       const nextEnemyBeat = nextSlotIdx < 3 ? s.enemyPlan[nextSlotIdx] : undefined;
 
+      const nextIsRev = s.enemy.spriteId === 'chronos' && s.enemy.tempoReversedBeat === nextSlotIdx;
+
       const renderAttackBtn = (moveId: MoveId) => {
-        const st = getEffectiveMoveStats(moveId, s.perks, true);
+        const st = getEffectiveMoveStats(moveId, s.perks, true, s.relics);
         const affordable =
           s.mode === 'playing' &&
           s.playerPlan.length < 3 &&
@@ -1677,7 +1829,7 @@ class GungloveApp {
           (moveId === 'hook' && s.enemy.shield > 0) || comboHint ? 'hook-hot' : '';
         const markedForNext = s.enemy.markStacks > 0 || s.playerPlan.includes('jab');
         const sp = getPlannedSpeed(moveId, prevQueued, markedForNext);
-        const ord = nextSlotIdx < 3 ? getTurnOrderBadge(sp.speed, nextEnemyBeat) : null;
+        const ord = nextSlotIdx < 3 ? getTurnOrderBadge(sp.speed, nextEnemyBeat, nextIsRev) : null;
 
         return `
           <button class="move-btn ${hookHotCls}" data-move="${moveId}" style="--accent:${st.accent}" ${affordable ? '' : 'disabled'}>
@@ -1715,7 +1867,7 @@ class GungloveApp {
         const backstepBonusNow =
           moveId === 'backstep' && effGym.backstep >= 3 && !s.playerPlan.includes('backstep');
         const gainBadge = moveId === 'slip' ? '+2탄' : `+${st.ammoGain + (backstepBonusNow ? 1 : 0)}`;
-        const ord = nextSlotIdx < 3 ? getTurnOrderBadge(st.speed, nextEnemyBeat) : null;
+        const ord = nextSlotIdx < 3 ? getTurnOrderBadge(st.speed, nextEnemyBeat, nextIsRev) : null;
 
         return `
           <button class="move-btn footwork-btn" data-move="${moveId}" style="--accent:${st.accent}" ${affordable ? '' : 'disabled'}>
@@ -1735,10 +1887,17 @@ class GungloveApp {
       };
 
       const availFusions = getAvailableFusions(s.perks);
+      const relicsHtml = s.relics
+        .map(
+          (id) =>
+            `<button type="button" class="perk-chip mythic ${s.inspectedRelic === id ? 'active' : ''}" data-owned-relic="${id}" style="border-color:${RELICS[id].accent}">${RELICS[id].icon}${RELICS[id].name}</button>`,
+        )
+        .join('');
       const ownedHtml =
-        s.perks.length > 0
+        s.perks.length > 0 || s.relics.length > 0
           ? `<div class="owned-perks">
               <span class="perk-slot-counter">${s.perks.length}/${MAX_PERK_SLOTS}</span>
+              ${relicsHtml}
               ${s.perks
                 .map(
                   (id) =>
@@ -1779,7 +1938,21 @@ class GungloveApp {
       });
 
       plannerEl.querySelectorAll<HTMLButtonElement>('[data-owned-perk]').forEach((btn) => {
-        btn.addEventListener('click', () => this.toggleInspectPerk(btn.dataset.ownedPerk as PerkId));
+        btn.addEventListener('click', () => {
+          this.state.inspectedRelic = null;
+          this.toggleInspectPerk(btn.dataset.ownedPerk as PerkId);
+        });
+      });
+      plannerEl.querySelectorAll<HTMLButtonElement>('[data-owned-relic]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.unlock();
+          sfx.playClick();
+          this.state.inspectedEnemyBeat = null;
+          this.state.inspectedPerk = null;
+          const rid = btn.dataset.ownedRelic as RelicId;
+          this.state.inspectedRelic = this.state.inspectedRelic === rid ? null : rid;
+          this.renderUI();
+        });
       });
       plannerEl.querySelector('#btn-open-fusion')?.addEventListener('click', () => {
         sfx.unlock();
@@ -1842,18 +2015,26 @@ class GungloveApp {
         const lg = LEAGUES[id];
         const isCurrent = s.leagueId === id;
         const clears = this.meta.clearsByLeague[id] ?? 0;
-        const tierBadge =
-          id === 'arena' ? '기본 난이도' : id === 'western' ? '중급 · 기믹전' : '최고 난이도';
+        const tierBadges: Record<LeagueId, string> = {
+          arena: 'R1~5 · 입문',
+          western: 'R6~10 · 중급',
+          legends: 'R11~15 · 상급',
+          martial: 'R16~20 · 상급+',
+          cyber: 'R21~25 · 최상급',
+          mythic: 'R26~30 · 최종 신화',
+        };
+        const rel = RELICS[getRelicForLeague(id)];
+        const hasRel = this.meta.unlockedRelics.includes(rel.id);
         return `
           <button type="button" class="league-card ${isCurrent ? 'is-current' : ''}" data-select-league="${id}">
             <div class="league-card-top">
               <span class="league-card-name">${idx + 1}. ${lg.name}</span>
-              <span class="league-card-pt">클리어 +${lg.clearPt}PT</span>
+              <span class="league-card-pt">+${lg.clearPt}PT · ${rel.icon}${hasRel ? '✓' : ''}</span>
             </div>
             <div class="league-card-sub">${lg.subtitle}</div>
             <div class="league-card-meta">
-              <span>${tierBadge}</span>
-              <span>클리어 ${clears}회${isCurrent ? ' · 현재 리그' : ''}</span>
+              <span>${tierBadges[id]}</span>
+              <span>클리어 ${clears}회${isCurrent ? ' · 현재' : ''}</span>
             </div>
           </button>
         `;
@@ -1992,9 +2173,17 @@ class GungloveApp {
             <h2 class="modal-title">트레이닝 체육관 (GYM)</h2>
             <div class="gym-header-bar">
               <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
-              <span class="gym-clear-meta">리그1 ${this.meta.clearsByLeague.arena} · 서부 ${this.meta.clearsByLeague.western} · 전설 ${this.meta.clearsByLeague.legends}</span>
+              <span class="gym-clear-meta">총 클리어 ${Object.values(this.meta.clearsByLeague).reduce((a, b) => a + b, 0)}회 · 유물 ${this.meta.unlockedRelics.length}/6</span>
             </div>
-            <p class="modal-sub">5스테이지 보스 격파 시 포인트 획득 (리그1 +3PT / 서부 +4PT / 전설 +5PT · 최초 보너스!)</p>
+            <p class="modal-sub">각 리그 5R 보스 격파 시 포인트(+3~+10 PT) & 보스 유물 해금! (유물 1종 기본 장착 가능)</p>
+            <div class="relic-selector-row">
+              ${RELIC_ORDER.map((rid) => {
+                const r = RELICS[rid];
+                const unlocked = this.meta.unlockedRelics.includes(rid);
+                const eq = this.meta.equippedRelic === rid;
+                return `<button type="button" class="relic-pick-btn ${eq ? 'equipped' : ''}" data-equip-relic="${rid}" ${unlocked ? '' : 'disabled'} title="${r.name}: ${r.desc}">${r.icon} ${unlocked ? r.name.slice(0, 5) : '잠김'}</button>`;
+              }).join('')}
+            </div>
             <div class="gym-tools-row">
               <button type="button" class="icon-btn ${this.meta.pureMode ? 'pure-on' : ''}" id="btn-gym-pure">
                 순정 모드(Lv0): ${this.meta.pureMode ? 'ON' : 'OFF'}
@@ -2020,6 +2209,20 @@ class GungloveApp {
             saveGymMeta(this.meta);
             this.renderUI();
           }
+        });
+      });
+      slot.querySelectorAll<HTMLButtonElement>('[data-equip-relic]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const rid = btn.dataset.equipRelic as RelicId;
+          if (!this.meta.unlockedRelics.includes(rid)) return;
+          sfx.playClick();
+          const nextEq = this.meta.equippedRelic === rid ? null : rid;
+          this.meta = { ...this.meta, equippedRelic: nextEq };
+          saveGymMeta(this.meta);
+          if (nextEq && !this.state.relics.includes(nextEq)) {
+            this.state.relics = [...this.state.relics, nextEq];
+          }
+          this.renderUI();
         });
       });
       slot.querySelector('#btn-gym-pure')?.addEventListener('click', () => {
@@ -2132,7 +2335,8 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title">ROUND ${s.roundIndex + 1} K.O. 승리!</h2>
+            <h2 class="modal-title">ROUND ${LEAGUE_ORDER.indexOf(s.leagueId) * 5 + s.roundIndex + 1} K.O. 승리!</h2>
+            ${s.luckyJackpotText ? `<div class="gym-reward-banner">${s.luckyJackpotText}</div>` : ''}
             <p class="modal-sub">1. 코너맨 정비 → 2. 특전 선택 (보유 ${s.perks.length}/${MAX_PERK_SLOTS}${isFull ? ' · 선택 시 기존 1개 교체' : ''})</p>
             <div class="cornerman-row">
               <button class="corner-opt ${s.cornerChoice === 'heal' ? 'selected' : ''}" id="corner-heal">
@@ -2207,24 +2411,19 @@ class GungloveApp {
 
     if (s.mode === 'victory') {
       const bestReel = buildTournamentBestReel(s.tournamentHighlights);
+      const curIdx = LEAGUE_ORDER.indexOf(s.leagueId);
       const nextLeagueId: LeagueId | null =
-        s.leagueId === 'arena' ? 'western' : s.leagueId === 'western' ? 'legends' : null;
+        curIdx >= 0 && curIdx < LEAGUE_ORDER.length - 1 ? LEAGUE_ORDER[curIdx + 1] : null;
+      const lg = LEAGUES[s.leagueId];
+      const leagueRelic = RELICS[getRelicForLeague(s.leagueId)];
       const victoryTitle =
-        s.leagueId === 'legends'
-          ? 'BOXING LEGENDS CHAMPION!'
-          : s.leagueId === 'western'
-            ? 'WESTERN & NOIR CHAMPION!'
-            : 'ARENA CHAMPION!';
-      const victorySub =
-        s.leagueId === 'legends'
-          ? '플로이드·팩맨·포어맨·아이언 타이거·무하마드 알리안 5연전 제패!'
-          : s.leagueId === 'western'
-            ? '빌리 더 퀵·마담 로즈·데드샷 0호·존 윅스·리코셰 리볼버 5연전 제패!'
-            : '스파르타·사무라이·철학자·매그넘 킹 5연전 제패!';
-      const nextLeagueLabel =
-        nextLeagueId === 'western'
-          ? '🤠 리그 2: 서부 & 느와르 이어서 도전! ▶'
-          : '🥊 리그 3: 전설 복싱 챔피언 이어서 도전! ▶';
+        s.leagueId === 'mythic'
+          ? 'GOD OF GUNGLOVE (30R CLEAR!!)'
+          : `${lg.shortLabel.toUpperCase()} CHAMPION!`;
+      const victorySub = `${lg.subtitle} — 5연전 제패!`;
+      const nextLeagueLabel = nextLeagueId
+        ? `🔥 다음 리그 이어서 도전: ${LEAGUES[nextLeagueId].name} ▶`
+        : '';
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
@@ -2237,7 +2436,7 @@ class GungloveApp {
             </div>
             ${
               s.lastClearReward
-                ? `<div class="gym-reward-banner">🏆 챔피언 포인트 +${s.lastClearReward.earned} PT 획득!${s.lastClearReward.isFirstClear ? ' (최초 클리어 보너스 포함)' : ''} · 보유 ${this.meta.points} PT</div>`
+                ? `<div class="gym-reward-banner">🏆 +${s.lastClearReward.earned} PT 획득!${s.lastClearReward.isFirstClear ? ' (최초 보너스)' : ''} · ${leagueRelic.icon} 유물 [${leagueRelic.name}] 흡수!</div>`
                 : ''
             }
             <button class="reward-btn" id="btn-victory-gym">🏋️ 체육관 기술 강화하기 (🏆 ${this.meta.points} PT)</button>

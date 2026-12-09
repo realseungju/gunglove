@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BOXING_LEGENDS_ENEMIES,
   createEnemyScoutState,
+  CYBER_ENEMIES,
   ENEMIES,
+  MARTIAL_ENEMIES,
+  MYTHIC_ENEMIES,
   planEnemyBeats,
   recordPlayerTurnForScout,
   WESTERN_ENEMIES,
@@ -1071,5 +1074,140 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const liveRoul = resRicLive.events.find((e) => e.move === 'russian_roulette');
     expect(liveRoul?.type).toBe('attack_hit');
     expect(liveRoul?.bonusTags).toContain('실탄 격발!!');
+  });
+
+  it('Leagues 4, 5, 6 gimmicks + 6 Boss Relics + Lucky Crit & Clutch 1HP survival', () => {
+    // 1. Monk Golden Body (first hit 0 dmg, second hit full dmg)
+    const p1 = createPlayer();
+    const monk = createEnemy(MARTIAL_ENEMIES[1]);
+    p1.pos = 2;
+    monk.pos = 4;
+    const resMonk = resolveExchange(
+      p1,
+      monk,
+      ['jab', 'hook', 'backstep'],
+      ['step_in', 'guard', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const jabMonk = resMonk.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    const hookMonk = resMonk.events.find((e) => e.beatIndex === 1 && e.actor === 'player');
+    expect(jabMonk?.damage).toBe(0);
+    expect(jabMonk?.bonusTags).toContain('금강불괴! (0뎀·껍질 해제)');
+    expect(hookMonk?.damage).toBeGreaterThan(0);
+
+    // 2. Kage Shadow Clone dodges Jab & retreats, while Hook pierces clone!
+    const p2 = createPlayer();
+    const kage = createEnemy(MARTIAL_ENEMIES[3]);
+    p2.pos = 2;
+    kage.pos = 4;
+    const resKage = resolveExchange(
+      p2,
+      kage,
+      ['jab', 'hook', 'backstep'],
+      ['shadow_clone', 'shadow_clone', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const kageDodge = resKage.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    expect(kageDodge?.type).toBe('attack_dodged');
+    expect(kageDodge?.bonusTags).toContain('통나무 바꿔치기!');
+
+    // 3. Brutus Gatling spin-up (2 -> 4) & Hook resets spin-up to 0!
+    const p3 = createPlayer();
+    const brutus = createEnemy(CYBER_ENEMIES[0]);
+    p3.pos = 2;
+    brutus.pos = 4;
+    const resBrutus = resolveExchange(
+      p3,
+      brutus,
+      ['backstep', 'step_in', 'hook'],
+      ['gatling_spin', 'gatling_spin', 'guard'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const g1 = resBrutus.events.find((e) => e.beatIndex === 0 && e.move === 'gatling_spin');
+    const g2 = resBrutus.events.find((e) => e.beatIndex === 1 && e.move === 'gatling_spin');
+    const hReset = resBrutus.events.find((e) => e.beatIndex === 2 && e.move === 'hook');
+    expect(g1?.damage).toBe(2);
+    expect(g2?.damage).toBe(4);
+    expect(hReset?.bonusTags).toContain('예열 초기화!');
+    expect(resBrutus.enemy.spinUp).toBe(0);
+
+    // 4. Tesla Shock Tiles deal 2 dmg if player stays on tile at end of beat!
+    const p4 = createPlayer();
+    const tesla = createEnemy(CYBER_ENEMIES[1]);
+    p4.pos = 2;
+    tesla.pos = 5;
+    const resTesla = resolveExchange(
+      p4,
+      tesla,
+      ['jab', 'backstep', 'backstep'],
+      ['shock_mine', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const shockHit = resTesla.events.find((e) => e.bonusTags.includes('⚡ 감전 장판 -2!'));
+    expect(shockHit?.damage).toBe(2);
+
+    // 5. Chronos P1 Beat 1 Tempo Reversal (slow Cross speed 1 beats fast Chrono Freeze speed 4!)
+    const p5 = createPlayer();
+    const chronos = createEnemy(MYTHIC_ENEMIES[4]);
+    p5.pos = 1;
+    chronos.pos = 4;
+    const resChronos = resolveExchange(
+      p5,
+      chronos,
+      ['cross', 'backstep', 'backstep'],
+      ['chrono_freeze', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    expect(resChronos.events[0].actor).toBe('player');
+    expect(resChronos.events[0].move).toBe('cross');
+
+    // 6. Lucky Crit (rng = 0.35 -> +2 dmg & +1 ammo) + Boss Relic Chronos auto-revive!
+    const pLucky = createPlayer();
+    const rookie = createEnemy(ENEMIES[0]);
+    pLucky.pos = 2;
+    rookie.pos = 4;
+    const resLucky = resolveExchange(
+      pLucky,
+      rookie,
+      ['jab', 'backstep', 'backstep'],
+      ['step_in', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.35,
+    );
+    const luckyJab = resLucky.events.find((e) => e.actor === 'player' && e.move === 'jab');
+    expect(luckyJab?.isLucky).toBe(true);
+    expect(luckyJab?.damage).toBe(4); // 2 base + 2 lucky crit!
+
+    const pRelic = createPlayer();
+    pRelic.hp = 2;
+    pRelic.pos = 2;
+    const boss = createEnemy(MYTHIC_ENEMIES[1]); // Ares
+    boss.pos = 4;
+    const resRevive = resolveExchange(
+      pRelic,
+      boss,
+      ['backstep', 'backstep', 'backstep'],
+      ['flame_lance', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+      undefined,
+      ['relic_chronos'],
+    );
+    expect(resRevive.winner).toBeNull();
+    // Revived to 9 HP (50% of 18), then took -2 end-of-turn Ares Burning Corner hazard!
+    expect(resRevive.player.hp).toBe(Math.ceil(pRelic.maxHp / 2) - 2);
+    expect(resRevive.player.relicChronosUsed).toBe(true);
   });
 });

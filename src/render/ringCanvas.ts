@@ -981,7 +981,14 @@ export class RingCanvas {
       this.spawnPopup(actorX, chestY - 44, '2-HIT COMBO!', '#38bdf8', 1.05);
     }
 
-    // Mythic Fusion golden starburst accents!
+    // Mythic Fusion & Lucky golden starburst accents!
+    if (ev.isLucky) {
+      this.spawnRing(targetX, chestY, 62, '#4ade80');
+      this.spawnParticles(targetX, chestY, dir, 16, '#fde047', 'spark');
+      const luckyTxt = ev.bonusTags.find((t) => t.includes('🍀') || t.includes('오버클럭')) ?? '🍀 LUCKY!!';
+      this.spawnBanner(luckyTxt.includes('1HP') ? '🍀 LUCKY GUTS!! 1HP' : '🍀 LUCKY CRIT!!', '#4ade80');
+      this.spawnPopup(targetX, chestY - 78, luckyTxt, '#4ade80', 1.24);
+    }
     const mythicTag = ev.bonusTags.find(
       (t) =>
         t.includes('레일건 캐논') ||
@@ -2512,6 +2519,43 @@ export class RingCanvas {
       ctx.font = 'bold 9px "Galmuri11", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(isCorner ? '벽꿍' : `${t + 1}`, x + tw / 2, fy + 17);
+
+      // Tesla Shocker Electric Shock Hazard Tiles!
+      if (this.enemyState?.shockTiles?.includes(t)) {
+        const pulse = 0.35 + 0.3 * Math.sin(this.time * 16 + t);
+        ctx.save();
+        ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
+        ctx.fillRect(x + 2, fy + 2, tw - 4, 21);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x + 6, fy + 18);
+        ctx.lineTo(x + tw * 0.4, fy + 6);
+        ctx.lineTo(x + tw * 0.6, fy + 14);
+        ctx.lineTo(x + tw - 6, fy + 4);
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 8px "Galmuri11", monospace';
+        ctx.fillText('⚡감전', x + tw / 2, fy - 2);
+        ctx.restore();
+      }
+
+      // Ares Burning Ring Corners (tiles 0 and 6)!
+      if (this.enemyState?.spriteId === 'ares' && isCorner) {
+        const fl = 0.4 + 0.3 * Math.sin(this.time * 14 + t * 2);
+        ctx.save();
+        ctx.fillStyle = `rgba(239, 68, 68, ${fl})`;
+        ctx.fillRect(x + 2, fy + 2, tw - 4, 21);
+        ctx.fillStyle = '#f97316';
+        for (let f = 0; f < 3; f++) {
+          const fh = 8 + Math.sin(this.time * 18 + f * 2 + t) * 5;
+          ctx.fillRect(Math.round(x + 8 + f * 12), Math.round(fy + 4 - fh), 5, Math.round(fh));
+        }
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 8px "Galmuri11", monospace';
+        ctx.fillText('🔥화염', x + tw / 2, fy - 2);
+        ctx.restore();
+      }
     }
 
     // Persistent brass shell casings littering the boxing mat!
@@ -2663,6 +2707,38 @@ export class RingCanvas {
           ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#38bdf8';
           ctx.fillRect(Math.round(bx), Math.round(by), 3, 2);
         }
+      }
+
+      // Shaolin Monk Golden Body shimmering bell barrier!
+      if (this.enemyState.spriteId === 'monk' && this.enemyState.goldenBodyReady && !this.koChoreo) {
+        ctx.save();
+        ctx.globalAlpha = 0.55 + 0.25 * Math.sin(this.time * 9);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(ex, ey - 32, 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Kage Shadow Clone trailing decoy!
+      if ((this.enemyState.cloneStacks ?? 0) > 0 && !this.koChoreo) {
+        drawFighterSprite(
+          ctx,
+          'kage',
+          pose,
+          ex + 16,
+          ey,
+          3,
+          true,
+          false,
+          0.42,
+          0,
+          undefined,
+          false,
+          1,
+          '#818cf8',
+        );
       }
 
       // Samurai glowing crimson charge embers proportional to iaidoCharge (1..3)!
@@ -3080,6 +3156,12 @@ export class RingCanvas {
     }
     if ((f.deadshotAim ?? 0) > 0) {
       badges.push({ label: `조준 x${f.deadshotAim}/2`, bg: '#ef4444' });
+    }
+    if (f.goldenBodyReady) badges.push({ label: '금강불괴', bg: '#f59e0b' });
+    if ((f.cloneStacks ?? 0) > 0) badges.push({ label: '분신술', bg: '#818cf8' });
+    if ((f.spinUp ?? 0) > 0) badges.push({ label: `예열 Lv${f.spinUp}`, bg: '#f97316' });
+    if (f.chronosPhase && f.chronosPhase >= 2) {
+      badges.push({ label: f.chronosPhase === 3 ? '서든데스' : '시간역행', bg: '#2dd4bf' });
     }
     if (f.enraged) badges.push({ label: '각성!', bg: '#f5b82e' });
     if (f.counterReady) badges.push({ label: '카운터!', bg: '#4ade80' });

@@ -1,5 +1,14 @@
 import { hasPerk } from './perks';
-import type { GymLevels, GymMetaState, GymSkillId, LeagueId, MoveId, PerkId } from './types';
+import { getRelicForLeague, RELICS } from './relics';
+import type {
+  GymLevels,
+  GymMetaState,
+  GymSkillId,
+  LeagueId,
+  MoveId,
+  PerkId,
+  RelicId,
+} from './types';
 
 export const GYM_STORAGE_KEY = 'gunglove_meta_v1';
 export const GYM_MAX_LEVEL = 3;
@@ -119,9 +128,18 @@ export function createDefaultGymMeta(): GymMetaState {
   return {
     points: 0,
     totalEarned: 0,
-    clearsByLeague: { arena: 0, western: 0, legends: 0 },
+    clearsByLeague: {
+      arena: 0,
+      western: 0,
+      legends: 0,
+      martial: 0,
+      cyber: 0,
+      mythic: 0,
+    },
     upgrades: createZeroGymLevels(),
     pureMode: false,
+    unlockedRelics: [],
+    equippedRelic: null,
   };
 }
 
@@ -183,12 +201,30 @@ export function resetGymUpgrades(meta: GymMetaState): GymMetaState {
 export function awardLeagueClearPoints(
   meta: GymMetaState,
   leagueId: LeagueId,
-): { nextMeta: GymMetaState; earned: number; isFirstClear: boolean } {
+): { nextMeta: GymMetaState; earned: number; isFirstClear: boolean; unlockedRelic: RelicId | null } {
   const prevClears = meta.clearsByLeague[leagueId] ?? 0;
   const isFirstClear = prevClears === 0;
-  const basePts = leagueId === 'legends' ? 5 : leagueId === 'western' ? 4 : 3;
-  const firstBonus = isFirstClear ? (leagueId === 'legends' ? 3 : 2) : 0;
-  const earned = basePts + firstBonus;
+  const baseTable: Record<LeagueId, number> = {
+    arena: 3,
+    western: 4,
+    legends: 5,
+    martial: 6,
+    cyber: 7,
+    mythic: 10,
+  };
+  const firstBonusTable: Record<LeagueId, number> = {
+    arena: 2,
+    western: 2,
+    legends: 3,
+    martial: 3,
+    cyber: 3,
+    mythic: 5,
+  };
+  const earned = baseTable[leagueId] + (isFirstClear ? firstBonusTable[leagueId] : 0);
+  const leagueRelic = getRelicForLeague(leagueId);
+  const prevRelics = meta.unlockedRelics ?? [];
+  const newlyUnlocked = prevRelics.includes(leagueRelic) ? null : leagueRelic;
+  const unlockedRelics = newlyUnlocked ? [...prevRelics, newlyUnlocked] : prevRelics;
 
   const nextMeta: GymMetaState = {
     ...meta,
@@ -198,8 +234,10 @@ export function awardLeagueClearPoints(
       ...meta.clearsByLeague,
       [leagueId]: prevClears + 1,
     },
+    unlockedRelics,
+    equippedRelic: meta.equippedRelic ?? newlyUnlocked ?? null,
   };
-  return { nextMeta, earned, isFirstClear };
+  return { nextMeta, earned, isFirstClear, unlockedRelic: newlyUnlocked };
 }
 
 export interface AttackAccuracyInput {
@@ -322,9 +360,28 @@ export function loadGymMeta(): GymMetaState {
           typeof parsed.clearsByLeague?.legends === 'number'
             ? Math.max(0, Math.floor(parsed.clearsByLeague.legends))
             : 0,
+        martial:
+          typeof parsed.clearsByLeague?.martial === 'number'
+            ? Math.max(0, Math.floor(parsed.clearsByLeague.martial))
+            : 0,
+        cyber:
+          typeof parsed.clearsByLeague?.cyber === 'number'
+            ? Math.max(0, Math.floor(parsed.clearsByLeague.cyber))
+            : 0,
+        mythic:
+          typeof parsed.clearsByLeague?.mythic === 'number'
+            ? Math.max(0, Math.floor(parsed.clearsByLeague.mythic))
+            : 0,
       },
       upgrades,
       pureMode: Boolean(parsed.pureMode),
+      unlockedRelics: Array.isArray(parsed.unlockedRelics)
+        ? parsed.unlockedRelics.filter((r): r is RelicId => typeof r === 'string' && r in RELICS)
+        : [],
+      equippedRelic:
+        typeof parsed.equippedRelic === 'string' && parsed.equippedRelic in RELICS
+          ? (parsed.equippedRelic as RelicId)
+          : null,
     };
   } catch {
     return createDefaultGymMeta();

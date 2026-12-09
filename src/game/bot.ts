@@ -183,10 +183,41 @@ function chooseBotPlan(
       eMove === 'rope_a_dope' ||
       eMove === 'peekaboo_step' ||
       eMove === 'mafia_guard' ||
-      eMove === 'spin_reload'
+      eMove === 'spin_reload' ||
+      eMove === 'iron_shirt' ||
+      eMove === 'red_hare_charge' ||
+      eMove === 'heavy_plating' ||
+      eMove === 'plasma_wall' ||
+      eMove === 'booster_jump' ||
+      eMove === 'ares_aegis' ||
+      eMove === 'chrono_freeze'
     ) {
       // Break shields with Hook!
       prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'jab', 'cross'];
+    } else if (eMove === 'splash_missile') {
+      // Unslippable 2~5 range splash missile -> dive into 1-tile blindspot!
+      prefs = simDist <= 2 ? ['step_in', 'upper', 'jab'] : ['step_in', 'jab'];
+    } else if (enemy.spriteId === 'tesla' && enemy.shockTiles?.includes(player.pos) && b === 0) {
+      // Move off Tesla shock tile immediately!
+      prefs = simDist >= 2 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
+    } else if (enemy.spriteId === 'kage' && ((enemy.cloneStacks ?? 0) > 0 || eMove === 'shadow_clone')) {
+      // Pierce Kage shadow clone with Hook or pop with Jab!
+      prefs = simDist <= 2 ? ['hook', 'jab', 'step_in'] : ['step_in', 'jab'];
+    } else if (enemy.spriteId === 'monk' && enemy.goldenBodyReady && b === 0) {
+      // Pop Monk Golden Body with cheap fast Jab before big hits!
+      prefs = simDist <= 3 ? ['jab', 'step_in'] : ['step_in', 'jab'];
+    } else if (enemy.spriteId === 'brutus' && (enemy.spinUp ?? 0) >= 1) {
+      // Reset Brutus spin-up with Hook or knockback Upper/Cross!
+      prefs = simDist <= 2 ? ['hook', 'upper', 'jab'] : ['cross', 'step_in', 'jab'];
+    } else if (enemy.spriteId === 'ares' && player.pos === 0 && b === 0) {
+      // Escape Ares burning corner immediately!
+      prefs = ['step_in', 'upper', 'hook'];
+    } else if (enemy.spriteId === 'reaper' && player.markStacks >= 1 && eDef?.kind === 'attack') {
+      // Cleanse Reaper mark by slipping!
+      prefs = ['slip', 'backstep', 'jab'];
+    } else if (enemy.spriteId === 'chronos' && enemy.tempoReversedBeat === b) {
+      // Chronos P1 Beat 1 Tempo Reversal: slow moves (cross/upper) strike FIRST!
+      prefs = simDist >= 2 && simDist <= 4 ? ['cross', 'upper', 'hook'] : ['upper', 'hook', 'step_in'];
     } else if (eMove === 'gunkata_parry') {
       // Never jab/hook into Wicks' Gun-Kata parry! Punish with Uppercut or Cross, or step out!
       prefs = simDist <= 2 ? ['upper', 'backstep', 'cross'] : ['cross', 'upper', 'step_in'];
@@ -274,15 +305,25 @@ function chooseBotPlan(
       eMove === 'rope_a_dope' ||
       eMove === 'peekaboo_step' ||
       eMove === 'mafia_guard' ||
-      eMove === 'spin_reload'
+      eMove === 'spin_reload' ||
+      eMove === 'iron_shirt' ||
+      eMove === 'red_hare_charge' ||
+      eMove === 'heavy_plating' ||
+      eMove === 'plasma_wall' ||
+      eMove === 'booster_jump' ||
+      eMove === 'ares_aegis' ||
+      eMove === 'chrono_freeze'
     ) {
       if (picked !== 'hook') simEnemyShield = Math.min(3, simEnemyShield + 1);
     }
 
     if (picked === 'step_in' || picked === 'upper') simDist = Math.max(1, simDist - 1);
     if (picked === 'backstep' || picked === 'cross') simDist = Math.min(6, simDist + 1);
-    if (eMove === 'peekaboo_step') {
+    if (eMove === 'peekaboo_step' || eMove === 'red_hare_charge') {
       simDist = Math.max(1, simDist - 2);
+    }
+    if (eMove === 'parthian_shot' || eMove === 'booster_jump') {
+      simDist = Math.min(6, simDist + 2);
     }
     if (
       eMove === 'step_in' ||

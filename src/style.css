@@ -1623,3 +1623,32 @@ body {
   font-size: 9.5px;
   color: var(--muted);
 }
+
+.relic-selector-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.relic-pick-btn {
+  background: var(--panel);
+  border: 1.5px solid var(--edge);
+  color: var(--cream);
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 5px 4px;
+  cursor: pointer;
+}
+
+.relic-pick-btn.equipped {
+  background: #332414;
+  border-color: var(--brass);
+  color: #fde047;
+}
+
+.relic-pick-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
