@@ -460,7 +460,7 @@ export function resolveExchange(
             actorHpAfter: actor.hp,
             targetHpAfter: target.hp,
             actorAmmoAfter: actor.ammo,
-            targetAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
             wasFeint: isFeintStep,
             summary: `${actor.name} 위빙 태세 (공격 회피 시 +2탄)`,
           });
@@ -2030,7 +2030,7 @@ export function resolveExchange(
               actorHpAfter: slipper.hp,
               targetHpAfter: opp.hp,
               actorAmmoAfter: slipper.ammo,
-              targetAmmoAfter: slipper.ammo,
+              targetAmmoAfter: opp.ammo,
               summary: `${slipper.name} 헛위빙! (공격 없음 → 장전 실패·빈틈)`,
             });
           }

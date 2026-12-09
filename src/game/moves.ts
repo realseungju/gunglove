@@ -513,7 +513,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 1,
     minRange: 2,
     maxRange: 6,
-    damage: 4, // + aim*2 (max 8!)
+    damage: 3, // + aim*2 (3 / 5 / 7!)
     advanceBefore: 0,
     recoilAfter: 0,
     knockback: 1,
@@ -522,7 +522,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     cutInColor: '#ef4444',
     playerSelectable: false,
     accent: '#dc2626',
-    desc: '느림(⚡) · 2~6칸(1칸 불가!) · 관통 4(+조준×2)뎀 · 선공 피격으로 조준 해제 or 1칸 파고들기!',
+    desc: '느림(⚡) · 2~6칸(1칸 불가!) · 관통 3(+조준×2)뎀 · 선공 피격으로 조준 해제 or 1칸 파고들기!',
   },
   gunkata_parry: {
     id: 'gunkata_parry',
@@ -592,13 +592,13 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 2,
     minRange: 1,
     maxRange: 6,
-    damage: 2,
+    damage: 3,
     advanceBefore: 0,
     recoilAfter: 0,
     knockback: 0,
     playerSelectable: false,
     accent: '#f5b82e',
-    desc: '보통 · 1~6칸 · 피해 2 (플레이어 코너/후퇴 직후 벽 도탄 +2·관통!)',
+    desc: '보통 · 1~6칸 · 피해 3 (플레이어 코너/후퇴 직후 벽 도탄 +2·관통!)',
   },
   spin_reload: {
     id: 'spin_reload',
@@ -630,7 +630,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 2,
     minRange: 1,
     maxRange: 5,
-    damage: 4,
+    damage: 5,
     advanceBefore: 0,
     recoilAfter: 0,
     knockback: 1,
@@ -639,7 +639,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     cutInColor: '#f5b82e',
     playerSelectable: false,
     accent: '#dc2626',
-    desc: '2페이즈 필살기 · 50% 실탄(관통 5뎀!) / 50% 공포탄(찰칵! 리코셰 빈틈!)',
+    desc: '2페이즈 필살기 · 50% 실탄(관통 6뎀!) / 50% 공포탄(찰칵! 리코셰 빈틈!)',
   },
 
   // === BOXING LEGENDS UNIQUE MOVES ===

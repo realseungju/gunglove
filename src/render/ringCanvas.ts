@@ -439,7 +439,8 @@ export class RingCanvas {
     if (!options?.isFatalBlow && ev.actorPosBefore !== ev.actorPosAfter && this.playerState && this.enemyState) {
       const spriteId = actorIsPlayer ? this.playerState.spriteId : this.enemyState.spriteId;
       const moveAfterX = this.tileCenterX(ev.actorPosAfter);
-      const isPhantomStep = actorIsPlayer && ev.move === 'backstep' && perks.includes('phantom_backstep');
+      const isPhantomStep =
+        actorIsPlayer && ev.move === 'backstep' && hasPerkEffect(perks, 'phantom_backstep');
       const isPeekabooRush = ev.move === 'peekaboo_step';
       const isAliShuffle = ev.move === 'ali_shuffle';
       const trailTint = isPhantomStep
@@ -592,7 +593,8 @@ export class RingCanvas {
     }
 
     if (ev.type === 'move_step') {
-      const isPhantomBack = actorIsPlayer && ev.move === 'backstep' && perks.includes('phantom_backstep');
+      const isPhantomBack =
+        actorIsPlayer && ev.move === 'backstep' && hasPerkEffect(perks, 'phantom_backstep');
       const isPeekabooRush = ev.move === 'peekaboo_step';
       this.spawnDust(prevActorX, this.floorY(), ev.move === 'step_in' ? -dir : dir, isPhantomBack || isPeekabooRush ? 10 : 6);
       if (isPhantomBack) {
@@ -1883,7 +1885,7 @@ export class RingCanvas {
       });
       this.spawnRing(x2, y2, 46, '#f5b82e');
     } else if (move === 'cross') {
-      const isRailgun = activePerks.includes('ap_railgun');
+      const isRailgun = hasPerkEffect(activePerks, 'ap_railgun');
       const beamEndX = isRailgun ? (dir > 0 ? this.width - 6 : 6) : x2;
       this.beams.push({
         x1,
@@ -1912,7 +1914,7 @@ export class RingCanvas {
       }
     } else if (move === 'upper') {
       // Close-range shotgun-glove smoke & concussive blast right out of the fist!
-      const isDragon = activePerks.includes('dragons_breath');
+      const isDragon = hasPerkEffect(activePerks, 'dragons_breath');
       this.spawnHandSmokeBurst(x1 + dir * 4, y1 - 4, dir, isDragon ? 1.25 : 1.0);
       this.spawnParticles(x1 + dir * 6, y1 - 4, dir, isDragon ? 16 : 10, '#f97316', 'spark');
       if (isDragon) {
@@ -1922,7 +1924,7 @@ export class RingCanvas {
         this.spawnParticles(x1 + dir * 12, y1 - 12, dir, 10, '#fef08a', 'spark');
       }
     } else if (move === 'hook') {
-      const isHammer = activePerks.includes('hammer_hook');
+      const isHammer = hasPerkEffect(activePerks, 'hammer_hook');
       [-5, 0, 5].forEach((offY, idx) => {
         this.beams.push({
           x1,

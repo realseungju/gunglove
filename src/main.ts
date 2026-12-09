@@ -503,8 +503,11 @@ class GungloveApp {
       if (ev.bonusTags.some((t) => t.startsWith('표식'))) {
         simEnemy.markStacks = Math.min(2, simEnemy.markStacks + 1);
       }
-      if (ev.bonusTags.some((t) => t.includes('원-투'))) simEnemy.markStacks = 0;
+      if (ev.bonusTags.some((t) => t.includes('원-투'))) {
+        simEnemy.markStacks = hasPerk(this.state.perks, 'quick_ricochet') ? 1 : 0;
+      }
       if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
+      if (ev.deadshotAimAfter !== undefined) simEnemy.deadshotAim = ev.deadshotAimAfter;
     } else {
       simEnemy.pos = ev.actorPosAfter;
       simEnemy.hp = ev.actorHpAfter;
@@ -521,6 +524,7 @@ class GungloveApp {
       }
       if (ev.bonusTags.some((t) => t.includes('원-투'))) simPlayer.markStacks = 0;
       if (ev.iaidoChargeAfter !== undefined) simEnemy.iaidoCharge = ev.iaidoChargeAfter;
+      if (ev.deadshotAimAfter !== undefined) simEnemy.deadshotAim = ev.deadshotAimAfter;
       if (ev.type === 'phase_shift') simEnemy.enraged = true;
     }
   }
@@ -612,6 +616,9 @@ class GungloveApp {
     await this.sleep(260);
 
     const simPlayer = cloneFighter(turnPrePlayer);
+    if (hasPerk(this.state.perks, 'iron_gloves')) {
+      simPlayer.shield = Math.min(2, simPlayer.shield + 1);
+    }
     const simEnemy = cloneFighter(turnPreEnemy);
     let turnEvades = 0;
     let turnShieldBreaks = 0;
@@ -656,7 +663,7 @@ class GungloveApp {
             ev.actor === 'player' &&
             ev.move === 'cross' &&
             targetMarked &&
-            this.state.perks.includes('quick_draw');
+            hasPerk(this.state.perks, 'quick_draw');
           await this.sleep(isQuickDraw ? 120 : targetMarked && ev.move === 'cross' ? 250 : 210);
         } else {
           this.ringCanvas?.playWindup(ev.actor, ev.move, targetMarked);
@@ -945,7 +952,9 @@ class GungloveApp {
         this.state.logLine =
           this.state.leagueId === 'legends'
             ? `전설 복싱 리그 제패! 🏆 +${reward.earned} PT 획득!`
-            : `리그 1 제패! 🏆 +${reward.earned} PT 획득! 체육관에서 기술을 강화해 보세요!`;
+            : this.state.leagueId === 'western'
+              ? `서부 & 느와르 리그 제패! 🏆 +${reward.earned} PT 획득! 전설 리그에 도전해 보세요!`
+              : `리그 1 제패! 🏆 +${reward.earned} PT 획득! 체육관에서 기술을 강화해 보세요!`;
         sfx.playVictoryFanfare();
         await adService.maybeShowInterstitial(this.state.completedRuns);
       } else {

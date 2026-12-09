@@ -971,7 +971,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     const snipeHit = resAim.events.find((e) => e.move === 'deadeye_snipe');
     expect(snipeHit?.type).toBe('attack_hit');
-    expect(snipeHit?.damage).toBe(6); // 4 base + 2 (1 aim stack)
+    expect(snipeHit?.damage).toBe(5); // 3 base + 2 (1 aim stack)
     expect(snipeHit?.bonusTags).toContain('락온 위빙 불가!');
     expect(resAim.enemy.deadshotAim).toBe(1); // B3 laser_aim persisted!
 
@@ -1035,10 +1035,28 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     const cornerRic = resRicBlank.events.find((e) => e.move === 'ricochet_shot');
     const blankRoul = resRicBlank.events.find((e) => e.move === 'russian_roulette');
-    expect(cornerRic?.damage).toBe(4); // 2 base + 2 corner bounce!
+    expect(cornerRic?.damage).toBe(5); // 3 base + 2 corner bounce!
     expect(cornerRic?.bonusTags).toContain('벽면 도탄 +2·관통!');
     expect(blankRoul?.type).toBe('attack_whiff');
     expect(blankRoul?.bonusTags).toContain('찰칵! 공포탄!');
+
+    // 6. Regression: slip_ready & slip_whiff preserve targetAmmoAfter (never overwrite opponent's HUD ammo!)
+    const pSlip = createPlayer();
+    const eSlip = createEnemy(ENEMIES[0]);
+    pSlip.ammo = 1;
+    eSlip.ammo = 4;
+    const resSlipAmmo = resolveExchange(
+      pSlip,
+      eSlip,
+      ['slip', 'backstep', 'backstep'],
+      ['guard', 'backstep', 'backstep'],
+    );
+    const slipReadyEv = resSlipAmmo.events.find((e) => e.type === 'slip_ready');
+    const slipWhiffEv = resSlipAmmo.events.find((e) => e.type === 'slip_whiff');
+    expect(slipReadyEv?.actorAmmoAfter).toBe(1);
+    expect(slipReadyEv?.targetAmmoAfter).toBe(4);
+    expect(slipWhiffEv?.actorAmmoAfter).toBe(1);
+    expect(slipWhiffEv?.targetAmmoAfter).toBe(4);
 
     // rng = 0.8 (>= 0.5 -> roulette live round!)
     const resRicLive = resolveExchange(
