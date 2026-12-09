@@ -898,6 +898,64 @@ body {
   flex-shrink: 0;
 }
 
+.move-badges {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.spd-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  background: #140e16;
+  border: 1px solid #35283a;
+  white-space: nowrap;
+}
+
+.spd-4 {
+  color: #34d399;
+}
+
+.spd-3 {
+  color: #38bdf8;
+}
+
+.spd-2 {
+  color: #c084fc;
+}
+
+.spd-1 {
+  color: #fb923c;
+}
+
+.spd-pill.spd-4,
+.spd-chip.spd-4 {
+  border-color: #166534;
+}
+
+.spd-pill.spd-3,
+.spd-chip.spd-3 {
+  border-color: #075985;
+}
+
+.spd-pill.spd-2,
+.spd-chip.spd-2 {
+  border-color: #6b21a8;
+}
+
+.spd-pill.spd-1,
+.spd-chip.spd-1 {
+  border-color: #9a3412;
+}
+
+.spd-boost {
+  color: #fef08a !important;
+  border-color: #f5b82e !important;
+  background: #332212 !important;
+}
+
 .move-cost.gain {
   color: var(--green);
 }
