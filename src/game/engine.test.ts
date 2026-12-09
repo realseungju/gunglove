@@ -38,6 +38,7 @@ import {
   getPlayerAttackAccuracy,
   purchaseGymUpgrade,
   resetGymUpgrades,
+  resolveActiveRelics,
 } from './meta';
 
 describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
@@ -1453,5 +1454,13 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(aegisHook?.bonusTags).toContain('🟣 시스템 과부하(2턴 +2뎀)!');
     expect(resOmegaAegis.enemy.omegaOverloadTurns).toBe(1); // 2 set on beat 0, decremented by 1 at end of turn -> 1 left!
     expect(resOmegaAegis.enemy.omegaProtocol).toBe('assault');
+
+    // 6. Gym Relic equip/swap regression: swapping or unequipping NEVER leaves 2 relics stuck equipped!
+    expect(resolveActiveRelics('relic_king', [])).toEqual(['relic_king']);
+    expect(resolveActiveRelics('relic_ricochet', [])).toEqual(['relic_ricochet']);
+    expect(resolveActiveRelics(null, [])).toEqual([]);
+    // Carry-over run deduplicates if equipped relic matches an absorbed league relic
+    expect(resolveActiveRelics('relic_king', ['relic_king'])).toEqual(['relic_king']);
+    expect(resolveActiveRelics('relic_ricochet', ['relic_king'])).toEqual(['relic_ricochet', 'relic_king']);
   });
 });

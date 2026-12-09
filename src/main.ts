@@ -37,6 +37,7 @@ import {
   loadGymMeta,
   purchaseGymUpgrade,
   resetGymUpgrades,
+  resolveActiveRelics,
   saveGymMeta,
 } from './game/meta';
 import {
@@ -100,11 +101,13 @@ interface GameSession {
   playerPlan: MoveId[];
   perks: PerkId[];
   relics: RelicId[];
+  runAbsorbedRelics: RelicId[];
   perkChoices: PerkId[];
   cornerChoice: CornermanChoice;
   inspectedEnemyBeat: number | null;
   inspectedPerk: PerkId | null;
   inspectedRelic: RelicId | null;
+  gymPopupRelic: RelicId | null;
   luckyJackpotText: string | null;
   roundHighlights: HighlightClip[];
   tournamentHighlights: HighlightClip[];
@@ -269,7 +272,8 @@ class GungloveApp {
 
   private createFreshRun(completedRuns: number, leagueId: LeagueId = 'arena'): GameSession {
     const perks: PerkId[] = [];
-    const relics: RelicId[] = this.meta.equippedRelic ? [this.meta.equippedRelic] : [];
+    const runAbsorbedRelics: RelicId[] = [];
+    const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
     const player = createPlayer(perks);
     const enemyArch = LEAGUES[leagueId].enemies[0];
     const enemy = createEnemy(enemyArch);
@@ -287,11 +291,13 @@ class GungloveApp {
       playerPlan: [],
       perks,
       relics,
+      runAbsorbedRelics,
       perkChoices: [],
       cornerChoice: 'heal',
       inspectedEnemyBeat: null,
       inspectedPerk: null,
       inspectedRelic: null,
+      gymPopupRelic: null,
       luckyJackpotText: null,
       roundHighlights: [],
       tournamentHighlights: [],
@@ -1040,9 +1046,10 @@ class GungloveApp {
         this.meta = reward.nextMeta;
         saveGymMeta(this.meta);
         const leagueRelic = getRelicForLeague(this.state.leagueId);
-        if (!this.state.relics.includes(leagueRelic)) {
-          this.state.relics = [...this.state.relics, leagueRelic];
-        }
+        this.state.relics = resolveActiveRelics(
+          this.meta.equippedRelic,
+          this.state.runAbsorbedRelics,
+        );
         this.state.lastClearReward = {
           earned: reward.earned,
           isFirstClear: reward.isFirstClear,
@@ -1219,7 +1226,11 @@ class GungloveApp {
 
     if (carryOverPerks) {
       const perks = [...this.state.perks];
-      const relics = [...this.state.relics];
+      const clearedRelic = getRelicForLeague(this.state.leagueId);
+      const runAbsorbedRelics = this.state.runAbsorbedRelics.includes(clearedRelic)
+        ? [...this.state.runAbsorbedRelics]
+        : [...this.state.runAbsorbedRelics, clearedRelic];
+      const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
       const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
       const arch = LEAGUES[leagueId].enemies[0];
       const player = {
@@ -1239,6 +1250,7 @@ class GungloveApp {
         enemyPlan: planEnemyBeats(arch, enemy, player, 1, Math.random, enemyScout),
         perks,
         relics,
+        runAbsorbedRelics,
         tournamentHighlights: [...this.state.tournamentHighlights],
         stats: { ...this.state.stats },
       };
@@ -2227,13 +2239,13 @@ class GungloveApp {
               <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
               <span class="gym-clear-meta">총 클리어 ${Object.values(this.meta.clearsByLeague).reduce((a, b) => a + b, 0)}회 · 유물 ${this.meta.unlockedRelics.length}/6</span>
             </div>
-            <p class="modal-sub">각 리그 5R 보스 격파 시 포인트(+3~+10 PT) & 보스 유물 해금! (유물 1종 기본 장착 가능)</p>
+            <p class="modal-sub">각 리그 5R 보스 격파 시 포인트(+3~+10 PT) & 보스 유물 해금! 유물을 눌러 효과 확인 및 1종 장착</p>
             <div class="relic-selector-row">
               ${RELIC_ORDER.map((rid) => {
                 const r = RELICS[rid];
                 const unlocked = this.meta.unlockedRelics.includes(rid);
                 const eq = this.meta.equippedRelic === rid;
-                return `<button type="button" class="relic-pick-btn ${eq ? 'equipped' : ''}" data-equip-relic="${rid}" ${unlocked ? '' : 'disabled'} title="${r.name}: ${r.desc}">${r.icon} ${unlocked ? r.name.slice(0, 5) : '잠김'}</button>`;
+                return `<button type="button" class="relic-pick-btn ${eq ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-inspect-gym-relic="${rid}" style="${eq ? `border-color:${r.accent}` : ''}">${r.icon} ${unlocked ? r.name.slice(0, 5) : '🔒잠김'}${eq ? '✓' : ''}</button>`;
               }).join('')}
             </div>
             <div class="gym-tools-row">
@@ -2247,6 +2259,41 @@ class GungloveApp {
             <div class="gym-list">${rowsHtml}</div>
             <button class="primary-btn" id="btn-close-gym">링으로 돌아가기</button>
           </div>
+          ${
+            s.gymPopupRelic
+              ? (() => {
+                  const r = RELICS[s.gymPopupRelic];
+                  const unlocked = this.meta.unlockedRelics.includes(r.id);
+                  const eq = this.meta.equippedRelic === r.id;
+                  const lgIdx = LEAGUE_ORDER.indexOf(r.leagueId) + 1;
+                  const lgName = LEAGUES[r.leagueId].name;
+                  return `
+                    <div class="relic-popup-backdrop" id="relic-popup-backdrop">
+                      <div class="relic-popup-card" style="border-color:${r.accent}">
+                        <div class="relic-popup-head">
+                          <span class="relic-popup-icon">${r.icon}</span>
+                          <div class="relic-popup-title-wrap">
+                            <div class="relic-popup-name" style="color:${r.accent}">${r.name}</div>
+                            <div class="relic-popup-source">획득처: ${lgIdx}. ${lgName} (${r.bossName})</div>
+                          </div>
+                          <span class="relic-status-pill ${eq ? 'is-eq' : unlocked ? 'is-open' : 'is-lock'}">${eq ? '장착 중' : unlocked ? '해금됨' : '미해금'}</span>
+                        </div>
+                        <div class="relic-popup-desc">${r.desc}</div>
+                        <div class="relic-popup-note">※ 트레이닝 체육관에서는 보스 유물 1종만 기본 장착할 수 있습니다. (다른 유물 장착 시 기존 유물 자동 교체)</div>
+                        <div class="relic-popup-actions">
+                          ${
+                            unlocked
+                              ? `<button type="button" class="fight-btn" id="btn-relic-toggle-equip" data-relic-id="${r.id}">${eq ? '장착 해제' : '⚡ 이 유물 장착'}</button>`
+                              : `<button type="button" class="clear-btn" disabled>🔒 ${r.bossName} 격파 시 해금</button>`
+                          }
+                          <button type="button" class="clear-btn" id="btn-relic-popup-close">닫기</button>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                })()
+              : ''
+          }
         </div>
       `;
 
@@ -2263,19 +2310,38 @@ class GungloveApp {
           }
         });
       });
-      slot.querySelectorAll<HTMLButtonElement>('[data-equip-relic]').forEach((btn) => {
+      slot.querySelectorAll<HTMLButtonElement>('[data-inspect-gym-relic]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          const rid = btn.dataset.equipRelic as RelicId;
-          if (!this.meta.unlockedRelics.includes(rid)) return;
+          sfx.unlock();
           sfx.playClick();
-          const nextEq = this.meta.equippedRelic === rid ? null : rid;
-          this.meta = { ...this.meta, equippedRelic: nextEq };
-          saveGymMeta(this.meta);
-          if (nextEq && !this.state.relics.includes(nextEq)) {
-            this.state.relics = [...this.state.relics, nextEq];
-          }
-          this.renderUI();
+          this.state.gymPopupRelic = btn.dataset.inspectGymRelic as RelicId;
+          this.renderModal();
         });
+      });
+      slot.querySelector('#relic-popup-backdrop')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+          sfx.playClick();
+          this.state.gymPopupRelic = null;
+          this.renderModal();
+        }
+      });
+      slot.querySelector('#btn-relic-popup-close')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.state.gymPopupRelic = null;
+        this.renderModal();
+      });
+      slot.querySelector<HTMLButtonElement>('#btn-relic-toggle-equip')?.addEventListener('click', (e) => {
+        const rid = (e.currentTarget as HTMLButtonElement).dataset.relicId as RelicId;
+        if (!this.meta.unlockedRelics.includes(rid)) return;
+        sfx.playClick();
+        const nextEq = this.meta.equippedRelic === rid ? null : rid;
+        this.meta = { ...this.meta, equippedRelic: nextEq };
+        saveGymMeta(this.meta);
+        this.state.relics = resolveActiveRelics(nextEq, this.state.runAbsorbedRelics);
+        if (this.state.inspectedRelic && !this.state.relics.includes(this.state.inspectedRelic)) {
+          this.state.inspectedRelic = null;
+        }
+        this.renderUI();
       });
       slot.querySelector('#btn-gym-pure')?.addEventListener('click', () => {
         sfx.playClick();
@@ -2291,6 +2357,7 @@ class GungloveApp {
       });
       slot.querySelector('#btn-close-gym')?.addEventListener('click', () => {
         sfx.playClick();
+        this.state.gymPopupRelic = null;
         this.state.showGym = false;
         this.renderUI();
       });

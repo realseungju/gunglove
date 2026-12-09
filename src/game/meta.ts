@@ -194,6 +194,22 @@ export function resetGymUpgrades(meta: GymMetaState): GymMetaState {
 }
 
 /**
+ * Computes active run relics cleanly so swapping or unequipping the Gym relic
+ * NEVER leaves the previously equipped relic stuck alongside the new one.
+ */
+export function resolveActiveRelics(
+  equippedRelic: RelicId | null,
+  runAbsorbedRelics: RelicId[] = [],
+): RelicId[] {
+  const result: RelicId[] = [];
+  if (equippedRelic) result.push(equippedRelic);
+  for (const rid of runAbsorbedRelics) {
+    if (!result.includes(rid)) result.push(rid);
+  }
+  return result;
+}
+
+/**
  * Awards Champion Points exclusively upon clearing a 5-stage league boss.
  * - Arena (R5): +3 PT (+2 PT first-clear bonus = 5 PT)
  * - Legends (L5): +5 PT (+3 PT first-clear bonus = 8 PT)
