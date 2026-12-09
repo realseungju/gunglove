@@ -28,6 +28,7 @@ import {
   ALL_GYM_SKILLS,
   awardLeagueClearPoints,
   canUpgradeSkill,
+  clearGymMeta,
   getEffectiveGymLevels,
   getPlayerAttackAccuracy,
   getTotalSpentPoints,
@@ -108,6 +109,7 @@ interface GameSession {
   inspectedPerk: PerkId | null;
   inspectedRelic: RelicId | null;
   gymPopupRelic: RelicId | null;
+  confirmWipeSave: boolean;
   luckyJackpotText: string | null;
   roundHighlights: HighlightClip[];
   tournamentHighlights: HighlightClip[];
@@ -298,6 +300,7 @@ class GungloveApp {
       inspectedPerk: null,
       inspectedRelic: null,
       gymPopupRelic: null,
+      confirmWipeSave: false,
       luckyJackpotText: null,
       roundHighlights: [],
       tournamentHighlights: [],
@@ -2253,7 +2256,10 @@ class GungloveApp {
                 순정 모드(Lv0): ${this.meta.pureMode ? 'ON' : 'OFF'}
               </button>
               <button type="button" class="icon-btn" id="btn-gym-reset" ${spent > 0 ? '' : 'disabled'}>
-                무료 초기화 (+${spent} PT)
+                스킬 초기화 (+${spent} PT)
+              </button>
+              <button type="button" class="icon-btn wipe-btn ${s.confirmWipeSave ? 'armed' : ''}" id="btn-gym-wipe">
+                ${s.confirmWipeSave ? '⚠ 정말 초기화?' : '🗑 세이브 초기화'}
               </button>
             </div>
             <div class="gym-list">${rowsHtml}</div>
@@ -2351,13 +2357,30 @@ class GungloveApp {
       });
       slot.querySelector('#btn-gym-reset')?.addEventListener('click', () => {
         sfx.playClick();
+        this.state.confirmWipeSave = false;
         this.meta = resetGymUpgrades(this.meta);
         saveGymMeta(this.meta);
+        this.renderUI();
+      });
+      slot.querySelector('#btn-gym-wipe')?.addEventListener('click', () => {
+        sfx.unlock();
+        sfx.playClick();
+        if (!this.state.confirmWipeSave) {
+          this.state.confirmWipeSave = true;
+          this.renderModal();
+          return;
+        }
+        this.meta = clearGymMeta();
+        this.state = this.createFreshRun(0, 'arena');
+        this.state.logLine = '🗑 세이브 초기화 완료! 포인트·강화·유물이 모두 처음 상태로 돌아갔습니다.';
+        this.ringCanvas?.clearRoundFloor();
+        this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
         this.renderUI();
       });
       slot.querySelector('#btn-close-gym')?.addEventListener('click', () => {
         sfx.playClick();
         this.state.gymPopupRelic = null;
+        this.state.confirmWipeSave = false;
         this.state.showGym = false;
         this.renderUI();
       });

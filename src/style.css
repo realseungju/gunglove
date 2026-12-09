@@ -1783,3 +1783,15 @@ body {
   padding: 8px 6px;
   font-size: 11px;
 }
+
+.icon-btn.wipe-btn {
+  border-color: #7f1d1d;
+  color: #fca5a5;
+}
+
+.icon-btn.wipe-btn.armed {
+  background: #dc2626;
+  border-color: #fef08a;
+  color: #ffffff;
+  font-weight: 900;
+}

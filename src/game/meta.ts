@@ -413,3 +413,14 @@ export function saveGymMeta(meta: GymMetaState): void {
     // Ignore storage quota/privacy mode errors
   }
 }
+
+export function clearGymMeta(): GymMetaState {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(GYM_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return createDefaultGymMeta();
+}
