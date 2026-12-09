@@ -33,7 +33,7 @@ export const ENEMIES: EnemyArchetype[] = [
     id: 'rookie',
     name: '리키 "루키"',
     title: 'R1 · 스트리트 건복서',
-    maxHp: 14,
+    maxHp: 16,
     maxAmmo: 4,
     styleTip: '가드 실드는 훅으로 파쇄! 1공개·1힌트·1???를 읽으며 위빙 카운터 연습!',
     passiveDesc: '지속 실드 기본 교본 (가드 방치 금지 · 훅으로 일괄 파쇄)',
@@ -54,7 +54,7 @@ export const ENEMIES: EnemyArchetype[] = [
     id: 'spartan',
     name: '레오니다스',
     title: 'R2 · 스파르타 창방패 전사',
-    maxHp: 18,
+    maxHp: 20,
     maxAmmo: 4,
     styleTip: '방패 진격은 지속 반사실드 +2! 방치하면 계속 반사되니 훅으로 즉시 파쇄!',
     passiveDesc: '호플론 지속 반사실드: 실드 유지 중 피격 -2·반사 1·넉백 버팀 (훅 일괄 파쇄) · 페인트 20%',
@@ -76,7 +76,7 @@ export const ENEMIES: EnemyArchetype[] = [
     id: 'samurai',
     name: '쿠로가네',
     title: 'R3 · 발도술 사무라이 (중간보스)',
-    maxHp: 20,
+    maxHp: 22,
     maxAmmo: 4,
     styleTip: '발도 준비 때 타격 시 기 해제(훅은 파쇄 +2·적-1탄)! 페인트 발도 주의!',
     passiveDesc: '발도 축적(최대 3중첩): 준비 중 -2 · 피격 시 해제(훅 파쇄 보너스) · 페인트 25%',
@@ -95,7 +95,7 @@ export const ENEMIES: EnemyArchetype[] = [
     id: 'philosopher',
     name: '디오게네스',
     title: 'R4 · 맨손 격투 철학자',
-    maxHp: 22,
+    maxHp: 24,
     maxAmmo: 4,
     styleTip: '같은 기술 반복 금지! 흘리기·가드 변속과 페인트(30%)를 읽어 뚫으세요',
     passiveDesc: '변증법 학습(Lv1 -1 / Lv2 -2+반격, 카운터 무시) · 흘리기 반격 · 페인트 30%',
@@ -117,10 +117,10 @@ export const ENEMIES: EnemyArchetype[] = [
     id: 'king',
     name: '매그넘 킹',
     title: 'FINAL · 지하 격투장 챔피언',
-    maxHp: 26,
+    maxHp: 28,
     maxAmmo: 5,
-    styleTip: '철벽 실드 + 위빙 트랩 + 페인트 35%! HP 50%↓ 2페이즈 각성 주의',
-    passiveDesc: '챔피언 각성(HP 50%↓ +1·풀탄·매그넘 러시) · 실드·위빙 혼용 · 페인트 35%',
+    styleTip: '2페이즈 각성 시 위빙 불가 3연속 매그넘 난사! 파고들어 선공 콤보로 중단시키세요!',
+    passiveDesc: '챔피언 각성(HP 50%↓ +1·풀탄·위빙 불가 3연속 탄막 난사) · 페인트 35%',
     hideOneBeat: true,
     feintChance: 0.35,
     patterns: [
@@ -564,6 +564,23 @@ export function planEnemyBeats(
 
     if (scoutState) scoutState.lastPatternKey = moves.join(',');
     return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
+  }
+
+  // Special Magnum King Phase 2 signature: 3-beat Unslippable Barrage turn!
+  // Fires guaranteed on the first turn after awakening, then repeats every 2 turns (fully telegraphed alarm!)
+  if (archetype.id === 'king' && enemy.enraged) {
+    const lastBarrage = scoutState?.lastBarrageTurn;
+    if (lastBarrage === undefined || turnNumber - lastBarrage >= 2) {
+      if (scoutState) {
+        scoutState.lastBarrageTurn = turnNumber;
+        scoutState.lastPatternKey = 'magnum_barrage,magnum_barrage,magnum_barrage';
+      }
+      return [
+        { move: 'magnum_barrage', hidden: false, scouted: false },
+        { move: 'magnum_barrage', hidden: false, scouted: false },
+        { move: 'magnum_barrage', hidden: false, scouted: false },
+      ];
+    }
   }
 
   // Standard & Phase 2 patterns (Magnum King & Muhammad Alian)

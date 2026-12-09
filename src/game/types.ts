@@ -38,8 +38,9 @@ export type MoveId =
   | 'palm_strike'
   | 'flow_step'
   | 'dialectic_flurry'
-  // Champion Phase 2 move
+  // Champion Phase 2 moves
   | 'magnum_rush'
+  | 'magnum_barrage'
   // Boxing Legends unique moves
   | 'shoulder_roll'
   | 'pull_counter'
@@ -102,6 +103,8 @@ export interface MoveDef {
   knockback: number;
   guardBreak?: boolean;
   guardPierce?: boolean;
+  unslippable?: boolean; // Bullet storm: ignores Slip / Phantom Backstep completely!
+  interruptible?: boolean; // Cancelled if actor is hit earlier on the same beat!
   marksTarget?: boolean;
   requiresIaido?: boolean;
   executeThreshold?: number; // e.g. 0.20 => instant execution KO if target HP < 20% maxHp!
@@ -169,6 +172,7 @@ export interface EnemyScoutState {
   bonusReveals: number;
   lastPatternKey?: string;
   recentPlayerMoves: MoveId[];
+  lastBarrageTurn?: number;
 }
 
 export type BeatEventType =
@@ -178,6 +182,7 @@ export type BeatEventType =
   | 'slip_whiff'
   | 'iaido_charge'
   | 'iaido_broken'
+  | 'barrage_broken'
   | 'attack_hit'
   | 'attack_whiff'
   | 'attack_dodged'

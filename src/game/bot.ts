@@ -149,7 +149,19 @@ function chooseBotPlan(
 
     let prefs: MoveId[];
 
-    if (
+    if (eMove === 'magnum_barrage') {
+      // Unslippable bullet storm! NEVER slip or flee — rush in and interrupt with speed >= 2 attacks!
+      prefs =
+        simDist <= 2
+          ? prevMove === 'jab'
+            ? ['hook', 'upper', 'jab', 'step_in']
+            : ['jab', 'hook', 'step_in']
+          : simDist === 3
+            ? prevMove === 'jab'
+              ? ['upper', 'jab', 'step_in']
+              : ['jab', 'step_in']
+            : ['step_in', 'jab'];
+    } else if (
       simEnemyShield > 0 &&
       eMove !== 'flow_step' &&
       eMove !== 'peekaboo_slip' &&

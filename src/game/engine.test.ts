@@ -768,4 +768,46 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(resGraze.player.counterReady).toBe(false);
     expect(grazeEv?.targetAmmoAfter).toBe(0); // No +2 ammo reload!
   });
+
+  it('Magnum King Phase-2 triggers 3-beat Unslippable Barrage that pierces Slip and is interrupted by faster strikes', () => {
+    const p = createPlayer();
+    const kingArch = ENEMIES[4];
+    const king = createEnemy(kingArch);
+    king.enraged = true;
+    const scout = createEnemyScoutState();
+
+    // First turn after Phase 2 awakening guarantees 3 visible magnum_barrage beats!
+    const barragePlan = planEnemyBeats(kingArch, king, p, 4, () => 0.5, scout);
+    expect(barragePlan.map((b) => b.move)).toEqual([
+      'magnum_barrage',
+      'magnum_barrage',
+      'magnum_barrage',
+    ]);
+    expect(barragePlan.every((b) => !b.hidden)).toBe(true);
+
+    // Beat 1: Slip CANNOT dodge magnum_barrage (pierces for full 4 dmg: 3 + 1 enraged!)
+    // Beat 2: Jab (speed 3) hits FIRST and cancels Beat 2 magnum_barrage (barrage_broken + exposed)!
+    // Beat 3: Hook (speed 3↑ after Jab!) hits FIRST and cancels Beat 3 magnum_barrage!
+    p.pos = 2;
+    king.pos = 4; // dist = 2
+    const res = resolveExchange(
+      p,
+      king,
+      ['slip', 'jab', 'hook'],
+      ['magnum_barrage', 'magnum_barrage', 'magnum_barrage'],
+      [],
+      undefined,
+      () => 0.05, // Even best Slip RNG cannot dodge unslippable barrage!
+    );
+
+    const b1Barrage = res.events.find((e) => e.beatIndex === 0 && e.actor === 'enemy');
+    expect(b1Barrage?.type).toBe('attack_hit');
+    expect(b1Barrage?.damage).toBe(4); // 3 base + 1 enraged, zero graze!
+    expect(b1Barrage?.bonusTags).toContain('위빙 불가 탄막!');
+
+    const b2Broken = res.events.find((e) => e.beatIndex === 1 && e.type === 'barrage_broken');
+    const b3Broken = res.events.find((e) => e.beatIndex === 2 && e.type === 'barrage_broken');
+    expect(b2Broken).toBeDefined();
+    expect(b3Broken).toBeDefined();
+  });
 });

@@ -362,6 +362,29 @@ export const MOVES: Record<MoveId, MoveDef> = {
     accent: '#f5b82e',
     desc: '각성 필살기 · 전진 후 1~3칸 · 피해 5 · 넉백 2!',
   },
+  magnum_barrage: {
+    id: 'magnum_barrage',
+    name: '매그넘 난사',
+    gunLabel: '위빙 불가 탄막',
+    shortLabel: '매그넘 난사',
+    kind: 'attack',
+    ammoCost: 0,
+    ammoGain: 0,
+    speed: 2,
+    minRange: 1,
+    maxRange: 5,
+    damage: 3, // +1 enraged = 4 dmg per beat
+    advanceBefore: 0,
+    recoilAfter: 0,
+    knockback: 0,
+    unslippable: true,
+    interruptible: true,
+    cutInText: 'NO DODGING THE KING!!',
+    cutInColor: '#ef4444',
+    playerSelectable: false,
+    accent: '#ef4444',
+    desc: '위빙 불가 탄막 · 1~5칸 · 피해 3(각성 4) · 선공 타격으로 난사 중단(+빈틈)!',
+  },
 
   // === BOXING LEGENDS UNIQUE MOVES ===
   shoulder_roll: {

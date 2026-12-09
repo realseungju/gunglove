@@ -154,7 +154,7 @@ function shortRoundTip(arch: EnemyArchetype): string {
     case 'philosopher':
       return 'R4 디오게네스 · 기술 섞기 & 위빙 카운터 · 페인트 30% 주의';
     case 'king':
-      return 'FINAL 매그넘 킹 · 지속 실드·위빙 혼용 · HP 50%↓ 2페이즈 각성';
+      return 'FINAL 매그넘 킹 · 2페이즈 위빙 불가 3연속 탄막 → 파고들어 선공 콤보로 중단!';
     case 'floyd':
       return 'L2-1 머니 쉘 · 숄더 롤=직선 흘리기+실드 · 훅으로 실드 파쇄!';
     case 'pacman':
@@ -692,7 +692,10 @@ class GungloveApp {
             ? 'hit'
             : ev.type === 'attack_dodged'
               ? 'dodge'
-              : ev.type === 'attack_whiff' || ev.type === 'no_ammo' || ev.type === 'iaido_broken'
+              : ev.type === 'attack_whiff' ||
+                  ev.type === 'no_ammo' ||
+                  ev.type === 'iaido_broken' ||
+                  ev.type === 'barrage_broken'
                 ? 'whiff'
                 : 'done';
       }
@@ -1088,8 +1091,8 @@ class GungloveApp {
     }
     if (e.spriteId === 'king') {
       return e.enraged
-        ? `${shieldPrefix}⚡ 2페이즈(+1) · 파악 ${seen}종`
-        : `${shieldPrefix}HP50%↓ 각성 · 파악 ${seen}종`;
+        ? `${shieldPrefix}🔥 각성(+1·위빙불가 탄막→선공중단!) · 파악 ${seen}종`
+        : `${shieldPrefix}HP50%↓ 3연속 탄막 각성 · 파악 ${seen}종`;
     }
     if (e.spriteId === 'spartan') {
       return `${shieldPrefix}지속 반사실드(훅 파쇄) · 파악 ${seen}종`;
@@ -1323,12 +1326,13 @@ class GungloveApp {
               : beat.scouted
                 ? ' · 간파'
                 : '';
+            const barrageCls = shownMove === 'magnum_barrage' ? 'barrage-beat' : '';
             return `
-              <button type="button" class="beat-slot clickable ${active} ${inspected} ${feintCls}" data-enemy-beat="${idx}">
+              <button type="button" class="beat-slot clickable ${active} ${inspected} ${feintCls} ${barrageCls}" data-enemy-beat="${idx}">
                 <span class="beat-num">B${idx + 1}</span>
                 <span class="beat-speed bolts spd-${def.speed}">${speedBolts(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
                 <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
-                <span class="beat-sub">${def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
+                <span class="beat-sub">${def.unslippable ? '위빙불가·선공중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
               </button>
             `;
           })
@@ -1375,7 +1379,7 @@ class GungloveApp {
               )
             : [];
         const pills = combos
-          .map((c) => `<span class="combo-pill ${c.includes('주의') || c.includes('피로') ? 'warn' : ''}">${c}</span>`)
+          .map((c) => `<span class="combo-pill ${c.includes('주의') || c.includes('피로') || c.includes('불가') ? 'warn' : ''}">${c}</span>`)
           .join('');
         logEl.innerHTML = `
           <span class="log-text">${s.logLine}</span>

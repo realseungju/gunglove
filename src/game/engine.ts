@@ -270,6 +270,7 @@ export function resolveExchange(
     if (winner) break;
 
     let playerBacksteppedMoved = false;
+    const beatHitReceived: Record<Side, boolean> = { player: false, enemy: false };
 
     // Reset per-beat active flags (NOTE: iaidoCharge & adaptedMoves & enraged persist!)
     player.guarding = false;
@@ -338,6 +339,34 @@ export function resolveExchange(
           targetAmmoAfter: target.ammo,
           iaidoChargeAfter: 0,
           summary: `${actor.name} 발도가 풀려 헛동작! (빈틈 노출)`,
+        });
+        continue;
+      }
+
+      // 1b. Check interruptible barrage (e.g. Magnum King Barrage cancelled if hit earlier this beat!)
+      if (stats.interruptible && beatHitReceived[actor.side]) {
+        actor.exposed = true;
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'barrage_broken',
+          damage: 0,
+          bonusTags: ['난사 중단!', '빈틈'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          actorShieldAfter: actor.shield,
+          targetShieldAfter: target.shield,
+          summary: `${actor.name} 선공 피격으로 매그넘 난사 중단! (빈틈 노출)`,
         });
         continue;
       }
@@ -744,6 +773,7 @@ export function resolveExchange(
       // Case B0: Perk Phantom Backstep (6-A) — stepping back to enemy's max-range edge evades via afterimage!
       if (
         !isPlayer &&
+        !stats.unslippable &&
         target.side === 'player' &&
         playerPerks.includes('phantom_backstep') &&
         playerBacksteppedMoved &&
@@ -850,61 +880,68 @@ export function resolveExchange(
       }
 
       // Case B1: Target is slipping -> DODGED (+2 ammo & Counter) OR GRAZE on failed standard Slip!
+      // Unslippable attacks (e.g. Magnum King Barrage) pierce Slip completely without dodging or grazing!
       let slipGrazed = false;
+      let piercedSlip = false;
       if (target.slipping) {
-        const isSignaturePerfectSlip = target.peekabooSlipping || target.lastMove === 'ali_shuffle';
-        const targetSlipUses = target.side === 'player' ? playerSlipUses : enemySlipUses;
-        const slipChance = isSignaturePerfectSlip
-          ? 1
-          : getSlipSuccessChance(
-              actorEffSpeed,
-              targetSlipUses,
-              playerPerks,
-              target.side === 'player',
-              effectiveGym,
-            );
-
-        if (isSignaturePerfectSlip || rng() < slipChance) {
-          applyRecoil();
-          // Slip grants Counter (+2 & pierce) +2 ammo WITHOUT double-dipping Exposed!
-          actor.lastHitMove = null;
-          actor.lastMove = move;
-          if (isPlayer) playerComboHits = 0;
+        if (stats.unslippable) {
           target.slipping = false;
-          target.counterReady = true;
-          target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
+          piercedSlip = true;
+        } else {
+          const isSignaturePerfectSlip = target.peekabooSlipping || target.lastMove === 'ali_shuffle';
+          const targetSlipUses = target.side === 'player' ? playerSlipUses : enemySlipUses;
+          const slipChance = isSignaturePerfectSlip
+            ? 1
+            : getSlipSuccessChance(
+                actorEffSpeed,
+                targetSlipUses,
+                playerPerks,
+                target.side === 'player',
+                effectiveGym,
+              );
 
-          const dodgeTags = ['SLIP +2탄!', '카운터 장전'];
-          if (target.side === 'player' && playerPerks.includes('counter_gloves')) {
-            target.hp = Math.min(target.maxHp, target.hp + 2);
-            dodgeTags.push('HP +2');
+          if (isSignaturePerfectSlip || rng() < slipChance) {
+            applyRecoil();
+            // Slip grants Counter (+2 & pierce) +2 ammo WITHOUT double-dipping Exposed!
+            actor.lastHitMove = null;
+            actor.lastMove = move;
+            if (isPlayer) playerComboHits = 0;
+            target.slipping = false;
+            target.counterReady = true;
+            target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
+
+            const dodgeTags = ['SLIP +2탄!', '카운터 장전'];
+            if (target.side === 'player' && playerPerks.includes('counter_gloves')) {
+              target.hp = Math.min(target.maxHp, target.hp + 2);
+              dodgeTags.push('HP +2');
+            }
+
+            events.push({
+              beatIndex,
+              actor: actor.side,
+              target: target.side,
+              move,
+              type: 'attack_dodged',
+              damage: 0,
+              bonusTags: dodgeTags,
+              actorPosBefore,
+              actorPosAfter: actor.pos,
+              targetPosBefore,
+              targetPosAfter: target.pos,
+              actorHpAfter: actor.hp,
+              targetHpAfter: target.hp,
+              actorAmmoAfter: actor.ammo,
+              targetAmmoAfter: target.ammo,
+              iaidoChargeAfter: actor.iaidoCharge,
+              summary: `${target.name} 위빙 회피 (+2탄)! ${actor.name} 헛격발 → 카운터!`,
+            });
+            continue;
           }
 
-          events.push({
-            beatIndex,
-            actor: actor.side,
-            target: target.side,
-            move,
-            type: 'attack_dodged',
-            damage: 0,
-            bonusTags: dodgeTags,
-            actorPosBefore,
-            actorPosAfter: actor.pos,
-            targetPosBefore,
-            targetPosAfter: target.pos,
-            actorHpAfter: actor.hp,
-            targetHpAfter: target.hp,
-            actorAmmoAfter: actor.ammo,
-            targetAmmoAfter: target.ammo,
-            iaidoChargeAfter: actor.iaidoCharge,
-            summary: `${target.name} 위빙 회피 (+2탄)! ${actor.name} 헛격발 → 카운터!`,
-          });
-          continue;
+          // Standard Slip failed -> GRAZE (half damage, no knockback/execution, no counter/ammo!)
+          target.slipping = false;
+          slipGrazed = true;
         }
-
-        // Standard Slip failed -> GRAZE (half damage, no knockback/execution, no counter/ammo!)
-        target.slipping = false;
-        slipGrazed = true;
       }
 
       // Case B2: Target is Philosopher `flow_step` -> Flexible Dodge + Soft 2-DMG Redirect!
@@ -1039,6 +1076,7 @@ export function resolveExchange(
       }
 
       // Case C: HIT! Calculate base + boss + synergy bonuses
+      beatHitReceived[target.side] = true;
       let damage = stats.damage;
       let knockback = stats.knockback;
       let pierceGuard = stats.guardPierce;
@@ -1046,6 +1084,12 @@ export function resolveExchange(
       const bonusTags: string[] = [];
       if (isFeintStep) {
         bonusTags.push('페인트 기습!');
+      }
+      if (piercedSlip) {
+        bonusTags.push('위빙 불가 탄막!');
+      }
+      if (isPlayer && MOVES[enemyPlan[beatIndex]]?.interruptible) {
+        bonusTags.push('난사 저지!');
       }
 
       // Samurai Iaido charge scaling!
@@ -1399,15 +1443,17 @@ export function resolveExchange(
         targetShieldAfter: target.shield,
         targetShieldReflectAfter: target.shieldReflect,
         iaidoChargeAfter: target.iaidoCharge,
-        cutInText: stats.cutInText,
+        cutInText: move === 'magnum_barrage' && beatIndex > 0 ? undefined : stats.cutInText,
         cutInColor: stats.cutInColor,
         isExecution: executed,
         wasFeint: isFeintStep,
         summary: executed
           ? `${actor.name} ${stats.shortLabel} 즉사 처형!! (-${damage} HP)`
-          : slipGrazed
-            ? `${target.name} 위빙 아슬아슬 스침! (-${damage} HP · 반격 실패)`
-            : `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
+          : piercedSlip
+            ? `${actor.name} 위빙 불가 탄막 직격! (-${damage} HP)`
+            : slipGrazed
+              ? `${target.name} 위빙 아슬아슬 스침! (-${damage} HP · 반격 실패)`
+              : `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
       });
 
       // Check target KO
@@ -1630,10 +1676,24 @@ export function detectPlannedCombos(
         : null;
     if (plan[i] === 'slip') {
       slipCount += 1;
-      if (shownMove && MOVES[shownMove].kind !== 'attack') {
+      if (shownMove && MOVES[shownMove].unslippable) {
+        tags.push(`B${i + 1} 위빙 불가! 선공 타격!`);
+      } else if (shownMove && MOVES[shownMove].kind !== 'attack') {
         tags.push(`B${i + 1} 헛위빙 주의!`);
       } else if (slipCount >= 2) {
         tags.push(`B${i + 1} 연속 위빙 피로 (-20%)`);
+      }
+    }
+    if (shownMove === 'magnum_barrage' && MOVES[plan[i]].kind === 'attack') {
+      const prevM = i > 0 ? plan[i - 1] : null;
+      const effSpd =
+        (plan[i] === 'upper' || plan[i] === 'hook') && prevM === 'jab'
+          ? 3
+          : plan[i] === 'cross' && perks.includes('quick_draw')
+            ? 3
+            : MOVES[plan[i]].speed;
+      if (effSpd >= 2 && !tags.includes('난사 선공 중단!')) {
+        tags.push('난사 선공 중단!');
       }
     }
     const enemyRaisesShield =

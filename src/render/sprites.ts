@@ -1359,6 +1359,15 @@ export function moveIconSvg(moveId: string, color: string): string {
           `<rect x="4" y="5" width="6" height="2" fill="#ffffff"/>` +
           `<rect x="2" y="7" width="6" height="2" fill="${color}"/>`,
       );
+    case 'magnum_barrage':
+      return s(
+        `<rect x="1" y="1" width="9" height="2" fill="${color}"/>` +
+          `<rect x="2" y="5" width="9" height="2" fill="#f5b82e"/>` +
+          `<rect x="1" y="9" width="9" height="2" fill="${color}"/>` +
+          `<rect x="9" y="1" width="2" height="2" fill="#ffffff"/>` +
+          `<rect x="10" y="5" width="2" height="2" fill="#ffffff"/>` +
+          `<rect x="9" y="9" width="2" height="2" fill="#ffffff"/>`,
+      );
     case 'magnum_rush':
       return s(
         `<rect x="1" y="2" width="10" height="3" fill="${color}"/>` +

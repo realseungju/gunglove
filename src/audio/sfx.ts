@@ -190,7 +190,7 @@ class SoundEngine {
       return;
     }
 
-    if (ev.type === 'iaido_broken') {
+    if (ev.type === 'iaido_broken' || ev.type === 'barrage_broken') {
       this.playShieldShatter(ctx);
       this.playWhiff(ctx);
       return;

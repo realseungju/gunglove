@@ -498,6 +498,16 @@ export class RingCanvas {
       return;
     }
 
+    if (ev.type === 'barrage_broken') {
+      if (actorIsPlayer) this.playerPose = 'hit';
+      else this.enemyPose = 'hit';
+      this.spawnParticles(actorX, chestY, -dir, 14, '#38bdf8', 'spark');
+      this.spawnRing(actorX, chestY, 44, '#38bdf8');
+      this.spawnBanner('BARRAGE INTERRUPTED!', '#38bdf8');
+      this.spawnPopup(actorX, chestY - 34, '난사 중단! 빈틈!', '#7dd3fc', 1.25);
+      return;
+    }
+
     if (ev.wasFeint) {
       this.spawnPopup(actorX, chestY - 46, 'FEINT!!', '#c084fc', 1.3);
     }
@@ -636,6 +646,7 @@ export class RingCanvas {
           : ev.move === 'hook' ||
               ev.move === 'dialectic_flurry' ||
               ev.move === 'magnum_rush' ||
+              ev.move === 'magnum_barrage' ||
               ev.move === 'blitz_flurry'
             ? 'hook'
             : 'jab';
@@ -665,14 +676,15 @@ export class RingCanvas {
       ev.move === 'cross' ||
       ev.move === 'upper' ||
       ev.move === 'hook' ||
-      ev.move === 'magnum_rush';
+      ev.move === 'magnum_rush' ||
+      ev.move === 'magnum_barrage';
     if (isGunMove) {
       const extraDrumShells = hasPerk('drum_mag') ? 3 : 0;
       this.spawnParticles(
         muzzleX - dir * 10,
         muzzleY - 4,
         -dir,
-        (ev.move === 'upper' || ev.move === 'magnum_rush' ? 6 : 3) + extraDrumShells,
+        (ev.move === 'upper' || ev.move === 'magnum_rush' || ev.move === 'magnum_barrage' ? 6 : 3) + extraDrumShells,
         '#f5b82e',
         'shell',
       );
@@ -832,6 +844,9 @@ export class RingCanvas {
       !isGraze &&
       (isFatal || is3HitFinisher || ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break');
     const isHeavy = !isGraze && (ev.damage >= 4 || isMega);
+    if (ev.bonusTags.includes('위빙 불가 탄막!')) {
+      this.spawnPopup(targetX, chestY - 56, '위빙 불가 탄막!', '#ef4444', 1.22);
+    }
     if (isGraze) {
       if (actorIsPlayer) {
         this.enemySlideX = 7;
@@ -1681,6 +1696,24 @@ export class RingCanvas {
       this.spawnRing(x2, y2, move === 'butterfly_sting' || move === 'peekaboo_upper' ? 52 : 34, col);
       this.spawnRing(x2, y2, 22, '#ffffff');
       this.spawnParticles(x2, y2, dir, move === 'butterfly_sting' ? 16 : 10, col, 'spark');
+    } else if (move === 'magnum_barrage') {
+      // Triple crimson-gold bullet storm that fills the corridor (unslippable!)
+      [-10, 0, 10].forEach((off, idx) => {
+        this.beams.push({
+          x1,
+          y1: y1 + off,
+          x2,
+          y2: y2 + off * 0.7,
+          color: idx === 1 ? '#f5b82e' : '#ef4444',
+          coreColor: '#ffffff',
+          width: 6,
+          life: 0.26,
+          maxLife: 0.26,
+          delay: idx * 0.04,
+        });
+      });
+      this.spawnRing(x2, y2, 38, '#ef4444');
+      this.spawnParticles(x2, y2, dir, 12, '#f5b82e', 'spark');
     } else if (move === 'magnum_rush') {
       // Twin golden magnum blast!
       [-7, 7].forEach((off) => {
