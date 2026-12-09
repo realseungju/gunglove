@@ -220,33 +220,123 @@ class SoundEngine {
       return;
     }
 
-    // Gunfire + genre boss weapon acoustic layers
-    if (ev.move === 'iaido_slash' || ev.move === 'iaido_cleave') {
+    // Special sound for Shaolin Monk Golden Body 0-dmg bell block!
+    if (ev.bonusTags.some((t) => t.includes('금강불괴'))) {
+      this.playBell(ctx, 1, 0.22);
+      this.playSubPunch(ctx, 220, 80, 0.16, 0.24);
+      return;
+    }
+
+    // Gunfire + genre boss weapon acoustic layers (ALL 30 bosses covered + fallback!)
+    if (
+      ev.move === 'parthian_shot' ||
+      ev.move === 'horse_volley' ||
+      ev.move === 'shuriken_burst'
+    ) {
+      // Crisp bowstring / throwing blade zip + impact thud!
+      this.playBowTwang(ctx);
+      this.playBulletZip(ctx);
+      this.playSubPunch(ctx, 180, 58, 0.12, 0.28);
+    } else if (
+      ev.move === 'shock_mine' ||
+      ev.move === 'arc_bolt'
+    ) {
+      // High-voltage Tesla electric arc crackle!
+      this.playElectricZap(ctx);
+      this.playSubPunch(ctx, 210, 48, 0.18, 0.34);
+    } else if (
+      ev.move === 'iaido_slash' ||
+      ev.move === 'iaido_cleave' ||
+      ev.move === 'dual_iaido' ||
+      ev.move === 'cross_slash' ||
+      ev.move === 'heaven_cleave' ||
+      ev.move === 'halberd_sweep' ||
+      ev.move === 'musou_rampage' ||
+      ev.move === 'assassinate'
+    ) {
       this.playNoiseBurst(ctx, 0.14, 5200, 0.34, 0, 'bandpass');
       this.playSubPunch(ctx, 260, 45, 0.22, 0.36);
-    } else if (ev.move === 'spear_thrust' || ev.move === 'shield_bash') {
+    } else if (
+      ev.move === 'spear_thrust' ||
+      ev.move === 'shield_bash' ||
+      ev.move === 'flame_lance' ||
+      ev.move === 'axe_throw'
+    ) {
       this.playNoiseBurst(ctx, 0.12, 3000, 0.28);
       this.playSubPunch(ctx, 180, 40, 0.2, 0.38);
-    } else if (ev.move === 'palm_strike' || ev.move === 'dialectic_flurry') {
-      this.playNoiseBurst(ctx, 0.08, 1200, 0.26);
-      this.playSubPunch(ctx, 150, 50, 0.14, 0.3);
-    } else if (ev.move === 'magnum_rush') {
+    } else if (
+      ev.move === 'palm_strike' ||
+      ev.move === 'dialectic_flurry' ||
+      ev.move === 'arhat_palm' ||
+      ev.move === 'pull_counter' ||
+      ev.move === 'flicker_jab' ||
+      ev.move === 'blitz_flurry' ||
+      ev.move === 'jet_kick'
+    ) {
+      this.playNoiseBurst(ctx, 0.09, 1400, 0.3);
+      this.playSubPunch(ctx, 165, 52, 0.15, 0.36);
+    } else if (
+      ev.move === 'vajra_smash' ||
+      ev.move === 'berserk_charge' ||
+      ev.move === 'war_stomp' ||
+      ev.move === 'heavy_cross' ||
+      ev.move === 'wrecking_upper' ||
+      ev.move === 'peekaboo_upper' ||
+      ev.move === 'butterfly_sting'
+    ) {
+      // Heavy boxing / martial impact boom!
+      this.playNoiseBurst(ctx, 0.22, 1200, 0.42);
+      this.playSubPunch(ctx, 150, 30, 0.28, 0.48);
+    } else if (
+      ev.move === 'magnum_rush' ||
+      ev.move === 'splash_missile' ||
+      ev.move === 'omega_overdrive'
+    ) {
       this.playShotgun(ctx);
       this.playSniper(ctx);
-    } else if (ev.move === 'jab') {
-      this.playNoiseBurst(ctx, 0.085, 2400, 0.26);
-      this.playSubPunch(ctx, 190, 62, 0.1, 0.28);
+    } else if (
+      ev.move === 'jab' ||
+      ev.move === 'quick_six' ||
+      ev.move === 'gunkata_shot' ||
+      ev.move === 'pencil_counter'
+    ) {
+      this.playNoiseBurst(ctx, 0.085, 2400, 0.28);
+      this.playSubPunch(ctx, 190, 62, 0.1, 0.3);
       this.playShellClink(ctx, 0.17, 0.055);
-    } else if (ev.move === 'cross') {
+    } else if (
+      ev.move === 'cross' ||
+      ev.move === 'deadeye_snipe' ||
+      ev.move === 'ricochet_shot' ||
+      ev.move === 'russian_roulette' ||
+      ev.move === 'reaper_brand' ||
+      ev.move === 'death_toll' ||
+      ev.move === 'chrono_pulse' ||
+      ev.move === 'time_rift' ||
+      ev.move === 'chrono_collapse'
+    ) {
       this.playSniper(ctx);
       this.playShellClink(ctx, 0.28, 0.065);
     } else if (ev.move === 'upper') {
       this.playShotgun(ctx);
       this.playShellClink(ctx, 0.24, 0.06);
       this.playShellClink(ctx, 0.34, 0.045);
-    } else if (ev.move === 'hook') {
+    } else if (
+      ev.move === 'hook' ||
+      ev.move === 'tommy_burst' ||
+      ev.move === 'fan_hammer' ||
+      ev.move === 'gatling_spin' ||
+      ev.move === 'magnum_barrage'
+    ) {
       this.playSmg(ctx);
       this.playShellClink(ctx, 0.22, 0.05);
+    } else {
+      // Guaranteed fallback so NO attack move can ever be silent!
+      this.playNoiseBurst(ctx, 0.11, 2000, 0.3);
+      this.playSubPunch(ctx, 180, 50, 0.16, 0.34);
+    }
+
+    if (ev.isLucky) {
+      this.playCounterDing(ctx);
     }
 
     if (ev.type === 'guard_break') {
@@ -345,6 +435,37 @@ class SoundEngine {
     osc.connect(gain).connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.18);
+  }
+
+  private playBowTwang(ctx: AudioContext): void {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(135, now + 0.14);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  private playElectricZap(ctx: AudioContext): void {
+    const now = ctx.currentTime;
+    [0, 0.045, 0.09].forEach((off, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(i % 2 === 0 ? 1850 : 920, now + off);
+      osc.frequency.exponentialRampToValueAtTime(240, now + off + 0.045);
+      gain.gain.setValueAtTime(0.14, now + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.05);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + off);
+      osc.stop(now + off + 0.055);
+    });
+    this.playNoiseBurst(ctx, 0.12, 4200, 0.22, 0, 'bandpass');
   }
 
   private playShieldShatter(ctx: AudioContext): void {
