@@ -312,30 +312,37 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(hitEv?.type).toBe('attack_hit');
   });
 
-  it('Fog-of-war scouting hides Turn 1 completely, shows 1 open + 1 tempo hint + 1 ??? on Turn 2+, and unlocks via bonusReveals', () => {
+  it('Fog-of-war scouting reveals gradually on first encounter and faster with stage familiarity + bonusReveals', () => {
     const p = createPlayer();
     const rookie = createEnemy(ENEMIES[0]);
-    const scout = createEnemyScoutState();
 
-    // Turn 1: all 3 hidden with no hint
-    const plan1 = planEnemyBeats(ENEMIES[0], rookie, p, 1, () => 0.1, scout);
-    expect(plan1.every((b) => b.hidden && !b.hintKind)).toBe(true);
+    // First encounter (Lv0, stageAttempts = 1): T1 & T2 all hidden (???), T3 1 tempo hint, T4 1 open + 1 hint!
+    const freshScout = createEnemyScoutState(1);
+    const f1 = planEnemyBeats(ENEMIES[0], rookie, p, 1, () => 0.1, freshScout);
+    expect(f1.every((b) => b.hidden && !b.hintKind)).toBe(true);
+    const f2 = planEnemyBeats(ENEMIES[0], rookie, p, 2, () => 0.35, freshScout);
+    expect(f2.every((b) => b.hidden && !b.hintKind)).toBe(true);
+    const f3 = planEnemyBeats(ENEMIES[0], rookie, p, 3, () => 0.35, freshScout);
+    expect(f3.filter((b) => !b.hidden)).toHaveLength(0);
+    expect(f3.filter((b) => b.hidden && b.hintKind !== undefined)).toHaveLength(1);
+    const f4 = planEnemyBeats(ENEMIES[0], rookie, p, 4, () => 0.35, freshScout);
+    expect(f4.filter((b) => !b.hidden)).toHaveLength(1);
+    expect(f4.filter((b) => b.hidden && b.hintKind !== undefined)).toHaveLength(1);
 
-    // Even after observing ALL rookie moves, Turn 2 STILL only shows 1 open + 1 tempo hint + 1 ???!
-    ['step_in', 'jab', 'cross', 'guard', 'hook', 'upper', 'backstep', 'slip'].forEach((m) =>
-      scout.seenMoves.add(m as any),
-    );
-    const plan2 = planEnemyBeats(ENEMIES[0], rookie, p, 2, () => 0.35, scout);
-    expect(plan2.filter((b) => !b.hidden)).toHaveLength(1);
-    expect(plan2.filter((b) => b.hidden && b.hintKind !== undefined)).toHaveLength(1);
-    expect(plan2.filter((b) => b.hidden && !b.hintKind)).toHaveLength(1);
+    // Repeated familiarity (Lv2, stageAttempts = 4): T1 already shows 1 hint, T2 shows 1 open + 1 hint!
+    const vetScout = createEnemyScoutState(4);
+    const v1 = planEnemyBeats(ENEMIES[0], rookie, p, 1, () => 0.35, vetScout);
+    expect(v1.filter((b) => b.hidden && b.hintKind !== undefined)).toHaveLength(1);
+    const v2 = planEnemyBeats(ENEMIES[0], rookie, p, 2, () => 0.35, vetScout);
+    expect(v2.filter((b) => !b.hidden)).toHaveLength(1);
+    expect(v2.filter((b) => b.hidden && b.hintKind !== undefined)).toHaveLength(1);
 
     // Earning 1 bonusReveal (dodge / whiff / Hook shatter) upgrades the tempo hint to full reveal -> 2 open!
-    scout.bonusReveals = 1;
-    recordPlayerTurnForScout(scout, ['slip', 'slip', 'jab']);
-    const plan3 = planEnemyBeats(ENEMIES[0], rookie, p, 3, () => 0.35, scout);
-    expect(plan3.filter((b) => !b.hidden)).toHaveLength(2);
-    expect(scout.bonusReveals).toBe(0);
+    vetScout.bonusReveals = 1;
+    recordPlayerTurnForScout(vetScout, ['slip', 'slip', 'jab']);
+    const v3 = planEnemyBeats(ENEMIES[0], rookie, p, 3, () => 0.35, vetScout);
+    expect(v3.filter((b) => !b.hidden)).toHaveLength(2);
+    expect(vetScout.bonusReveals).toBe(0);
   });
 
   it('Captures stylish turns (no-hit combo, double dodge) and builds highlight reels', () => {
@@ -548,10 +555,10 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(fortHit?.bonusTags).not.toContain('철벽 +1');
     expect(fortHit?.damage).toBe(4); // Base 4 dmg cleanly without shield offense bloat
 
-    // Feint generation & exposure via bonusReveals
+    // Feint generation & exposure via bonusReveals (Lv2 veteran scout)
     const aliArch = BOXING_LEGENDS_ENEMIES[4];
     const ali = createEnemy(aliArch);
-    const scout = createEnemyScoutState();
+    const scout = createEnemyScoutState(4);
     ['ali_shuffle', 'flicker_jab', 'butterfly_sting', 'step_in', 'backstep'].forEach((m) =>
       scout.seenMoves.add(m as any),
     );
@@ -1465,5 +1472,141 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     // Carry-over run deduplicates if equipped relic matches an absorbed league relic
     expect(resolveActiveRelics('relic_king', ['relic_king'])).toEqual(['relic_king']);
     expect(resolveActiveRelics('relic_ricochet', ['relic_king'])).toEqual(['relic_ricochet', 'relic_king']);
+  });
+
+  it('League 6 Mythic overhaul: Reaper doom countdown/blink, Ares shrinking lava ring-out, Musashi Heaven/Earth & CLASH, Old Bolt trials, Chronos echo & Time Stop', () => {
+    // 1. Reaper: reaper_brand drops doom 3->2, soul_blink places doom tile, Slip Dodge rewinds doom +2 & applies Reverse Brand (+2 dmg)!
+    const pR = createPlayer();
+    const reaper = createEnemy(MYTHIC_ENEMIES[0]);
+    expect(reaper.reaperDoom).toBe(3);
+    pR.pos = 2;
+    reaper.pos = 4;
+    const resReaper = resolveExchange(
+      pR,
+      reaper,
+      ['backstep', 'slip', 'cross'],
+      ['reaper_brand', 'reaper_brand', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const brandHit = resReaper.events.find((e) => e.beatIndex === 0 && e.move === 'reaper_brand');
+    expect(brandHit?.reaperDoomAfter).toBe(2);
+    const slipRewind = resReaper.events.find((e) => e.beatIndex === 1 && e.type === 'attack_dodged');
+    expect(slipRewind?.reaperDoomAfter).toBe(3); // 2 + 2 capped at 3!
+    const revBrandCross = resReaper.events.find((e) => e.beatIndex === 2 && e.actor === 'player');
+    expect(revBrandCross?.bonusTags).toContain('💀 사신 역낙인 +2!');
+
+    // 2. Ares Shrinking Lava Ring: Counter Uppercut knocks Ares onto expanded lava tile -> +4 burn & melts shield!
+    const pA = createPlayer();
+    pA.counterReady = true;
+    const ares = createEnemy(MYTHIC_ENEMIES[1]);
+    ares.aresLavaDepth = 2; // Turn 3+ expanded lava: tiles [0, 1, 5, 6]
+    ares.shield = 2;
+    ares.shieldReflect = true;
+    pA.pos = 3;
+    ares.pos = 4;
+    const resAres = resolveExchange(
+      pA,
+      ares,
+      ['upper', 'backstep', 'backstep'],
+      ['guard', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const lavaPush = resAres.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    expect(lavaPush?.bonusTags).toContain('🔥 용암 추락 +4·방패 용해!');
+    expect(lavaPush?.targetPosAfter).toBe(5);
+    expect(lavaPush?.targetShieldAfter).toBe(0);
+
+    // 3. Musashi Heaven/Earth Stance + ⚔️ CLASH!!
+    const pM = createPlayer();
+    const musashi = createEnemy(MYTHIC_ENEMIES[2]);
+    expect(musashi.musashiStance).toBe('heaven');
+    pM.pos = 2;
+    musashi.pos = 4;
+    const resMusashi = resolveExchange(
+      pM,
+      musashi,
+      ['jab', 'upper', 'hook'],
+      ['guard', 'heaven_cleave', 'guard'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    // B1: Heaven stance reflects ranged Jab (-2 HP counter)!
+    const jabReflect = resMusashi.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    expect(jabReflect?.type).toBe('attack_dodged');
+    expect(jabReflect?.bonusTags[0]).toContain('☀️ 천(天) 쌍검 반사 -2!');
+    // B2: Player Upper (speed 1) meets heaven_cleave -> ⚔️ CLASH!! (0 dmg, Musashi stunned for 2x!)
+    const clashEv = resMusashi.events.find((e) => e.beatIndex === 1 && e.isClash);
+    expect(clashEv).toBeDefined();
+    // B3: Hook hits stunned Musashi -> 2x damage!
+    const doubleHook = resMusashi.events.find((e) => e.beatIndex === 2 && e.actor === 'player');
+    expect(doubleHook?.bonusTags).toContain('⚔️ CLASH 기절 2배!!');
+    expect(resMusashi.enemy.musashiStance).toBe('earth'); // Rotated for next turn!
+
+    // 4. Old Bolt Master's Trial ('one_two'): landing Jab->Cross passes trial (+2 HP, full ammo, Counter)!
+    const pO = createPlayer();
+    pO.hp = 12;
+    const bolt = createEnemy(MYTHIC_ENEMIES[3]);
+    expect(bolt.boltTrial).toBe('one_two');
+    pO.pos = 2;
+    bolt.pos = 4;
+    const resBolt = resolveExchange(
+      pO,
+      bolt,
+      ['jab', 'cross', 'backstep'],
+      ['guard', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const trialPass = resBolt.events.find((e) => e.bonusTags.includes('🥊 스승 시험 합격!!'));
+    expect(trialPass).toBeDefined();
+    expect(resBolt.player.hp).toBe(14);
+    expect(resBolt.player.ammo).toBe(resBolt.player.maxAmmo);
+    expect(resBolt.player.counterReady).toBe(true);
+    expect(resBolt.enemy.boltTrial).not.toBe('one_two');
+
+    // 5. Chronos P1 rotating tempo twist + P2 Echo Tile detonation + P3 B3 Time Stop priority!
+    const pC = createPlayer();
+    const chronos = createEnemy(MYTHIC_ENEMIES[4]);
+    chronos.chronosPhase = 2;
+    chronos.chronosEchoTiles = [2];
+    pC.pos = 2;
+    chronos.pos = 5;
+    const resChronosEcho = resolveExchange(
+      pC,
+      chronos,
+      ['guard', 'guard', 'backstep'],
+      ['backstep', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const echoHit = resChronosEcho.events.find((e) => e.bonusTags.includes('⏳ 과거 시간 잔상 -3!'));
+    expect(echoHit?.damage).toBe(3);
+    expect(resChronosEcho.enemy.tempoReversedBeat).toBe(1); // Rotated 0 -> 1!
+
+    // P3 B3 Time Stop: Chronos acts FIRST on Beat 3 even with slow chrono_collapse (speed 1) vs player Jab (speed 3)!
+    const pC3 = createPlayer();
+    const chronos3 = createEnemy(MYTHIC_ENEMIES[4]);
+    chronos3.chronosPhase = 3;
+    pC3.pos = 2;
+    chronos3.pos = 4;
+    const resStop = resolveExchange(
+      pC3,
+      chronos3,
+      ['step_in', 'step_in', 'jab'],
+      ['backstep', 'backstep', 'chrono_collapse'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const b3Events = resStop.events.filter((e) => e.beatIndex === 2 && e.type !== 'ko');
+    expect(b3Events[0].actor).toBe('enemy');
+    expect(b3Events[0].move).toBe('chrono_collapse');
   });
 });

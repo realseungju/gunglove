@@ -1,6 +1,7 @@
 import { hasPerk } from './perks';
 import { getRelicForLeague, RELICS } from './relics';
 import type {
+  FighterSpriteId,
   GymLevels,
   GymMetaState,
   GymSkillId,
@@ -140,7 +141,35 @@ export function createDefaultGymMeta(): GymMetaState {
     pureMode: false,
     unlockedRelics: [],
     equippedRelic: null,
+    bossEncounters: {},
   };
+}
+
+export function recordBossEncounter(
+  meta: GymMetaState,
+  bossId: FighterSpriteId,
+): GymMetaState {
+  const prev = meta.bossEncounters?.[bossId] ?? 0;
+  return {
+    ...meta,
+    bossEncounters: {
+      ...(meta.bossEncounters ?? {}),
+      [bossId]: prev + 1,
+    },
+  };
+}
+
+export function getBossMasteryLevel(attempts = 1): 0 | 1 | 2 {
+  if (attempts >= 4) return 2;
+  if (attempts >= 2) return 1;
+  return 0;
+}
+
+export function getBossMasteryLabel(attempts = 1): string {
+  const lv = getBossMasteryLevel(attempts);
+  if (lv === 2) return `👁 간파 Lv2 (${attempts}전)`;
+  if (lv === 1) return `👁 관찰 Lv1 (${attempts}전)`;
+  return `👁 초면 (${Math.max(1, attempts)}전)`;
 }
 
 export function getEffectiveGymLevels(meta?: GymMetaState | null): GymLevels {
@@ -398,6 +427,14 @@ export function loadGymMeta(): GymMetaState {
         typeof parsed.equippedRelic === 'string' && parsed.equippedRelic in RELICS
           ? (parsed.equippedRelic as RelicId)
           : null,
+      bossEncounters:
+        parsed.bossEncounters && typeof parsed.bossEncounters === 'object'
+          ? Object.fromEntries(
+              Object.entries(parsed.bossEncounters).filter(
+                ([, v]) => typeof v === 'number' && v > 0,
+              ),
+            )
+          : {},
     };
   } catch {
     return createDefaultGymMeta();

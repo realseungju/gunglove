@@ -1,5 +1,5 @@
 import { sfx } from '../audio/sfx';
-import { kageWeaknessLabel } from '../game/engine';
+import { isAresLavaTile, kageWeaknessLabel } from '../game/engine';
 import { MOVES, RING_TILES } from '../game/moves';
 import { hasPerk as hasPerkEffect } from '../game/perks';
 import type { BeatEvent, FighterState, MoveId, PerkId, Side } from '../game/types';
@@ -624,6 +624,14 @@ export class RingCanvas {
         this.spawnPopup(actorX, chestY - 40, '🚀 공중 호버! 폭격 예고!', '#fb923c', 1.15);
         return;
       }
+      if (ev.move === 'soul_blink') {
+        this.enemyPose = 'slip';
+        this.spawnGhostTrail('reaper', 'slip', prevActorX, actorX, this.floorY() + 4, true, 5, '#c084fc');
+        this.spawnParticles(prevActorX, chestY, 0, 18, '#a855f7', 'smoke');
+        this.spawnRing(targetX, this.floorY() - 6, 38, '#c084fc');
+        this.spawnPopup(actorX, chestY - 38, '👻 망령 도약! 💀사선 설치!', '#c084fc', 1.15);
+        return;
+      }
       if (actorIsPlayer) this.playerPose = 'guard';
       else this.enemyPose = 'guard';
       this.spawnRing(actorX + dir * 14, chestY, 26, '#94a3b8');
@@ -814,23 +822,29 @@ export class RingCanvas {
       const isKageBomb = ev.bonusTags.some((t) => t.includes('연막 폭파'));
       const isKageBodyShield = ev.bonusTags.some((t) => t.includes('분신 대신 피격'));
       const isValkyrieHover = ev.bonusTags.some((t) => t.includes('공중 호버 회피'));
+      const isMusashiReflect = ev.bonusTags.some((t) => t.includes('쌍검 반사'));
+      const isClash = Boolean(ev.isClash);
       const isTommySlip = ev.bonusTags.some((t) => t.includes('토미 회피'));
       const isFarUpperDodge = ev.bonusTags.some((t) => t.startsWith('끝사거리 ') && t.includes('회피!'));
       const farTaunt = isFarUpperDodge ? (ev.bonusTags[1] ?? '이걸 맞아줘?') : '';
       const hasCounterHeal = !actorIsPlayer && ev.bonusTags.some((t) => t.includes('HP +2'));
-      const dodgeColor = isPhantom
-        ? '#2dd4bf'
-        : isKageBomb || isKageBodyShield
-          ? '#a855f7'
-          : isValkyrieHover
-            ? '#fb923c'
-            : isGunkataParry
-              ? '#38bdf8'
-              : isFarUpperDodge
-                ? '#fde047'
-                : isAliDodge || isShoulderRoll
-                  ? '#f5b82e'
-                  : '#4ade80';
+      const dodgeColor = isClash
+        ? '#fef08a'
+        : isMusashiReflect
+          ? '#f43f5e'
+          : isPhantom
+            ? '#2dd4bf'
+            : isKageBomb || isKageBodyShield
+              ? '#a855f7'
+              : isValkyrieHover
+                ? '#fb923c'
+                : isGunkataParry
+                  ? '#38bdf8'
+                  : isFarUpperDodge
+                    ? '#fde047'
+                    : isAliDodge || isShoulderRoll
+                      ? '#f5b82e'
+                      : '#4ade80';
       if (actorIsPlayer) {
         this.enemyPose = isShoulderRoll ? 'guard' : 'slip';
         this.enemySlideX = isAliDodge ? 14 : 9;
@@ -858,6 +872,21 @@ export class RingCanvas {
         this.spawnParticles(prevTargetX, chestY, -dir, 14, '#818cf8', 'spark');
         this.spawnRing(prevTargetX, chestY, 46, '#a855f7');
         this.spawnGhostTrail('kage', 'slip', prevTargetX, targetX, this.floorY() + 4, true, 3, '#6366f1');
+      } else if (isClash) {
+        // Dramatic B&W manga-invert sword CLASH!
+        const midX = (actorX + targetX) / 2;
+        this.impactFrameTimer = 0.09;
+        this.speedLinesTimer = 0.36;
+        this.speedLinesHorizontal = false;
+        this.shake = 16;
+        this.spawnSlashArc(midX, chestY, 44, -Math.PI * 0.8, Math.PI * 0.25, '#fef08a', '#ffffff', 9, 0.34);
+        this.spawnSlashArc(midX, chestY, 44, Math.PI * 0.2, Math.PI * 1.25, '#f43f5e', '#ffffff', 9, 0.34);
+        this.spawnParticles(midX, chestY, 0, 28, '#fef08a', 'spark');
+        this.spawnRing(midX, chestY, 68, '#ffffff');
+      } else if (isMusashiReflect) {
+        this.spawnSlashArc(targetX - 10, chestY, 34, -Math.PI * 0.75, Math.PI * 0.45, '#f43f5e', '#ffffff', 7, 0.28);
+        this.spawnParticles(targetX, chestY, -dir, 16, '#fda4af', 'spark');
+        this.spawnRing(targetX, chestY, 40, '#f43f5e');
       } else if (isValkyrieHover) {
         // Valkyrie hovers high above melee swings!
         this.spawnParticles(targetX, chestY + 12, 0, 14, '#f97316', 'spark');
@@ -910,51 +939,59 @@ export class RingCanvas {
       this.glints.push({ x: targetX + (actorIsPlayer ? -12 : 12), y: chestY + 6, life: 0.36, maxLife: 0.36 });
       this.spawnRing(targetX, chestY - 8, 42, dodgeColor);
       this.spawnBanner(
-        isFarUpperDodge
-          ? `"${farTaunt}"`
-          : isKageBodyShield
-            ? 'CLONE SHIELD! (0 DMG)'
-            : isValkyrieHover
-              ? 'AIRBORNE EVADE! (잽·라이트 격추)'
-              : isKageBomb
-                ? 'SHADOW BOMB! -2 HP'
-                : isGunkataParry
-                  ? 'GUN-KATA PARRY! -2'
-                  : isTommySlip
-                    ? 'TOMMY SLIP! +3탄!!'
-                    : isPhantom
-                      ? 'PHANTOM STEP! +2탄'
-                      : isAliDodge
-                        ? 'BUTTERFLY DODGE!'
-                        : isShoulderRoll
-                          ? 'SHOULDER ROLL!'
-                          : 'BULLET SLIP! +2탄',
+        isClash
+          ? '⚔️ CLASH!! 찰나의 합 승리!!'
+          : isMusashiReflect
+            ? '⚔️ 이도류 태세 반사! (-2 HP)'
+            : isFarUpperDodge
+              ? `"${farTaunt}"`
+              : isKageBodyShield
+                ? 'CLONE SHIELD! (0 DMG)'
+                : isValkyrieHover
+                  ? 'AIRBORNE EVADE! (잽·라이트 격추)'
+                  : isKageBomb
+                    ? 'SHADOW BOMB! -2 HP'
+                    : isGunkataParry
+                      ? 'GUN-KATA PARRY! -2'
+                      : isTommySlip
+                        ? 'TOMMY SLIP! +3탄!!'
+                        : isPhantom
+                          ? 'PHANTOM STEP! +2탄'
+                          : isAliDodge
+                            ? 'BUTTERFLY DODGE!'
+                            : isShoulderRoll
+                              ? 'SHOULDER ROLL!'
+                              : 'BULLET SLIP! +2탄',
         dodgeColor,
       );
       this.spawnPopup(
         targetX,
         chestY - 40,
-        isFarUpperDodge
-          ? `"${farTaunt}"`
-          : isKageBodyShield
-            ? `분신 대신 피격! (${ev.bonusTags[1] ?? '약점 노려라!'})`
-            : isValkyrieHover
-              ? '🚀 공중 회피! 잽·라이트로 격추!'
-              : isKageBomb
-                ? '분신 연막 폭파! (-2·카운터)'
-                : isGunkataParry
-                  ? '건카타 반격! (-2·탄-1)'
-                  : isTommySlip
-                    ? '토미 회피! +3탄·카운터!'
-                    : isPhantom
-                      ? '잔상 회피! 카운터!'
-                      : isAliDodge
-                        ? '나비 자동 회피!'
-                        : isShoulderRoll
-                          ? '숄더 롤 흘리기!'
-                          : 'SLIP! 카운터 장전!',
+        isClash
+          ? '⚔️ CLASH!! 무사시 기절(2배!)'
+          : isMusashiReflect
+            ? `${ev.bonusTags[0] ?? '쌍검 반사 -2!'} (${ev.bonusTags[1] ?? ''})`
+            : isFarUpperDodge
+              ? `"${farTaunt}"`
+              : isKageBodyShield
+                ? `분신 대신 피격! (${ev.bonusTags[1] ?? '약점 노려라!'})`
+                : isValkyrieHover
+                  ? '🚀 공중 회피! 잽·라이트로 격추!'
+                  : isKageBomb
+                    ? '분신 연막 폭파! (-2·카운터)'
+                    : isGunkataParry
+                      ? '건카타 반격! (-2·탄-1)'
+                      : isTommySlip
+                        ? '토미 회피! +3탄·카운터!'
+                        : isPhantom
+                          ? '잔상 회피! 카운터!'
+                          : isAliDodge
+                            ? '나비 자동 회피!'
+                            : isShoulderRoll
+                              ? '숄더 롤 흘리기!'
+                              : 'SLIP! 카운터 장전!',
         dodgeColor,
-        isFarUpperDodge ? 1.32 : 1.25,
+        isClash || isFarUpperDodge ? 1.35 : 1.25,
       );
       if (isFarUpperDodge) {
         this.spawnPopup(actorX, chestY - 26, '끝사거리 회피 · 빈틈!', '#fb923c', 1.02);
@@ -1947,6 +1984,231 @@ export class RingCanvas {
       });
       this.spawnRing(bounceX, bounceY, 24, '#f5b82e');
       this.spawnParticles(bounceX, bounceY, -dir, 8, '#fef08a', 'spark');
+    } else if (move === 'parthian_shot' || move === 'horse_volley') {
+      // Steppe Mongol Golden Feathered Arrows!
+      const count = move === 'horse_volley' ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        const off = (i - (count - 1) / 2) * 7;
+        this.beams.push({
+          x1,
+          y1: y1 + off,
+          x2,
+          y2: y2 + off * 0.6,
+          color: '#eab308',
+          coreColor: '#ffffff',
+          width: 3.5,
+          life: 0.24,
+          maxLife: 0.24,
+          delay: i * 0.04,
+        });
+        this.spawnWindStreak(x1, y1 + off, x2, y2 + off * 0.6, '#fef08a', 1.6, 0.28);
+      }
+      this.spawnParticles(x2, y2, dir, 10, '#facc15', 'spark');
+    } else if (move === 'arhat_palm' || move === 'vajra_smash') {
+      // Shaolin Golden Buddhist Palm Shockwave!
+      const big = move === 'vajra_smash';
+      this.spawnRing(x2, y2, big ? 60 : 38, '#f59e0b');
+      this.spawnRing(x2, y2, big ? 40 : 24, '#fef08a');
+      this.spawnRing(x2, y2, 16, '#ffffff');
+      this.spawnParticles(x2, y2, dir, big ? 20 : 12, '#fde047', 'spark');
+    } else if (move === 'axe_throw' || move === 'berserk_charge') {
+      // Viking Blood-Crimson Spinning Battle-Axe Cleave!
+      this.spawnSlashArc(x2, y2, 38, -Math.PI * 0.9, Math.PI * 0.5, '#dc2626', '#f8fafc', 9, 0.3);
+      this.spawnRing(x2, y2, 42, '#ef4444');
+      this.spawnParticles(x2, y2, dir, 16, '#fca5a5', 'spark');
+    } else if (move === 'shuriken_burst') {
+      // Kage 3-Fan Indigo Shadow Shurikens!
+      [-10, 0, 10].forEach((off, idx) => {
+        this.beams.push({
+          x1,
+          y1: y1 + off * 0.5,
+          x2,
+          y2: y2 + off,
+          color: '#6366f1',
+          coreColor: '#e0e7ff',
+          width: 3.8,
+          life: 0.2,
+          maxLife: 0.2,
+          delay: idx * 0.035,
+        });
+      });
+      this.spawnParticles(x2, y2, dir, 10, '#a5b4fc', 'spark');
+    } else if (move === 'assassinate') {
+      // Kage Shadow Cross-Blade Assassination X-Slash!
+      this.spawnSlashArc(x2, y2, 42, -Math.PI * 0.85, Math.PI * 0.2, '#6366f1', '#ffffff', 9, 0.34);
+      this.spawnSlashArc(x2, y2, 42, Math.PI * 0.15, Math.PI * 1.15, '#f43f5e', '#ffffff', 8, 0.34);
+      this.spawnRing(x2, y2, 48, '#a855f7');
+    } else if (move === 'halberd_sweep' || move === 'musou_rampage') {
+      // Lu Bu Towering Crimson-Gold Sky Piercer Halberd Arc!
+      const isMusou = move === 'musou_rampage';
+      this.spawnSlashArc(x2, y2 - 4, isMusou ? 54 : 42, -Math.PI * 0.95, Math.PI * 0.35, '#ef4444', '#fef08a', isMusou ? 12 : 9, 0.36);
+      if (isMusou) {
+        this.spawnSlashArc(x2, y2, 46, Math.PI * 0.1, Math.PI * 1.25, '#f5b82e', '#ffffff', 9, 0.34);
+      }
+      this.spawnRing(x2, y2, isMusou ? 58 : 40, '#f5b82e');
+      this.spawnParticles(x2, y2, dir, isMusou ? 24 : 14, '#ef4444', 'spark');
+    } else if (move === 'gatling_spin') {
+      // Brutus 5-Stream Rotary Minigun Bullet Storm!
+      [-10, -5, 0, 5, 10].forEach((off, idx) => {
+        this.beams.push({
+          x1,
+          y1: y1 + off * 0.6,
+          x2,
+          y2: y2 + off,
+          color: idx % 2 === 0 ? '#f97316' : '#f59e0b',
+          coreColor: '#fef08a',
+          width: 4,
+          life: 0.22,
+          maxLife: 0.22,
+          delay: idx * 0.03,
+        });
+      });
+      this.spawnParticles(x1, y1, -dir, 8, '#f5b82e', 'shell');
+      this.spawnRing(x2, y2, 34, '#f97316');
+    } else if (move === 'arc_bolt') {
+      // Tesla Jagged High-Voltage Cyan Chain Lightning!
+      const mid1X = x1 + (x2 - x1) * 0.33;
+      const mid2X = x1 + (x2 - x1) * 0.67;
+      const segs: [number, number, number, number][] = [
+        [x1, y1, mid1X, y1 - 14],
+        [mid1X, y1 - 14, mid2X, y2 + 12],
+        [mid2X, y2 + 12, x2, y2],
+      ];
+      segs.forEach(([sx, sy, ex2, ey2], i) => {
+        this.beams.push({
+          x1: sx,
+          y1: sy,
+          x2: ex2,
+          y2: ey2,
+          color: '#38bdf8',
+          coreColor: '#fef08a',
+          width: 6.5,
+          life: 0.3,
+          maxLife: 0.3,
+          delay: i * 0.025,
+        });
+      });
+      this.spawnRing(x2, y2, 46, '#38bdf8');
+      this.spawnParticles(x2, y2, 0, 18, '#fef08a', 'spark');
+    } else if (move === 'splash_missile') {
+      // Valkyrie High-Arcing Carpet-Bomb Rocket & Sky Pillar Explosion!
+      const apexX = (x1 + x2) / 2;
+      const apexY = Math.min(y1, y2) - 58;
+      this.beams.push({
+        x1,
+        y1: y1 - 14,
+        x2: apexX,
+        y2: apexY,
+        color: '#ef4444',
+        coreColor: '#fef08a',
+        width: 7,
+        life: 0.26,
+        maxLife: 0.26,
+        delay: 0,
+      });
+      this.beams.push({
+        x1: apexX,
+        y1: apexY,
+        x2,
+        y2: y2 + 12,
+        color: '#f97316',
+        coreColor: '#ffffff',
+        width: 9,
+        life: 0.32,
+        maxLife: 0.32,
+        delay: 0.05,
+      });
+      this.spawnRing(x2, y2, 58, '#ef4444');
+      this.spawnRing(x2, y2, 36, '#fef08a');
+      this.spawnParticles(x2, y2, 0, 24, '#f97316', 'spark');
+    } else if (move === 'jet_kick') {
+      // Valkyrie Flaming Jet-Boost Dive Kick!
+      this.spawnWindStreak(x1, y1 - 12, x2, y2, '#f97316', 5, 0.28);
+      this.spawnRing(x2, y2, 38, '#fb923c');
+      this.spawnParticles(x2, y2, dir, 14, '#fef08a', 'spark');
+    } else if (move === 'omega_overdrive') {
+      // Omega MK-X Apex Dual-Rail Violet-Gold Plasma Beam!
+      this.beams.push({
+        x1,
+        y1,
+        x2: dir > 0 ? this.width - 6 : 6,
+        y2,
+        color: '#a855f7',
+        coreColor: '#fef08a',
+        width: 15,
+        life: 0.38,
+        maxLife: 0.38,
+        delay: 0,
+      });
+      for (let i = 1; i <= 4; i++) {
+        this.spawnRing(x1 + (x2 - x1) * (i / 4), y1, 20 + i * 7, i % 2 === 0 ? '#f5b82e' : '#c084fc');
+      }
+      this.spawnParticles(x2, y2, dir, 22, '#e9d5ff', 'spark');
+    } else if (move === 'reaper_brand' || move === 'death_toll') {
+      // Reaper Giant Violet Crescent Death Scythe Slash (+ Judgment Pillar on Death Toll!)
+      const isToll = move === 'death_toll';
+      this.spawnSlashArc(x2, y2 - 6, isToll ? 56 : 42, -Math.PI * 0.95, Math.PI * 0.45, '#9333ea', '#f5d0fe', isToll ? 12 : 8, 0.36);
+      if (isToll) {
+        this.beams.push({
+          x1: x2,
+          y1: 12,
+          x2,
+          y2: this.floorY() + 6,
+          color: '#9333ea',
+          coreColor: '#ffffff',
+          width: 16,
+          life: 0.4,
+          maxLife: 0.4,
+          delay: 0,
+        });
+      }
+      this.spawnRing(x2, y2, isToll ? 62 : 40, '#c084fc');
+      this.spawnParticles(x2, y2, 0, isToll ? 26 : 14, '#c084fc', 'spark');
+    } else if (move === 'flame_lance' || move === 'war_stomp') {
+      // Ares Molten Flame Lance & Volcanic Eruption Pillar!
+      const isStomp = move === 'war_stomp';
+      this.beams.push({
+        x1: isStomp ? x2 : x1,
+        y1: isStomp ? this.floorY() + 8 : y1,
+        x2,
+        y2: isStomp ? 24 : y2,
+        color: '#dc2626',
+        coreColor: '#fef08a',
+        width: isStomp ? 16 : 10,
+        life: 0.34,
+        maxLife: 0.34,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isStomp ? 62 : 44, '#f97316');
+      this.spawnRing(x2, y2, 30, '#fef08a');
+      this.spawnParticles(x2, y2, dir, isStomp ? 26 : 16, '#f97316', 'spark');
+    } else if (move === 'dual_iaido' || move === 'cross_slash' || move === 'heaven_cleave') {
+      // Musashi True Dual-Blade X-Cross Crimson-Gold Slash Arcs!
+      const isHeaven = move === 'heaven_cleave';
+      const r = isHeaven ? 56 : move === 'cross_slash' ? 44 : 34;
+      this.spawnSlashArc(x2, y2, r, -Math.PI * 0.85, Math.PI * 0.25, '#e11d48', '#ffffff', isHeaven ? 11 : 8, 0.34);
+      this.spawnSlashArc(x2, y2, r, Math.PI * 0.15, Math.PI * 1.2, '#f5b82e', '#ffffff', isHeaven ? 10 : 7, 0.34);
+      this.spawnRing(x2, y2, r + 6, '#fda4af');
+      this.spawnParticles(x2, y2, dir, isHeaven ? 24 : 14, '#fef08a', 'spark');
+    } else if (move === 'chrono_pulse' || move === 'time_rift' || move === 'chrono_collapse') {
+      // Chronos Astral Teal-Gold Dimensional Space-Time Tear & Clock Pulse!
+      const isCollapse = move === 'chrono_collapse';
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: '#0d9488',
+        coreColor: '#fef08a',
+        width: isCollapse ? 14 : move === 'time_rift' ? 10 : 7,
+        life: 0.36,
+        maxLife: 0.36,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isCollapse ? 68 : 46, '#2dd4bf');
+      this.spawnRing(x2, y2, isCollapse ? 46 : 28, '#f5b82e');
+      this.spawnRing(x1, y1, 28, '#99f6e4');
+      this.spawnParticles(x2, y2, 0, isCollapse ? 28 : 16, '#5eead4', 'spark');
     } else if (move === 'russian_roulette') {
       // High-caliber golden-crimson fateful round!
       this.beams.push({
@@ -2666,20 +2928,51 @@ export class RingCanvas {
         ctx.restore();
       }
 
-      // Ares Burning Ring Corners (tiles 0 and 6)!
-      if (this.enemyState?.spriteId === 'ares' && isCorner) {
-        const fl = 0.4 + 0.3 * Math.sin(this.time * 14 + t * 2);
+      // Reaper Spectral Doom Line Tiles (💀사선)!
+      if (this.enemyState?.reaperTiles?.includes(t)) {
+        const pulse = 0.42 + 0.3 * Math.sin(this.time * 15 + t);
+        ctx.save();
+        ctx.fillStyle = `rgba(147, 51, 234, ${pulse})`;
+        ctx.fillRect(x + 2, fy + 2, tw - 4, 21);
+        ctx.strokeStyle = '#e9d5ff';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(x + 3, fy + 3, tw - 6, 19);
+        ctx.fillStyle = '#f5d0fe';
+        ctx.font = 'bold 8px "Galmuri11", monospace';
+        ctx.fillText('💀사선', x + tw / 2, fy - 2);
+        ctx.restore();
+      }
+
+      // Chronos P2 Past-Turn Time Echo Tiles (⏳잔상)!
+      if (this.enemyState?.chronosEchoTiles?.includes(t)) {
+        const pulse = 0.42 + 0.3 * Math.sin(this.time * 16 + t);
+        ctx.save();
+        ctx.fillStyle = `rgba(20, 184, 166, ${pulse})`;
+        ctx.fillRect(x + 2, fy + 2, tw - 4, 21);
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 2]);
+        ctx.strokeRect(x + 3, fy + 3, tw - 6, 19);
+        ctx.fillStyle = '#99f6e4';
+        ctx.font = 'bold 8px "Galmuri11", monospace';
+        ctx.fillText('⏳잔상', x + tw / 2, fy - 2);
+        ctx.restore();
+      }
+
+      // Ares Shrinking Lava Arena (T1~2: corners 0,6 -> T3+: tiles 0,1,5,6)!
+      if (this.enemyState?.spriteId === 'ares' && isAresLavaTile(t, this.enemyState.aresLavaDepth ?? 0)) {
+        const fl = 0.45 + 0.32 * Math.sin(this.time * 15 + t * 2);
         ctx.save();
         ctx.fillStyle = `rgba(239, 68, 68, ${fl})`;
         ctx.fillRect(x + 2, fy + 2, tw - 4, 21);
         ctx.fillStyle = '#f97316';
         for (let f = 0; f < 3; f++) {
-          const fh = 8 + Math.sin(this.time * 18 + f * 2 + t) * 5;
+          const fh = 9 + Math.sin(this.time * 18 + f * 2 + t) * 5;
           ctx.fillRect(Math.round(x + 8 + f * 12), Math.round(fy + 4 - fh), 5, Math.round(fh));
         }
         ctx.fillStyle = '#fef08a';
         ctx.font = 'bold 8px "Galmuri11", monospace';
-        ctx.fillText('🔥화염', x + tw / 2, fy - 2);
+        ctx.fillText('🔥용암', x + tw / 2, fy - 2);
         ctx.restore();
       }
     }
@@ -2888,6 +3181,39 @@ export class RingCanvas {
           ctx.arc(ex, ey - 34, 34, 0, Math.PI * 2);
           ctx.stroke();
         }
+        ctx.restore();
+      }
+
+      // League 6 Ambient Mythic Auras!
+      if (this.enemyState.spriteId === 'reaper' && !this.koChoreo) {
+        for (let i = 0; i < 5; i++) {
+          const wy = ey - 12 - ((this.time * 32 + i * 15) % 58);
+          const wx = ex + Math.sin(this.time * 4 + i * 1.7) * 20;
+          ctx.fillStyle = i % 2 === 0 ? '#c084fc' : '#581c87';
+          ctx.fillRect(Math.round(wx), Math.round(wy), 3, 4);
+        }
+      } else if (this.enemyState.spriteId === 'musashi' && this.enemyState.musashiStance && !this.koChoreo) {
+        const isHeaven = this.enemyState.musashiStance === 'heaven';
+        ctx.save();
+        ctx.globalAlpha = 0.5 + 0.25 * Math.sin(this.time * 8);
+        ctx.strokeStyle = isHeaven ? '#fde047' : '#f43f5e';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(ex, isHeaven ? ey - 54 : ey - 16, 22, isHeaven ? Math.PI * 1.1 : 0.1, isHeaven ? Math.PI * 1.9 : Math.PI * 0.9);
+        ctx.stroke();
+        ctx.restore();
+      } else if (this.enemyState.spriteId === 'chronos' && !this.koChoreo) {
+        // Rotating Astral Golden Clockwork Ring behind Chronos!
+        ctx.save();
+        ctx.translate(ex, ey - 38);
+        ctx.rotate(this.time * ((this.enemyState.chronosPhase ?? 1) >= 3 ? -0.4 : 1.4));
+        ctx.strokeStyle = (this.enemyState.chronosPhase ?? 1) >= 3 ? '#5eead4' : '#f5b82e';
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 32, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
       }
 
@@ -3173,6 +3499,17 @@ export class RingCanvas {
     }
 
     ctx.restore(); // End world camera transform (screen-space FX below!)
+
+    // Chronos Phase 3 Time-Stop Teal-Monochrome Atmosphere Tint!
+    if (this.enemyState?.spriteId === 'chronos' && (this.enemyState.chronosPhase ?? 1) >= 3) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(13, 148, 136, 0.14)';
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, this.width - 4, this.height - 4);
+      ctx.restore();
+    }
 
     // 10. Comic Speed Lines (Radial or Horizontal Sniper Streak)
     if (this.speedLinesTimer > 0) {
@@ -3476,8 +3813,38 @@ export class RingCanvas {
     if ((f.omegaOverloadTurns ?? 0) > 0) {
       badges.push({ label: '과부하+2', bg: '#facc15' });
     }
+    if (f.spriteId === 'reaper' && f.reaperDoom !== undefined) {
+      badges.push({
+        label: f.reaperDoom <= 0 ? '💀선고발동!' : `💀카운트 ${f.reaperDoom}`,
+        bg: f.reaperDoom <= 1 ? '#ef4444' : '#c084fc',
+      });
+      if (f.reaperReverseBrand) badges.push({ label: '역낙인+2', bg: '#fde047' });
+    }
+    if (f.spriteId === 'ares' && (f.aresLavaDepth ?? 0) >= 2) {
+      badges.push({ label: '🔥용암확대!', bg: '#f97316' });
+    }
+    if (f.spriteId === 'musashi' && f.musashiStance) {
+      badges.push({
+        label: f.musashiStance === 'heaven' ? '☀️천(근접+2)' : '🌙지(원거리+2)',
+        bg: f.musashiStance === 'heaven' ? '#fde047' : '#f43f5e',
+      });
+      if (f.musashiClashBroken) badges.push({ label: '⚔️기절 2배!', bg: '#ffffff' });
+    }
+    if (f.spriteId === 'old_bolt' && f.boltTrial) {
+      const shortT =
+        f.boltTrial === 'one_two'
+          ? '원투'
+          : f.boltTrial === 'slip_dodge'
+            ? '위빙'
+            : f.boltTrial === 'hook_break'
+              ? '훅'
+              : '3연타';
+      badges.push({ label: `🥊시험:${shortT}`, bg: '#60a5fa' });
+    }
     if (f.chronosPhase && f.chronosPhase >= 2) {
-      badges.push({ label: f.chronosPhase === 3 ? '서든데스' : '시간역행', bg: '#2dd4bf' });
+      badges.push({ label: f.chronosPhase === 3 ? '⏸️시간정지' : '⏪시간역행', bg: '#2dd4bf' });
+    } else if (f.spriteId === 'chronos' && f.tempoReversedBeat !== undefined) {
+      badges.push({ label: `⏳B${f.tempoReversedBeat + 1}역전`, bg: '#5eead4' });
     }
     if (f.enraged) badges.push({ label: '각성!', bg: '#f5b82e' });
     if (f.counterReady) badges.push({ label: '카운터!', bg: '#4ade80' });

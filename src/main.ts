@@ -8,6 +8,7 @@ import {
   recordPlayerTurnForScout,
 } from './game/enemies';
 import {
+  boltTrialLabel,
   canAffordMoveAt,
   cloneFighter,
   createEnemy,
@@ -29,6 +30,7 @@ import {
   awardLeagueClearPoints,
   canUpgradeSkill,
   clearGymMeta,
+  getBossMasteryLabel,
   getEffectiveGymLevels,
   getPlayerAttackAccuracy,
   getTotalSpentPoints,
@@ -37,6 +39,7 @@ import {
   GYM_SKILL_DEFS,
   loadGymMeta,
   purchaseGymUpgrade,
+  recordBossEncounter,
   resetGymUpgrades,
   resolveActiveRelics,
   saveGymMeta,
@@ -239,15 +242,15 @@ function shortRoundTip(arch: EnemyArchetype): string {
     case 'omega_mkx':
       return 'R25 오메가 MK-X · 매 턴 3모드 전환! 🔴돌격(+1/+1) · 🔵저격(1칸 오류+2) · 🟣방벽(훅파쇄→2턴 과부하+2)!';
     case 'reaper':
-      return 'R26 리퍼 데드아이 · 표식 2중첩 시 선고 즉사 처형! 위빙 성공 시 표식 1정화!';
+      return 'R26 리퍼 · 💀사신 카운트 3→0 도달 시 위빙불가 처형! 위빙·훅파쇄·3연타로 +2 되감기 & 역낙인(+2뎀)!';
     case 'ares':
-      return 'R27 아레스 워로드 · 양쪽 코너 화염(벽꿍+2·대기-2)! 반사실드 훅 파쇄 & 중앙 점유!';
+      return 'R27 아레스 · T3부터 1·2 & 6·7칸까지 용암 확대! 어퍼·라이트 넉백으로 아레스를 용암에 밀면 +4뎀 & 방패 용해!';
     case 'musashi':
-      return 'R28 무사시 검성 · 이도류 발도(2뎀+기 충전) · 선공 타격으로 기 해제 & 관통참 위빙!';
+      return 'R28 무사시 · ☀️천(원거리 반사→어퍼/훅+2!) ↔ 🌙지(근접 반사→잽/라이트+2!) · 천지양단에 동속/카운터로 ⚔️CLASH!';
     case 'old_bolt':
-      return 'R29 올드 볼트 · 내 보유 특전 최대 2개 역장착 스승전! 시너지 조건 역봉쇄!';
+      return 'R29 올드 볼트 · 내 특전 2종 역장착 + 매 턴 스승 시험! 달성 시 HP+2·풀탄·카운터 / 실패 시 스승 강화!';
     case 'chronos':
-      return 'FINAL 크로노스 · P1 B1 속도역전(⚡ 최선공!) → P2 시간되감기 → P3 0탄 서든데스!';
+      return 'FINAL 크로노스 · P1 랜덤 ⏳역전박자 → P2 시간역행+⏳과거잔상 타일 → P3 0탄 & B3 시간정지!';
   }
 }
 
@@ -278,8 +281,10 @@ class GungloveApp {
     const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
     const player = createPlayer(perks);
     const enemyArch = LEAGUES[leagueId].enemies[0];
+    this.meta = recordBossEncounter(this.meta, enemyArch.id);
+    saveGymMeta(this.meta);
     const enemy = createEnemy(enemyArch);
-    const enemyScout = createEnemyScoutState();
+    const enemyScout = createEnemyScoutState(this.meta.bossEncounters?.[enemyArch.id] ?? 1);
     const enemyPlan = planEnemyBeats(enemyArch, enemy, player, 1, Math.random, enemyScout);
 
     return {
@@ -590,6 +595,10 @@ class GungloveApp {
       if (ev.bombTilesAfter !== undefined) simEnemy.bombTiles = [...ev.bombTilesAfter];
       if (ev.airborneAfter !== undefined) simEnemy.airborne = ev.airborneAfter;
       if (ev.omegaProtocolAfter !== undefined) simEnemy.omegaProtocol = ev.omegaProtocolAfter;
+      if (ev.reaperDoomAfter !== undefined) simEnemy.reaperDoom = ev.reaperDoomAfter;
+      if (ev.reaperTilesAfter !== undefined) simEnemy.reaperTiles = [...ev.reaperTilesAfter];
+      if (ev.musashiStanceAfter !== undefined) simEnemy.musashiStance = ev.musashiStanceAfter;
+      if (ev.chronosEchoTilesAfter !== undefined) simEnemy.chronosEchoTiles = [...ev.chronosEchoTilesAfter];
       if (ev.chronosPhaseAfter !== undefined) simEnemy.chronosPhase = ev.chronosPhaseAfter;
       if (ev.bonusTags.some((t) => t.includes('금강불괴'))) simEnemy.goldenBodyReady = false;
     } else {
@@ -622,6 +631,10 @@ class GungloveApp {
       if (ev.bombTilesAfter !== undefined) simEnemy.bombTiles = [...ev.bombTilesAfter];
       if (ev.airborneAfter !== undefined) simEnemy.airborne = ev.airborneAfter;
       if (ev.omegaProtocolAfter !== undefined) simEnemy.omegaProtocol = ev.omegaProtocolAfter;
+      if (ev.reaperDoomAfter !== undefined) simEnemy.reaperDoom = ev.reaperDoomAfter;
+      if (ev.reaperTilesAfter !== undefined) simEnemy.reaperTiles = [...ev.reaperTilesAfter];
+      if (ev.musashiStanceAfter !== undefined) simEnemy.musashiStance = ev.musashiStanceAfter;
+      if (ev.chronosEchoTilesAfter !== undefined) simEnemy.chronosEchoTiles = [...ev.chronosEchoTilesAfter];
       if (ev.chronosPhaseAfter !== undefined) simEnemy.chronosPhase = ev.chronosPhaseAfter;
       if (ev.type === 'phase_shift') {
         simEnemy.enraged = true;
@@ -1126,7 +1139,9 @@ class GungloveApp {
       ammo: nextMaxAmmo,
     };
     this.state.enemy = createEnemy(arch);
-    this.state.enemyScout = createEnemyScoutState();
+    this.meta = recordBossEncounter(this.meta, arch.id);
+    saveGymMeta(this.meta);
+    this.state.enemyScout = createEnemyScoutState(this.meta.bossEncounters?.[arch.id] ?? 1);
     this.state.enemyPlan = planEnemyBeats(
       arch,
       this.state.enemy,
@@ -1244,7 +1259,7 @@ class GungloveApp {
         ammo: nextMaxAmmo,
       };
       const enemy = createEnemy(arch);
-      const enemyScout = createEnemyScoutState();
+      const enemyScout = createEnemyScoutState((this.meta.bossEncounters?.[arch.id] ?? 0) + 1);
       this.state = {
         ...this.createFreshRun(this.state.completedRuns, leagueId),
         player,
@@ -1292,6 +1307,7 @@ class GungloveApp {
   private getCompactBossBadge(): string {
     const e = this.state.enemy;
     const seen = this.state.enemyScout.seenMoves.size;
+    const masteryTag = getBossMasteryLabel(this.state.enemyScout.stageAttempts);
     const shieldPrefix =
       e.shield > 0
         ? `🛡 실드 x${e.shield}${e.shieldReflect ? '(반사)' : ''} · 훅 파쇄! | `
@@ -1401,27 +1417,37 @@ class GungloveApp {
       return `${shieldPrefix}${protoTxt}${ovTxt}${e.enraged ? ' · 각성+1' : ''} · 파악 ${seen}종`;
     }
     if (e.spriteId === 'reaper') {
-      return `${shieldPrefix}💀 내 표식 ${this.state.player.markStacks}/2(2중첩 처형! 위빙 정화) · 파악 ${seen}종`;
+      const doom = e.reaperDoom ?? 3;
+      const tileTxt = e.reaperTiles?.length ? ` · 💀사선 ${e.reaperTiles.map((t) => t + 1).join('·')}칸!` : '';
+      return `${shieldPrefix}💀 카운트 ${doom}/3${doom === 0 ? '(처형 준비!!)' : ''}${e.reaperReverseBrand ? ' · 역낙인+2!' : ''}${tileTxt} · ${masteryTag}`;
     }
     if (e.spriteId === 'ares') {
-      return `${shieldPrefix}🔥 양쪽 코너 화염(벽꿍+2·대기-2) · 반사 아이기스! · 파악 ${seen}종`;
+      const lavaTxt = (e.aresLavaDepth ?? 0) >= 2 ? '🔥용암 확대(1·2·6·7칸)!' : '🔥코너 용암(T3 확대!)';
+      return `${shieldPrefix}${lavaTxt} · 아레스 용암 밀기 +4·방패용해! · ${masteryTag}`;
     }
     if (e.spriteId === 'musashi') {
-      return `${shieldPrefix}쌍검 발도 기 ${e.iaidoCharge}/3(피격 해제) · 관통참 위빙! · 파악 ${seen}종`;
+      const stTxt =
+        e.musashiStance === 'heaven'
+          ? '☀️천(원거리반사·어퍼/훅+2!)'
+          : '🌙지(근접반사·잽/라이트+2!)';
+      return `${shieldPrefix}${stTxt}${e.musashiClashBroken ? ' · ⚔️기절 2배!' : ' · 천지양단=⚔️CLASH!'} · ${masteryTag}`;
     }
     if (e.spriteId === 'old_bolt') {
       const cp = (e.copiedPerks ?? []).map((id) => PERKS[id].name).join('·');
-      return `${shieldPrefix}스승 역장착: ${cp || '특전 복사'} · 파악 ${seen}종`;
+      return `${shieldPrefix}🥊 시험: [${boltTrialLabel(e.boltTrial)}] · 복사:${cp || '특전'} · ${masteryTag}`;
     }
     if (e.spriteId === 'chronos') {
       const ph = e.chronosPhase ?? 1;
+      const echoTxt = e.chronosEchoTiles?.length
+        ? ` · ⏳잔상 ${e.chronosEchoTiles.map((t) => t + 1).join('·')}칸!`
+        : '';
       return ph === 1
-        ? `${shieldPrefix}⏳ P1: B1 속도 역전(⚡ 최선공!) · 파악 ${seen}종`
+        ? `${shieldPrefix}⏳ P1: B${(e.tempoReversedBeat ?? 0) + 1} 속도역전(⚡ 최선공!) · ${masteryTag}`
         : ph === 2
-          ? `${shieldPrefix}⏳ P2: 시간 되감기 완료(+1) · 33%↓ 서든데스!`
-          : `${shieldPrefix}⏳ P3 서든데스: 전원 0탄 혈전!!`;
+          ? `${shieldPrefix}⏪ P2: B${(e.tempoReversedBeat ?? 0) + 1} 역전${echoTxt} · 33%↓ 시간정지! · ${masteryTag}`
+          : `${shieldPrefix}⏸️ P3 시간정지: 0탄 혈전 & B3 최우선!! · ${masteryTag}`;
     }
-    return `${shieldPrefix}1공개·1힌트·1??? · 파악 ${seen}종`;
+    return `${shieldPrefix}${masteryTag} · 파악 ${seen}종`;
   }
 
   private getInspectorBannerHtml(): string | null {
@@ -1866,6 +1892,10 @@ class GungloveApp {
           s.enemy.kageWeakness === moveId;
         const isValkyrieAntiAir =
           Boolean(s.enemy.airborne) && (moveId === 'jab' || moveId === 'cross');
+        const isMusashiBreak =
+          s.enemy.spriteId === 'musashi' &&
+          ((s.enemy.musashiStance === 'heaven' && (moveId === 'hook' || moveId === 'upper')) ||
+            (s.enemy.musashiStance === 'earth' && (moveId === 'jab' || moveId === 'cross')));
         const comboHint =
           plannedAttackStreak >= 2
             ? '🔥3타!'
@@ -1884,15 +1914,23 @@ class GungloveApp {
             ? '🎯분신약점!'
             : isValkyrieAntiAir
               ? '🚀격추+2!'
-              : comboHint ??
-                (adaptLv > 0
-                  ? `학습Lv${adaptLv}`
-                  : moveId === 'hook' && s.enemy.shield > 0
-                    ? `실드x${s.enemy.shield}파쇄!`
-                    : rangeText);
+              : isMusashiBreak
+                ? s.enemy.musashiStance === 'heaven'
+                  ? '☀️천파훼+2!'
+                  : '🌙지파훼+2!'
+                : comboHint ??
+                  (adaptLv > 0
+                    ? `학습Lv${adaptLv}`
+                    : moveId === 'hook' && s.enemy.shield > 0
+                      ? `실드x${s.enemy.shield}파쇄!`
+                      : rangeText);
         const hookHotCls = isEmpLocked
           ? 'emp-locked'
-          : (moveId === 'hook' && s.enemy.shield > 0) || comboHint || isKageWeak || isValkyrieAntiAir
+          : (moveId === 'hook' && s.enemy.shield > 0) ||
+              comboHint ||
+              isKageWeak ||
+              isValkyrieAntiAir ||
+              isMusashiBreak
             ? 'hook-hot'
             : '';
         const markedForNext = s.enemy.markStacks > 0 || s.playerPlan.includes('jab');

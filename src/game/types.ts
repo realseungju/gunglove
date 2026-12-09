@@ -137,6 +137,7 @@ export type MoveId =
   | 'omega_overdrive'
   // League 6: Mythic & Legend Finale
   | 'reaper_brand'
+  | 'soul_blink'
   | 'death_toll'
   | 'ares_aegis'
   | 'flame_lance'
@@ -204,6 +205,7 @@ export interface GymMetaState {
   pureMode: boolean;
   unlockedRelics: RelicId[];
   equippedRelic: RelicId | null;
+  bossEncounters: Partial<Record<FighterSpriteId, number>>;
 }
 
 export interface MoveDef {
@@ -280,10 +282,19 @@ export interface FighterState {
   bombTiles?: number[]; // Valkyrie: red bombing target tiles on the ring!
   omegaProtocol?: 'assault' | 'sniper' | 'aegis'; // Omega MK-X active mode!
   omegaOverloadTurns?: number; // Omega MK-X takes +2 dmg after Aegis shattered!
+  reaperDoom?: number; // Reaper Doom Countdown (3 -> 2 -> 1 -> 0 = Execution!)
+  reaperTiles?: number[]; // Reaper purple doom line tiles on the ring
+  reaperReverseBrand?: boolean; // Reaper takes +2 dmg after player rewinds doom!
+  aresLavaDepth?: number; // Ares shrinking lava ring: 1 = [0,6], 2 = [0,1,5,6]!
+  musashiStance?: 'heaven' | 'earth'; // Musashi dual-blade Heaven/Earth stance!
+  musashiClashBroken?: boolean; // Musashi stunned after CLASH (takes 2x next hit!)
+  boltTrial?: 'one_two' | 'slip_dodge' | 'hook_break' | 'combo_3'; // Old Bolt active trial!
+  boltTrialBuff?: boolean; // Old Bolt buffed (+1 dmg) after player fails a trial
   copiedPerks?: PerkId[]; // Old Bolt: mirrors up to 2 of player's perks
   chronosPhase?: 1 | 2 | 3; // Chronos 3-phase boss tracker
   chronosRewindUsed?: boolean; // Chronos P2 1-time Time Rewind
-  tempoReversedBeat?: number; // Chronos P1 beat index where speed priority is reversed (0 = B1)
+  chronosEchoTiles?: number[]; // Chronos P2 past-turn echo tiles that detonate!
+  tempoReversedBeat?: number; // Chronos P1/P2 beat index where speed priority is reversed (0..2)
   luckyGutsUsed?: boolean; // Player: 1-per-round clutch 1HP survival trigger
   relicKingUsed?: boolean; // Relic King: 1-per-round HP<=50% refill
   relicChronosUsed?: boolean; // Relic Chronos: 1-per-round time rewind revive
@@ -320,6 +331,7 @@ export interface EnemyScoutState {
   lastPatternKey?: string;
   recentPlayerMoves: MoveId[];
   lastBarrageTurn?: number;
+  stageAttempts?: number; // Number of times player has fought this boss (unlocks faster intel!)
 }
 
 export type BeatEventType =
@@ -369,6 +381,13 @@ export interface BeatEvent {
   bombTilesAfter?: number[];
   airborneAfter?: boolean;
   omegaProtocolAfter?: 'assault' | 'sniper' | 'aegis';
+  reaperDoomAfter?: number;
+  reaperTilesAfter?: number[];
+  aresLavaDepthAfter?: number;
+  musashiStanceAfter?: 'heaven' | 'earth';
+  isClash?: boolean;
+  boltTrialAfter?: 'one_two' | 'slip_dodge' | 'hook_break' | 'combo_3';
+  chronosEchoTilesAfter?: number[];
   chronosPhaseAfter?: 1 | 2 | 3;
   isLubuSoulRebirth?: boolean;
   isLucky?: boolean;

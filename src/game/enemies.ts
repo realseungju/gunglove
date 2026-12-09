@@ -639,32 +639,32 @@ export const MYTHIC_ENEMIES: EnemyArchetype[] = [
   {
     id: 'reaper',
     name: '"리퍼" 데드아이',
-    title: 'R26 · 저승사자 건슬링어',
+    title: 'R26 · 저승사자 · 사선 카운트다운',
     maxHp: 27,
     maxAmmo: 5,
-    styleTip: '사신의 표식 2중첩 시 선고 즉사 처형! 위빙 회피에 성공하면 표식 1스택이 정화됩니다!',
-    passiveDesc: '사신의 낙인(표식 2중첩 시 선고 즉사 처형 · 위빙 성공 시 표식 -1 정화) · 페인트 45%',
+    styleTip: '💀사신 카운트 3→0 도달 시 위빙불가 처형! 위빙·훅파쇄·3연타로 +2 되감기 & 역낙인(+2뎀)!',
+    passiveDesc: '사신 카운트다운(3→0 처형!) + 망령 도약(💀사선 타일) · 위빙/훅파쇄/3타로 카운트 +2 되감기! · 페인트 45%',
     hideOneBeat: true,
     feintChance: 0.45,
     patterns: [
+      ['reaper_brand', 'soul_blink', 'death_toll'],
+      ['soul_blink', 'reaper_brand', 'death_toll'],
       ['reaper_brand', 'reaper_brand', 'death_toll'],
-      ['reaper_brand', 'death_toll', 'backstep'],
-      ['backstep', 'reaper_brand', 'death_toll'],
-      ['guard', 'reaper_brand', 'reaper_brand'],
+      ['guard', 'soul_blink', 'reaper_brand'],
       ['reaper_brand', 'slip', 'death_toll'],
-      ['step_in', 'reaper_brand', 'death_toll'],
+      ['soul_blink', 'death_toll', 'reaper_brand'],
       ['reaper_brand', 'guard', 'death_toll'],
-      ['death_toll', 'reaper_brand', 'reaper_brand'],
+      ['death_toll', 'soul_blink', 'reaper_brand'],
     ],
   },
   {
     id: 'ares',
     name: '"아레스" 워로드',
-    title: 'R27 · 불타는 링의 전쟁신',
+    title: 'R27 · 좁아지는 용암 투기장',
     maxHp: 30,
     maxAmmo: 5,
-    styleTip: '양쪽 코너(1·7칸)에 상시 화염! 벽꿍 화상 +2 & 코너 대기 -2 → 훅으로 반사실드 깨고 중앙 점유!',
-    passiveDesc: '불타는 양쪽 코너(벽꿍 화상+2·코너 턴종료 -2) · 반사 아이기스+2 · 페인트 45%',
+    styleTip: 'T3부터 1·2 & 6·7칸까지 용암 확대! 어퍼/라이트로 아레스를 용암에 밀면 +4뎀 & 방패 용해!',
+    passiveDesc: '좁아지는 용암 링(T1~2 1·7칸 → T3+ 1·2·6·7칸!) · 아레스 용암 추락 시 +4뎀·방패 용해! · 페인트 45%',
     hideOneBeat: true,
     feintChance: 0.45,
     patterns: [
@@ -681,32 +681,32 @@ export const MYTHIC_ENEMIES: EnemyArchetype[] = [
   {
     id: 'musashi',
     name: '"무사시" 검성',
-    title: 'R28 · 이도류 검성 (중간보스)',
+    title: 'R28 · 이도류 천·지 태세 & 합(CLASH)',
     maxHp: 28,
-    maxAmmo: 4,
-    styleTip: '이도류 발도는 2뎀 견제와 동시에 발도 기 축적! 기 쌓이면 선공 타격으로 즉시 해제 & 관통참 위빙!',
-    passiveDesc: '이도류 발도(공격+기 동시 축적 · 피격 해제) · 가드관통 쌍검참 · 페인트 50%',
+    maxAmmo: 5,
+    styleTip: '☀️천(원거리 반사→어퍼/훅+2!) ↔ 🌙지(근접 반사→잽/라이트+2!) · 천지양단에 동속/카운터로 ⚔️CLASH 기절!',
+    passiveDesc: '☀️천·🌙지 이도류 태세(반대 계열 +2·빈틈!) + 천지양단 ⚔️CLASH 검극(기절·다음 2배!) · 페인트 50%',
     hideOneBeat: true,
     feintChance: 0.5,
     patterns: [
       ['dual_iaido', 'cross_slash', 'heaven_cleave'],
-      ['dual_iaido', 'dual_iaido', 'heaven_cleave'],
-      ['step_in', 'dual_iaido', 'cross_slash'],
+      ['step_in', 'dual_iaido', 'heaven_cleave'],
+      ['dual_iaido', 'heaven_cleave', 'backstep'],
       ['guard', 'dual_iaido', 'cross_slash'],
       ['dual_iaido', 'slip', 'heaven_cleave'],
-      ['dual_iaido', 'cross_slash', 'dual_iaido'],
-      ['step_in', 'dual_iaido', 'heaven_cleave'],
-      ['dual_iaido', 'guard', 'cross_slash'],
+      ['cross_slash', 'dual_iaido', 'heaven_cleave'],
+      ['step_in', 'cross_slash', 'heaven_cleave'],
+      ['dual_iaido', 'guard', 'heaven_cleave'],
     ],
   },
   {
     id: 'old_bolt',
     name: '"올드 볼트"',
-    title: 'R29 · 전설의 건복싱 스승',
+    title: 'R29 · 전설의 스승 · 3대 졸업 시험',
     maxHp: 30,
     maxAmmo: 5,
-    styleTip: '플레이어가 보유한 특전 최대 2개를 역장착해 출전! 내 빌드의 시너지 조건을 역봉쇄하세요!',
-    passiveDesc: '제자의 기술 역습(플레이어 특전 2종 역장착!) · 정점 건복싱 콤보 · 페인트 50%',
+    styleTip: '내 특전 2종 역장착 + 매 턴 스승 시험 과제! 달성 시 풀탄·HP+2·스승 빈틈 / 실패 시 스승 강화!',
+    passiveDesc: '플레이어 특전 2종 역장착 + 매 턴 스승 시험(원투/위빙/훅파쇄/3연타) 달성 보너스! · 페인트 50%',
     hideOneBeat: true,
     feintChance: 0.5,
     patterns: [
@@ -726,8 +726,8 @@ export const MYTHIC_ENEMIES: EnemyArchetype[] = [
     title: 'R30 · 시간의 신 (최종 보스 · 3P)',
     maxHp: 36,
     maxAmmo: 6,
-    styleTip: 'P1 매 턴 1박자 속도 역전(⚡ 최선공!) → P2 HP 66%↓ 1회 시간 되감기(+6HP) → P3 33%↓ 전원 0탄 서든데스!',
-    passiveDesc: '3페이즈: P1 B1 속도역전 · P2 1회 시간되감기(+6HP·풀탄) · P3 전원 0탄 서든데스 · 페인트 55%',
+    styleTip: 'P1 매 턴 랜덤 ⏳역전박자 → P2 66%↓ 시간역행 & ⏳과거잔상 타일 → P3 33%↓ 0탄 & B3 시간정지!',
+    passiveDesc: '3막 시간 조작: P1 랜덤 ⏳속도역전 · P2 시간되감기+⏳잔상 타일 · P3 0탄 & B3 시간정지! · 페인트 55%',
     hideOneBeat: true,
     feintChance: 0.55,
     patterns: [
@@ -826,12 +826,13 @@ export const LEAGUES: Record<
   },
 };
 
-export function createEnemyScoutState(): EnemyScoutState {
+export function createEnemyScoutState(stageAttempts = 1): EnemyScoutState {
   return {
     seenMoves: new Set<MoveId>(),
     bonusReveals: 0,
     lastPatternKey: undefined,
     recentPlayerMoves: [],
+    stageAttempts: Math.max(1, stageAttempts),
   };
 }
 
@@ -995,25 +996,50 @@ function applyScoutVisibility(
     return beats;
   }
 
-  // Turn 1: opening fog-of-war (all 3 beats completely hidden)
-  if (turnNumber <= 1) {
-    return moves.map((move) => ({
-      move,
-      hidden: true,
-      scouted: false,
-    }));
+  const attempts = scoutState.stageAttempts ?? 1;
+  const mastery = attempts >= 4 ? 2 : attempts >= 2 ? 1 : 0;
+
+  // Gradual reveal curve scaled by turn number AND stage familiarity (repeated attempts)!
+  // - Lv0 (초면 1전): T1~2 all ??? -> T3 1 hint -> T4+ 1 open + 1 hint
+  // - Lv1 (관찰 2~3전): T1 all ??? -> T2 1 hint -> T3+ 1 open + 1 hint
+  // - Lv2 (간파 4전+): T1 1 hint -> T2+ 1 open + 1 hint
+  let openCount = 0;
+  let hintCount = 0;
+  if (mastery === 0) {
+    if (turnNumber >= 4) {
+      openCount = 1;
+      hintCount = 1;
+    } else if (turnNumber === 3) {
+      openCount = 0;
+      hintCount = 1;
+    }
+  } else if (mastery === 1) {
+    if (turnNumber >= 3) {
+      openCount = 1;
+      hintCount = 1;
+    } else if (turnNumber === 2) {
+      openCount = 0;
+      hintCount = 1;
+    }
+  } else {
+    if (turnNumber >= 2) {
+      openCount = 1;
+      hintCount = 1;
+    } else {
+      openCount = 0;
+      hintCount = 1;
+    }
   }
 
-  // Turn 2+: 1 full reveal + 1 tempo hint + 1 full mystery (randomized slot positions!)
   const order = shuffleIndices(rng);
-  const openIdx = order[0];
-  const hintIdx = order[1];
+  const openSet = new Set<number>(order.slice(0, openCount));
+  const hintSet = new Set<number>(order.slice(openCount, openCount + hintCount));
 
   const beats: PlannedBeat[] = moves.map((move, idx) => {
-    if (idx === openIdx) {
+    if (openSet.has(idx)) {
       return { move, hidden: false, scouted: false };
     }
-    if (idx === hintIdx) {
+    if (hintSet.has(idx)) {
       return {
         move,
         hidden: true,
@@ -1031,9 +1057,11 @@ function applyScoutVisibility(
   // Adaptive anti-slip feint boost if player spammed Slip recently
   const recentSlips = scoutState.recentPlayerMoves.filter((m) => m === 'slip').length;
   const extraFeintBoost = recentSlips >= 2 ? 0.15 : 0;
-  maybeAssignFeint(beats, archetype, turnNumber, rng, extraFeintBoost);
+  if (openCount > 0) {
+    maybeAssignFeint(beats, archetype, turnNumber, rng, extraFeintBoost);
+  }
 
-  // Spend earned bonusReveals (from dodges / whiffs / Hook shield shatters)
+  // Spend earned bonusReveals (from dodges / whiffs / Hook shield shatters) to pry intel open early!
   if (scoutState.bonusReveals > 0) {
     let remaining = scoutState.bonusReveals;
     // Priority 1: Expose an active feint on the open beat

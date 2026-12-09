@@ -8,6 +8,7 @@ import {
   canAffordMoveAt,
   createEnemy,
   createPlayer,
+  isAresLavaTile,
   resolveExchange,
 } from './engine';
 import { createZeroGymLevels } from './meta';
@@ -244,14 +245,33 @@ function chooseBotPlan(
     } else if (enemy.spriteId === 'brutus' && (enemy.spinUp ?? 0) >= 1) {
       // Reset Brutus spin-up with Hook or knockback Upper/Cross!
       prefs = simDist <= 2 ? ['hook', 'upper', 'jab'] : ['cross', 'step_in', 'jab'];
-    } else if (enemy.spriteId === 'ares' && player.pos === 0 && b === 0) {
-      // Escape Ares burning corner immediately!
+    } else if (enemy.spriteId === 'ares' && isAresLavaTile(simPlayerPos, enemy.aresLavaDepth ?? 0) && b === 0) {
+      // Escape Ares shrinking lava zone immediately!
       prefs = ['step_in', 'upper', 'hook'];
-    } else if (enemy.spriteId === 'reaper' && player.markStacks >= 1 && eDef?.kind === 'attack') {
-      // Cleanse Reaper mark by slipping!
-      prefs = ['slip', 'backstep', 'jab'];
+    } else if (enemy.spriteId === 'reaper' && enemy.reaperTiles?.includes(simPlayerPos) && b === 0) {
+      // Step off Reaper doom line tile!
+      prefs = simDist >= 2 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
+    } else if (enemy.spriteId === 'reaper' && (enemy.reaperDoom ?? 3) <= 1 && eDef?.kind === 'attack') {
+      // Rewind Reaper doom countdown by slipping!
+      prefs = ['slip', 'hook', 'backstep'];
+    } else if (enemy.spriteId === 'musashi' && eMove === 'heaven_cleave') {
+      // Clash Musashi's heaven_cleave with Upper/Cross or Slip Counter!
+      prefs = simDist <= 2 ? ['upper', 'cross', 'slip'] : ['cross', 'upper', 'slip'];
+    } else if (enemy.spriteId === 'musashi' && enemy.musashiStance) {
+      // Respect Musashi's Heaven (use hook/upper) vs Earth (use jab/cross) stance!
+      prefs =
+        enemy.musashiStance === 'heaven'
+          ? simDist <= 2
+            ? ['hook', 'upper', 'step_in']
+            : ['step_in', 'upper', 'hook']
+          : simDist >= 2 && simDist <= 4
+            ? ['cross', 'jab', 'backstep']
+            : ['jab', 'backstep', 'cross'];
+    } else if (enemy.spriteId === 'chronos' && enemy.chronosEchoTiles?.includes(simPlayerPos) && b <= 1) {
+      // Move off Chronos P2 echo tile before Beat 2 detonation!
+      prefs = simDist >= 2 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
     } else if (enemy.spriteId === 'chronos' && enemy.tempoReversedBeat === b) {
-      // Chronos P1 Beat 1 Tempo Reversal: slow moves (cross/upper) strike FIRST!
+      // Chronos Tempo Reversal: slow moves (cross/upper) strike FIRST!
       prefs = simDist >= 2 && simDist <= 4 ? ['cross', 'upper', 'hook'] : ['upper', 'hook', 'step_in'];
     } else if (eMove === 'gunkata_parry') {
       // Never jab/hook into Wicks' Gun-Kata parry! Punish with Uppercut or Cross, or step out!
@@ -431,7 +451,7 @@ export function simulateStrategy(
         };
       }
 
-      const scout = createEnemyScoutState();
+      const scout = createEnemyScoutState(4);
       let winner: 'player' | 'enemy' | null = null;
       for (let t = 1; t <= 30 && !winner; t++) {
         runTurns += 1;

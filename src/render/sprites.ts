@@ -1489,6 +1489,85 @@ function drawWeaponGlove(
     return;
   }
 
+  if (spriteId === 'reaper') {
+    // Shadow Reaper Skeletal Gauntlet + Giant Glowing Violet Death Scythe (사신의 낫)!
+    box3(ctx, px, x - 3, y - 3, 6, 5, '#2e1065', ink, '#c084fc', '#09060a');
+    if (isFront && !pose.startsWith('ko_')) {
+      const isStrike = pose === 'jab' || pose === 'cross' || pose === 'hook' || pose === 'upper';
+      const shaftLen = isStrike ? 28 : 21;
+      box3(ctx, px, x - 8, y - 1, shaftLen, 2, '#1e1b4b', ink, '#7e22ce', '#050308');
+      // Sweeping curved violet-white death scythe crescent blade!
+      const bx = x + shaftLen - 10;
+      box3(ctx, px, bx, y - 9, 4, 11, '#c084fc', ink, '#ffffff', '#581c87');
+      box3(ctx, px, bx + 3, y - 10, 6, 4, '#f8fafc', ink, '#ffffff', '#c084fc');
+      box3(ctx, px, bx + 7, y - 8, 4, 7, '#a855f7', ink, '#f5d0fe', '#4c1d95');
+      pxRect(ctx, px, bx + 9, y - 2, 2, 4, '#ffffff'); // razor scythe tip
+    }
+    return;
+  }
+
+  if (spriteId === 'ares') {
+    // War God Molten Gauntlet + Blazing Flame Lance & Spiked Molten Aegis Shield!
+    box3(ctx, px, x - 4, y - 4, 7, 7, '#b91c1c', ink, '#fde047', '#450a0a');
+    if (isFront && !pose.startsWith('ko_')) {
+      const lanceLen = pose === 'jab' || pose === 'cross' || pose === 'hook' ? 27 : 19;
+      box3(ctx, px, x - 6, y - 1, lanceLen, 3, '#7c2d12', ink, '#f97316', '#450a0a');
+      box3(ctx, px, x + lanceLen - 8, y - 4, 9, 8, '#f97316', ink, '#fef08a', '#dc2626');
+      pxRect(ctx, px, x + lanceLen - 5, y - 2, 6, 4, '#ffffff'); // molten spear core
+      // Spiked Molten Aegis Shield
+      const sx = pose === 'guard' ? x + 3 : x - 2;
+      box3(ctx, px, sx, y - 9, 6, 17, '#dc2626', ink, '#f59e0b', '#450a0a');
+      pxRect(ctx, px, sx + 2, y - 5, 2, 9, '#fef08a');
+    }
+    return;
+  }
+
+  if (spriteId === 'musashi') {
+    // True Niten Ichi-ryu Dual Blades: Long Katana in front hand + Wakizashi in back hand!
+    box3(ctx, px, x - 3, y - 3, 5, 5, '#334155', ink, '#e2e8f0', '#0f172a');
+    if (!pose.startsWith('ko_')) {
+      const isStrike = pose === 'jab' || pose === 'cross' || pose === 'hook' || pose === 'upper';
+      if (isFront) {
+        const len = isStrike ? 25 : 18;
+        box3(ctx, px, x + 1, y - 2, len, 3, '#e2e8f0', ink, '#ffffff', '#64748b');
+        pxRect(ctx, px, x + 2, y - 2, len - 2, 1, '#ffffff');
+        pxRect(ctx, px, x, y - 4, 2, 7, '#f5b82e'); // golden tsuba
+        if (isStrike) pxRect(ctx, px, x + 5, y - 4, len - 5, 1, '#f43f5e'); // crimson blade aura
+      } else {
+        // Off-hand Wakizashi!
+        const len = isStrike ? 17 : 13;
+        box3(ctx, px, x + 1, y - 1, len, 2, '#cbd5e1', ink, '#ffffff', '#475569');
+        pxRect(ctx, px, x, y - 3, 2, 5, '#f5b82e');
+      }
+    }
+    return;
+  }
+
+  if (spriteId === 'old_bolt') {
+    // Legendary Mentor Golden-Crimson Master Gun-Gauntlets!
+    box3(ctx, px, x - 6, y - 3, 5, 6, '#1e3a8a', ink, '#f5b82e', '#0f172a');
+    pxRect(ctx, px, x - 5, y - 2, 3, 2, '#fef08a');
+    box3(ctx, px, x - 2, y - 4, 9, 8, '#dc2626', ink, '#fef08a', '#7f1d1d');
+    pxRect(ctx, px, x, y - 3, 6, 2, '#f5b82e'); // gold championship knuckle plate
+    box3(ctx, px, x + 6, y - 2, 4, 4, '#f5b82e', ink, '#ffffff', '#92400e');
+    if (isFront) pxRect(ctx, px, x + 9, y - 1, 2, 2, '#38bdf8'); // cyan master core
+    return;
+  }
+
+  if (spriteId === 'chronos') {
+    // Astral Time-God Hourglass Chrono-Gauntlets!
+    box3(ctx, px, x - 4, y - 4, 8, 8, '#0d9488', ink, '#99f6e4', '#134e4a');
+    pxRect(ctx, px, x - 2, y - 3, 4, 2, '#f5b82e'); // hourglass top
+    pxRect(ctx, px, x - 1, y - 1, 2, 2, '#ffffff'); // time sand nexus
+    pxRect(ctx, px, x - 2, y + 1, 4, 2, '#f5b82e'); // hourglass bottom
+    if (isFront && !pose.startsWith('ko_')) {
+      const beamLen = pose === 'jab' || pose === 'cross' || pose === 'hook' || pose === 'upper' ? 14 : 7;
+      box3(ctx, px, x + 4, y - 2, beamLen, 4, '#2dd4bf', ink, '#ffffff', '#0f766e');
+      pxRect(ctx, px, x + 5, y - 1, beamLen - 1, 2, '#fef08a');
+    }
+    return;
+  }
+
   // Pure Classic Boxing Legends (Floyd / Pacman / Foreman / Tyson / Ali) — classic laced boxing gloves!
   if (
     spriteId === 'floyd' ||
@@ -1710,6 +1789,14 @@ export function drawFighterSprite(
     pxRect(ctx, px, torsoX - 7, torsoY - 5, 6, 2, '#f5b82e');
     box3(ctx, px, torsoX - 6, torsoY + 1, 7, 13, '#1e1b4b', ink, '#7e22ce', '#09060a');
     pxRect(ctx, px, torsoX - 5, torsoY + 12, 5, 2, '#f5b82e');
+  } else if (spriteId === 'chronos') {
+    // Giant Floating Golden Clockwork Halo + Astral Shroud behind the God of Time!
+    const bob = pose === 'idle_b' ? -1 : 0;
+    box3(ctx, px, torsoX - 10, torsoY - 12 + bob, 16, 3, '#f5b82e', ink, '#fef08a', '#92400e');
+    box3(ctx, px, torsoX - 10, torsoY - 12 + bob, 3, 16, '#f5b82e', ink, '#fef08a', '#92400e');
+    pxRect(ctx, px, torsoX - 6, torsoY - 8 + bob, 8, 2, '#2dd4bf'); // glowing clock hand
+    box3(ctx, px, torsoX - 7, torsoY + 1, 8, 17, '#0f172a', ink, '#2dd4bf', ink);
+    pxRect(ctx, px, torsoX - 7, torsoY + 16, 8, 2, '#f5b82e');
   } else if (
     isSpartan ||
     isKing ||
@@ -1717,7 +1804,7 @@ export function drawFighterSprite(
     spriteId === 'lubu' ||
     spriteId === 'reaper' ||
     spriteId === 'ares' ||
-    spriteId === 'chronos' ||
+    spriteId === 'musashi' ||
     spriteId === 'kage'
   ) {
     const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
@@ -1876,6 +1963,41 @@ export function drawFighterSprite(
     pxRect(ctx, px, torsoX + 5, torsoY + 5, 3, 2, '#fef08a');
     pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 3, '#f5b82e');
     box3(ctx, px, torsoX + torsoW - 3, torsoY - 3, 5, 5, '#4c1d95', ink, '#f5b82e', '#1e0436');
+  } else if (spriteId === 'reaper') {
+    // Spectral Obsidian Reaper Shroud + Glowing Violet Skeletal Ribcage Emblem!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#0f0a18', ink, '#581c87', '#030206');
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, torsoW - 4, 1, '#e9d5ff'); // rib 1
+    pxRect(ctx, px, torsoX + 2, torsoY + 4, torsoW - 4, 1, '#c084fc'); // rib 2
+    pxRect(ctx, px, torsoX + 3, torsoY + 6, torsoW - 6, 1, '#a855f7'); // rib 3
+    pxRect(ctx, px, torsoX + 4, torsoY + 1, 2, 7, '#e9d5ff'); // sternum
+  } else if (spriteId === 'ares') {
+    // Molten Bronze-Crimson War God Cuirass with Glowing Lava Fissures + Flaming Pauldrons!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#7f1d1d', ink, '#dc2626', '#450a0a');
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, 3, 2, '#f97316'); // magma fissure left
+    pxRect(ctx, px, torsoX + 7, torsoY + 2, 3, 2, '#f97316'); // magma fissure right
+    pxRect(ctx, px, torsoX + 5, torsoY + 4, 3, 4, '#fef08a'); // blazing war core
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 3, '#f59e0b');
+    box3(ctx, px, torsoX - 4, torsoY - 3, 6, 6, '#dc2626', ink, '#fde047', '#7f1d1d');
+    pxRect(ctx, px, torsoX - 3, torsoY - 6, 3, 4, '#f97316'); // shoulder flame
+  } else if (spriteId === 'musashi') {
+    // Master Ronin Black-Crimson Haori + Crossed White Kimono + Gold Crest!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#0f172a', ink, '#334155', '#020617');
+    pxRect(ctx, px, torsoX + 2, torsoY + 1, 2, 5, '#f8fafc');
+    pxRect(ctx, px, torsoX + 5, torsoY + 2, 3, 3, '#e11d48'); // crimson haori lapel
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 3, '#f5b82e'); // golden obi
+  } else if (spriteId === 'old_bolt') {
+    // Legendary Mentor Navy-Gold Championship Ring Jacket!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#1e3a8a', ink, '#3b82f6', '#0f172a');
+    pxRect(ctx, px, torsoX + 1, torsoY, torsoW - 2, 2, '#f5b82e'); // gold collar
+    pxRect(ctx, px, torsoX + 4, torsoY + 2, 2, torsoH - 3, '#fef08a'); // gold zipper stripe
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 2, torsoW, 2, '#dc2626');
+  } else if (spriteId === 'chronos') {
+    // Astral Teal-Gold Time Deity Robe + Glowing Golden Hourglass Chest Sigil!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#0f172a', ink, '#2dd4bf', '#040a0e');
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, torsoW - 4, 2, '#f5b82e');
+    pxRect(ctx, px, torsoX + 4, torsoY + 4, 3, 2, '#ffffff');
+    pxRect(ctx, px, torsoX + 2, torsoY + 6, torsoW - 4, 2, '#f5b82e');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 2, torsoW, 2, '#2dd4bf');
   } else {
     // Muscular shirtless boxer torso (Player / Magnum King)
     box3(ctx, px, torsoX, torsoY, torsoW, torsoH, skin, ink, skinHi, skinDark);
