@@ -1,5 +1,32 @@
 import { MOVES } from './moves';
-import type { EnemyArchetype, EnemyScoutState, FighterState, LeagueId, MoveId, PlannedBeat } from './types';
+import type {
+  BeatHintKind,
+  EnemyArchetype,
+  EnemyScoutState,
+  FighterState,
+  LeagueId,
+  MoveId,
+  PlannedBeat,
+} from './types';
+
+const SHIELD_MOVES = new Set<MoveId>([
+  'guard',
+  'phalanx_march',
+  'shoulder_roll',
+  'rope_a_dope',
+  'peekaboo_step',
+]);
+
+const ADVANCE_MOVES = new Set<MoveId>([
+  'step_in',
+  'phalanx_march',
+  'flow_step',
+  'peekaboo_step',
+  'blitz_flurry',
+  'upper',
+  'magnum_rush',
+  'butterfly_sting',
+]);
 
 export const ENEMIES: EnemyArchetype[] = [
   {
@@ -8,15 +35,19 @@ export const ENEMIES: EnemyArchetype[] = [
     title: 'R1 · 스트리트 건복서',
     maxHp: 14,
     maxAmmo: 4,
-    styleTip: '정직한 원-투 패턴 · 반동 회피와 위빙 카운터 연습!',
-    passiveDesc: '패시브 없음 (기본 건복싱)',
-    hideOneBeat: false,
+    styleTip: '가드 실드는 훅으로 파쇄! 1공개·1힌트·1???를 읽으며 위빙 카운터 연습!',
+    passiveDesc: '지속 실드 기본 교본 (가드 방치 금지 · 훅으로 일괄 파쇄)',
+    hideOneBeat: true,
+    feintChance: 0,
     patterns: [
       ['step_in', 'jab', 'cross'],
       ['jab', 'cross', 'backstep'],
+      ['guard', 'jab', 'upper'],
+      ['step_in', 'guard', 'hook'],
+      ['jab', 'hook', 'guard'],
       ['step_in', 'upper', 'backstep'],
-      ['jab', 'hook', 'backstep'],
-      ['step_in', 'jab', 'hook'],
+      ['jab', 'jab', 'cross'],
+      ['step_in', 'slip', 'jab'],
     ],
   },
   {
@@ -25,15 +56,20 @@ export const ENEMIES: EnemyArchetype[] = [
     title: 'R2 · 스파르타 창방패 전사',
     maxHp: 18,
     maxAmmo: 4,
-    styleTip: '방패는 훅으로 파괴! 장창(2~3칸)은 1칸 안으로 파고들면 헛침!',
-    passiveDesc: '호플론 반사: 방패 가드 타격 시 반사 1 피해 (훅 파괴 시 무효)',
-    hideOneBeat: false,
+    styleTip: '방패 진격은 지속 반사실드 +2! 방치하면 계속 반사되니 훅으로 즉시 파쇄!',
+    passiveDesc: '호플론 지속 반사실드: 실드 유지 중 피격 -2·반사 1·공격 +1 (훅 일괄 파쇄) · 페인트 20%',
+    hideOneBeat: true,
+    feintChance: 0.2,
     patterns: [
       ['phalanx_march', 'spear_thrust', 'phalanx_march'],
       ['spear_thrust', 'phalanx_march', 'shield_bash'],
       ['step_in', 'phalanx_march', 'spear_thrust'],
       ['phalanx_march', 'shield_bash', 'spear_thrust'],
-      ['step_in', 'spear_thrust', 'backstep'],
+      ['step_in', 'spear_thrust', 'phalanx_march'],
+      ['phalanx_march', 'phalanx_march', 'shield_bash'],
+      ['backstep', 'spear_thrust', 'guard'],
+      ['shield_bash', 'phalanx_march', 'spear_thrust'],
+      ['phalanx_march', 'spear_thrust', 'shield_bash'],
     ],
   },
   {
@@ -42,15 +78,17 @@ export const ENEMIES: EnemyArchetype[] = [
     title: 'R3 · 발도술 사무라이 (중간보스)',
     maxHp: 20,
     maxAmmo: 4,
-    styleTip: '발도 준비 때 때리면 기가 풀림! 언제 베어낼지 랜덤(최대 3중첩)',
-    passiveDesc: '발도 축적(최대 3중첩): 준비 중 피해 -2 · 피격 시 발도 전부 해제',
+    styleTip: '발도 준비 때 타격 시 기 해제(훅은 파쇄 +2·적-1탄)! 페인트 발도 주의!',
+    passiveDesc: '발도 축적(최대 3중첩): 준비 중 -2 · 피격 시 해제(훅 파쇄 보너스) · 페인트 25%',
     hideOneBeat: true,
+    feintChance: 0.25,
     patterns: [
       ['iaido_stance', 'iaido_slash', 'iaido_stance'],
       ['iaido_stance', 'iaido_stance', 'iaido_cleave'],
       ['step_in', 'iaido_stance', 'iaido_cleave'],
       ['iaido_stance', 'iaido_cleave', 'backstep'],
       ['iaido_stance', 'iaido_stance', 'iaido_slash'],
+      ['guard', 'iaido_stance', 'iaido_slash'],
     ],
   },
   {
@@ -59,15 +97,20 @@ export const ENEMIES: EnemyArchetype[] = [
     title: 'R4 · 맨손 격투 철학자',
     maxHp: 22,
     maxAmmo: 4,
-    styleTip: '같은 기술 반복 금지! 4가지 기술을 섞고 위빙 카운터로 뚫으세요',
-    passiveDesc: '변증법적 학습: 피격 기술 학습(Lv1 -1 / Lv2 -2+반격, 카운터는 무시)',
+    styleTip: '같은 기술 반복 금지! 흘리기·가드 변속과 페인트(30%)를 읽어 뚫으세요',
+    passiveDesc: '변증법 학습(Lv1 -1 / Lv2 -2+반격, 카운터 무시) · 흘리기 반격 · 페인트 30%',
     hideOneBeat: true,
+    feintChance: 0.3,
     patterns: [
       ['flow_step', 'palm_strike', 'dialectic_flurry'],
       ['step_in', 'palm_strike', 'flow_step'],
       ['palm_strike', 'dialectic_flurry', 'backstep'],
       ['flow_step', 'dialectic_flurry', 'palm_strike'],
       ['step_in', 'flow_step', 'dialectic_flurry'],
+      ['guard', 'palm_strike', 'dialectic_flurry'],
+      ['palm_strike', 'flow_step', 'dialectic_flurry'],
+      ['dialectic_flurry', 'guard', 'palm_strike'],
+      ['step_in', 'dialectic_flurry', 'flow_step'],
     ],
   },
   {
@@ -76,20 +119,29 @@ export const ENEMIES: EnemyArchetype[] = [
     title: 'FINAL · 지하 격투장 챔피언',
     maxHp: 26,
     maxAmmo: 5,
-    styleTip: 'HP 절반 이하 시 2페이즈 각성(피해 +1 · 매그넘 러시 해금)!',
-    passiveDesc: '챔피언 각성: HP 50%↓ 탄창 풀충전 · 전 공격 +1 · 매그넘 러시',
+    styleTip: '철벽 실드 + 위빙 트랩 + 페인트 35%! HP 50%↓ 2페이즈 각성 주의',
+    passiveDesc: '챔피언 각성(HP 50%↓ +1·풀탄·매그넘 러시) · 실드·위빙 혼용 · 페인트 35%',
     hideOneBeat: true,
+    feintChance: 0.35,
     patterns: [
       ['step_in', 'jab', 'cross'],
       ['guard', 'upper', 'backstep'],
       ['jab', 'cross', 'guard'],
       ['step_in', 'hook', 'upper'],
+      ['slip', 'cross', 'guard'],
+      ['guard', 'jab', 'cross'],
+      ['step_in', 'slip', 'upper'],
+      ['jab', 'guard', 'hook'],
     ],
     phase2Patterns: [
       ['step_in', 'magnum_rush', 'cross'],
       ['jab', 'cross', 'magnum_rush'],
       ['guard', 'magnum_rush', 'upper'],
       ['step_in', 'upper', 'magnum_rush'],
+      ['slip', 'magnum_rush', 'guard'],
+      ['magnum_rush', 'guard', 'cross'],
+      ['guard', 'jab', 'magnum_rush'],
+      ['step_in', 'slip', 'magnum_rush'],
     ],
   },
 ];
@@ -101,16 +153,19 @@ export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
     title: 'L2-1 · 필리 쉘 디펜스 마스터',
     maxHp: 21,
     maxAmmo: 4,
-    styleTip: '직선(잽·라이트)은 숄더 롤에 막히고 6뎀 역습! 어퍼·훅으로 뚫으세요',
-    passiveDesc: '필리 쉘: 잽·라이트 감쇄+카운터 장전 · 페인트 35%',
-    hideOneBeat: false,
-    feintChance: 0.35,
+    styleTip: '숄더 롤은 직선 흘리기 + 지속 실드! 훅으로 실드를 깨고 리듬을 끊으세요',
+    passiveDesc: '필리 쉘(직선 감쇄·지속 실드·카운터) · 페인트 40%',
+    hideOneBeat: true,
+    feintChance: 0.4,
     patterns: [
       ['shoulder_roll', 'pull_counter', 'backstep'],
       ['step_in', 'shoulder_roll', 'pull_counter'],
       ['jab', 'shoulder_roll', 'pull_counter'],
       ['shoulder_roll', 'pull_counter', 'shoulder_roll'],
       ['step_in', 'pull_counter', 'shoulder_roll'],
+      ['slip', 'pull_counter', 'guard'],
+      ['shoulder_roll', 'jab', 'pull_counter'],
+      ['pull_counter', 'shoulder_roll', 'hook'],
     ],
   },
   {
@@ -119,16 +174,19 @@ export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
     title: 'L2-2 · 사우스포 초속 연타',
     maxHp: 23,
     maxAmmo: 4,
-    styleTip: '명중 시 탄창 회복하는 고속 전진 연타! 페인트 스텝인 주의',
-    passiveDesc: '사우스포 연타: 블리츠 명중 시 +1탄 · 페인트 40%',
-    hideOneBeat: false,
-    feintChance: 0.4,
+    styleTip: '명중 시 +1탄 고속 연타 + 변칙 위빙/가드 낚시! 페인트 45% 주의',
+    passiveDesc: '사우스포 연타(블리츠 명중 시 +1탄) · 변속 러시 · 페인트 45%',
+    hideOneBeat: true,
+    feintChance: 0.45,
     patterns: [
       ['blitz_flurry', 'jab', 'blitz_flurry'],
       ['step_in', 'blitz_flurry', 'hook'],
       ['blitz_flurry', 'hook', 'backstep'],
       ['jab', 'blitz_flurry', 'step_in'],
       ['step_in', 'jab', 'blitz_flurry'],
+      ['slip', 'blitz_flurry', 'hook'],
+      ['guard', 'blitz_flurry', 'jab'],
+      ['blitz_flurry', 'slip', 'blitz_flurry'],
     ],
   },
   {
@@ -137,15 +195,19 @@ export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
     title: 'L2-3 · 헤비급 파괴전차 (중간보스)',
     maxHp: 26,
     maxAmmo: 4,
-    styleTip: '헤비급 맷집(-1) & 슈퍼아머! 강타 페인트에 헛위빙 낚이지 마세요',
-    passiveDesc: '슈퍼아머(넉백 면역) · 비카운터 피해 -1 · 넉백 3 · 페인트 45%',
+    styleTip: '지속 실드 + 헤비급 맷집(-1)! 실드 방치 시 강타 피해 +1 되니 훅으로 파쇄!',
+    passiveDesc: '슈퍼아머 · 비카운터 -1 · 지속 실드 철벽 공세 · 넉백 3 · 페인트 50%',
     hideOneBeat: true,
-    feintChance: 0.45,
+    feintChance: 0.5,
     patterns: [
       ['step_in', 'heavy_cross', 'guard'],
       ['guard', 'wrecking_upper', 'heavy_cross'],
       ['step_in', 'wrecking_upper', 'heavy_cross'],
       ['heavy_cross', 'guard', 'wrecking_upper'],
+      ['guard', 'heavy_cross', 'guard'],
+      ['step_in', 'guard', 'wrecking_upper'],
+      ['hook', 'heavy_cross', 'guard'],
+      ['guard', 'hook', 'wrecking_upper'],
     ],
   },
   {
@@ -154,15 +216,19 @@ export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
     title: 'L2-4 · 피카부 초근접 괴물',
     maxHp: 24,
     maxAmmo: 4,
-    styleTip: '2칸 가드 돌진 + 헛위빙0! 1칸 보통속도 피카부 어퍼(6뎀·25%↓처형) 주의',
-    passiveDesc: '피카부: 2칸 가드 돌진 · 헛위빙 0 · 1칸 6뎀 처형 · 페인트 50%',
+    styleTip: '2칸 돌진은 지속 실드 +1! 1칸 피카부 어퍼(25%↓ 처형)와 페인트 55% 경계!',
+    passiveDesc: '피카부(2칸 실드 돌진 · 헛위빙 0 · 1칸 6뎀 처형) · 페인트 55%',
     hideOneBeat: true,
-    feintChance: 0.5,
+    feintChance: 0.55,
     patterns: [
       ['peekaboo_step', 'peekaboo_upper', 'hook'],
       ['peekaboo_slip', 'peekaboo_upper', 'peekaboo_step'],
       ['peekaboo_step', 'peekaboo_slip', 'peekaboo_upper'],
       ['peekaboo_slip', 'hook', 'peekaboo_upper'],
+      ['peekaboo_step', 'hook', 'peekaboo_slip'],
+      ['hook', 'peekaboo_slip', 'peekaboo_upper'],
+      ['peekaboo_step', 'peekaboo_step', 'peekaboo_upper'],
+      ['peekaboo_slip', 'peekaboo_step', 'hook'],
     ],
   },
   {
@@ -171,21 +237,29 @@ export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
     title: 'L2-FINAL · 나비와 벌의 전설',
     maxHp: 28,
     maxAmmo: 5,
-    styleTip: '속도1 자동 회피 + 무패널티 셔플! 잽 셋업·카운터 필수, HP 20%↓ 즉사 처형!',
-    passiveDesc: '알리 셔플(무패널티·속도1 자동회피) · 20%↓ 처형 · 페인트 55%',
+    styleTip: '속도1 자동 회피 + 로프 어 도프 실드 +2! 훅으로 실드 파쇄·20%↓ 처형 경계!',
+    passiveDesc: '알리 셔플(속도1 자동회피) · 로프 어 도프 실드 +2 · 20%↓ 처형 · 페인트 60%',
     hideOneBeat: true,
-    feintChance: 0.55,
+    feintChance: 0.6,
     patterns: [
       ['ali_shuffle', 'flicker_jab', 'butterfly_sting'],
       ['flicker_jab', 'ali_shuffle', 'butterfly_sting'],
       ['step_in', 'flicker_jab', 'ali_shuffle'],
       ['ali_shuffle', 'butterfly_sting', 'flicker_jab'],
+      ['flicker_jab', 'flicker_jab', 'butterfly_sting'],
+      ['step_in', 'ali_shuffle', 'butterfly_sting'],
+      ['ali_shuffle', 'hook', 'flicker_jab'],
+      ['flicker_jab', 'butterfly_sting', 'ali_shuffle'],
     ],
     phase2Patterns: [
       ['rope_a_dope', 'butterfly_sting', 'flicker_jab'],
       ['ali_shuffle', 'butterfly_sting', 'ali_shuffle'],
       ['rope_a_dope', 'flicker_jab', 'butterfly_sting'],
       ['flicker_jab', 'butterfly_sting', 'rope_a_dope'],
+      ['rope_a_dope', 'ali_shuffle', 'butterfly_sting'],
+      ['butterfly_sting', 'rope_a_dope', 'flicker_jab'],
+      ['step_in', 'butterfly_sting', 'rope_a_dope'],
+      ['rope_a_dope', 'hook', 'butterfly_sting'],
     ],
   },
 ];
@@ -212,7 +286,54 @@ export function createEnemyScoutState(): EnemyScoutState {
   return {
     seenMoves: new Set<MoveId>(),
     bonusReveals: 0,
+    lastPatternKey: undefined,
+    recentPlayerMoves: [],
   };
+}
+
+export function recordPlayerTurnForScout(scout: EnemyScoutState, playerPlan: MoveId[]): void {
+  scout.recentPlayerMoves = [...scout.recentPlayerMoves, ...playerPlan].slice(-6);
+}
+
+export function getTempoHint(moveId: MoveId): BeatHintKind {
+  return MOVES[moveId].speed >= 3 ? 'fast' : 'heavy';
+}
+
+function pickFeintDisguise(move: MoveId, archetype: EnemyArchetype): MoveId | null {
+  const def = MOVES[move];
+  if (def.kind === 'attack') {
+    if (archetype.id === 'samurai') return 'iaido_stance';
+    if (archetype.id === 'spartan') return 'phalanx_march';
+    if (archetype.id === 'philosopher') return 'flow_step';
+    if (archetype.id === 'floyd') return 'shoulder_roll';
+    if (archetype.id === 'tyson') return 'peekaboo_step';
+    if (archetype.id === 'ali') return 'ali_shuffle';
+    if (archetype.id === 'foreman' || archetype.id === 'king') return 'guard';
+    return 'step_in';
+  }
+  // Bait-slip feint: disguise guard/shuffle/step as a tempting attack!
+  switch (archetype.id) {
+    case 'spartan':
+      return 'spear_thrust';
+    case 'samurai':
+      return 'iaido_cleave';
+    case 'philosopher':
+      return 'dialectic_flurry';
+    case 'king':
+      return 'cross';
+    case 'floyd':
+      return 'pull_counter';
+    case 'pacman':
+      return 'blitz_flurry';
+    case 'foreman':
+      return 'heavy_cross';
+    case 'tyson':
+      return 'peekaboo_upper';
+    case 'ali':
+      return 'butterfly_sting';
+    default:
+      return 'hook';
+  }
 }
 
 function maybeAssignFeint(
@@ -220,36 +341,20 @@ function maybeAssignFeint(
   archetype: EnemyArchetype,
   turnNumber: number,
   rng: () => number,
+  extraFeintBoost = 0,
 ): void {
-  const chance = archetype.feintChance ?? 0;
-  if (chance <= 0 || turnNumber < 2) return;
+  const baseChance = archetype.feintChance ?? 0;
+  if (baseChance <= 0 || turnNumber < 2) return;
+  const chance = Math.min(0.75, baseChance + extraFeintBoost);
   if (rng() >= chance) return;
 
-  // Pick a revealed beat that makes sense to disguise as a feint
+  // Prefer disguising a revealed beat so the player faces a genuine mind-game
   const candidates: { idx: number; disguise: MoveId }[] = [];
   beats.forEach((b, idx) => {
     if (b.hidden) return;
-    const def = MOVES[b.move];
-    // Attack feint: disguise fast attack as step_in / ali_shuffle / peekaboo_step!
-    if (def.kind === 'attack' && def.speed >= 2) {
-      const fakeMove: MoveId =
-        archetype.id === 'tyson'
-          ? 'peekaboo_step'
-          : archetype.id === 'ali'
-            ? 'ali_shuffle'
-            : 'step_in';
-      candidates.push({ idx, disguise: fakeMove });
-    } else if (def.kind === 'defense' || def.kind === 'move') {
-      // Bait-slip feint: disguise guard/shuffle as a heavy attack to bait empty slips!
-      const fakeAttack: MoveId =
-        archetype.id === 'foreman'
-          ? 'heavy_cross'
-          : archetype.id === 'ali'
-            ? 'butterfly_sting'
-            : archetype.id === 'tyson'
-              ? 'peekaboo_upper'
-              : 'hook';
-      candidates.push({ idx, disguise: fakeAttack });
+    const disguise = pickFeintDisguise(b.move, archetype);
+    if (disguise && disguise !== b.move) {
+      candidates.push({ idx, disguise });
     }
   });
 
@@ -260,11 +365,22 @@ function maybeAssignFeint(
   beats[pick.idx].feintRevealed = false;
 }
 
+function shuffleIndices(rng: () => number): number[] {
+  const arr = [0, 1, 2];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 /**
- * Applies progressive pattern-scouting visibility (7-A) + progressive feints:
- * - Turn 1 starts fully hidden ('???') until enemy moves are actually observed.
- * - Any move observed in combat becomes visible on future turns.
- * - Active play (dodges / inducing whiffs) grants bonusReveals that unlock unseen beats OR see through feints!
+ * Fog-of-War & Active Scouting visibility system:
+ * - Turn 1: all 3 beats start hidden ('???') for an opening feel-out exchange.
+ * - Turn 2+: NEVER auto-reveals all 3 beats just from seeing moves once!
+ *   Base intel = 1 fully revealed beat + 1 tempo hint ('fast' 3-4 / 'heavy' 1-2) + 1 hidden '???' beat.
+ * - Active play (dodging, inducing whiffs, OR shattering shield/guard with Hook) grants bonusReveals
+ *   that expose hidden feints first, then upgrade hint / ??? beats to full reveals!
  */
 function applyScoutVisibility(
   moves: MoveId[],
@@ -274,7 +390,6 @@ function applyScoutVisibility(
   rng = Math.random,
 ): PlannedBeat[] {
   if (!scoutState) {
-    // Legacy fallback when caller does not track scouting
     const beats: PlannedBeat[] = moves.map((move) => ({ move, hidden: false }));
     if (archetype.hideOneBeat) {
       const hideIdx = rng() < 0.5 ? 1 : 2;
@@ -283,26 +398,72 @@ function applyScoutVisibility(
     return beats;
   }
 
-  const beats: PlannedBeat[] = moves.map((move) => ({
-    move,
-    hidden: !scoutState.seenMoves.has(move),
-    scouted: false,
-  }));
+  // Turn 1: opening fog-of-war (all 3 beats completely hidden)
+  if (turnNumber <= 1) {
+    return moves.map((move) => ({
+      move,
+      hidden: true,
+      scouted: false,
+    }));
+  }
 
-  maybeAssignFeint(beats, archetype, turnNumber, rng);
+  // Turn 2+: 1 full reveal + 1 tempo hint + 1 full mystery (randomized slot positions!)
+  const order = shuffleIndices(rng);
+  const openIdx = order[0];
+  const hintIdx = order[1];
 
-  // Spend earned bonusReveals (from dodges/whiffs) to unveil hidden beats OR expose feints!
+  const beats: PlannedBeat[] = moves.map((move, idx) => {
+    if (idx === openIdx) {
+      return { move, hidden: false, scouted: false };
+    }
+    if (idx === hintIdx) {
+      return {
+        move,
+        hidden: true,
+        hintKind: getTempoHint(move),
+        scouted: false,
+      };
+    }
+    return {
+      move,
+      hidden: true,
+      scouted: false,
+    };
+  });
+
+  // Adaptive anti-slip feint boost if player spammed Slip recently
+  const recentSlips = scoutState.recentPlayerMoves.filter((m) => m === 'slip').length;
+  const extraFeintBoost = recentSlips >= 2 ? 0.15 : 0;
+  maybeAssignFeint(beats, archetype, turnNumber, rng, extraFeintBoost);
+
+  // Spend earned bonusReveals (from dodges / whiffs / Hook shield shatters)
   if (scoutState.bonusReveals > 0) {
     let remaining = scoutState.bonusReveals;
+    // Priority 1: Expose an active feint on the open beat
+    for (const beat of beats) {
+      if (remaining <= 0) break;
+      if (!beat.hidden && beat.isFeint && !beat.feintRevealed) {
+        beat.feintRevealed = true;
+        beat.scouted = true;
+        remaining -= 1;
+      }
+    }
+    // Priority 2: Upgrade the tempo-hint beat to full reveal
+    for (const beat of beats) {
+      if (remaining <= 0) break;
+      if (beat.hidden && beat.hintKind) {
+        beat.hidden = false;
+        beat.hintKind = undefined;
+        beat.scouted = true;
+        remaining -= 1;
+      }
+    }
+    // Priority 3: Reveal the mystery ??? beat
     for (const beat of beats) {
       if (remaining <= 0) break;
       if (beat.hidden) {
         beat.hidden = false;
-        beat.scouted = true;
-        scoutState.seenMoves.add(beat.move);
-        remaining -= 1;
-      } else if (beat.isFeint && !beat.feintRevealed) {
-        beat.feintRevealed = true;
+        beat.hintKind = undefined;
         beat.scouted = true;
         remaining -= 1;
       }
@@ -313,9 +474,45 @@ function applyScoutVisibility(
   return beats;
 }
 
+function repairAmmoForPattern(
+  chosen: MoveId[],
+  archetype: EnemyArchetype,
+  enemy: FighterState,
+  dist: number,
+  rng: () => number,
+): MoveId[] {
+  let simAmmo = enemy.ammo;
+  return chosen.map((moveId) => {
+    const def = MOVES[moveId];
+    if (simAmmo < def.ammoCost) {
+      let fallback: MoveId;
+      if (archetype.id === 'spartan') {
+        fallback = 'phalanx_march';
+      } else if (archetype.id === 'philosopher') {
+        fallback = rng() < 0.5 ? 'palm_strike' : 'flow_step';
+      } else if (archetype.id === 'floyd') {
+        fallback = rng() < 0.7 ? 'shoulder_roll' : 'backstep';
+      } else if (archetype.id === 'tyson') {
+        fallback = dist >= 2 ? 'peekaboo_step' : 'peekaboo_slip';
+      } else if (archetype.id === 'ali') {
+        fallback = enemy.enraged && rng() < 0.65 ? 'rope_a_dope' : 'ali_shuffle';
+      } else if (dist >= 3) {
+        fallback = rng() < 0.65 ? 'step_in' : 'guard';
+      } else {
+        fallback = rng() < 0.6 ? 'guard' : 'backstep';
+      }
+      simAmmo = Math.min(enemy.maxAmmo, simAmmo + MOVES[fallback].ammoGain);
+      return fallback;
+    }
+    simAmmo = Math.min(enemy.maxAmmo, simAmmo - def.ammoCost + def.ammoGain);
+    return moveId;
+  });
+}
+
 /**
- * Generates an ammo-valid, archetype-aware 3-beat plan.
- * For Samurai, dynamically randomizes WHEN to unleash accumulated Iaido charges (up to 3 stacks)!
+ * Generates an ammo-valid, adaptive, unpredictable 3-beat plan.
+ * - Uses battlefield distance, shield state, and recent player habits (anti-slip, anti-sniper).
+ * - Blocks identical back-to-back patterns and injects 30% single-beat mix-up mutations.
  */
 export function planEnemyBeats(
   archetype: EnemyArchetype,
@@ -326,8 +523,11 @@ export function planEnemyBeats(
   scoutState?: EnemyScoutState,
 ): PlannedBeat[] {
   const dist = Math.abs(enemy.pos - player.pos);
+  const recentPlayerMoves = scoutState?.recentPlayerMoves ?? [];
+  const recentSlips = recentPlayerMoves.filter((m) => m === 'slip').length;
+  const recentRange = recentPlayerMoves.filter((m) => m === 'cross' || m === 'backstep').length;
 
-  // Special Samurai dynamic Iaido planner: unpredictable charge vs unleash timing!
+  // Special Samurai dynamic Iaido planner: unpredictable charge vs unleash + guard/step mix-ups!
   if (archetype.id === 'samurai') {
     const moves: MoveId[] = [];
     let simCharge = enemy.iaidoCharge;
@@ -335,21 +535,21 @@ export function planEnemyBeats(
 
     for (let b = 0; b < 3; b++) {
       if (simCharge === 0) {
-        if (simDist >= 5 && rng() < 0.4) {
+        if (simDist >= 5 && rng() < 0.45) {
           moves.push('step_in');
           simDist = Math.max(1, simDist - 1);
+        } else if (enemy.shield === 0 && b === 0 && rng() < 0.22) {
+          moves.push('guard');
         } else {
           moves.push('iaido_stance');
           simCharge = Math.min(3, simCharge + 1);
         }
       } else if (simCharge >= 3) {
-        // Max 3 stacks -> MUST unleash devastating strike!
         const strike: MoveId = simDist <= 2 && rng() < 0.7 ? 'iaido_cleave' : 'iaido_slash';
         moves.push(strike);
         simCharge = 0;
       } else {
-        // 1 or 2 stacks: unpredictable! Sometimes charges higher, sometimes unleashes immediately!
-        const unleashChance = simCharge === 1 ? 0.55 : 0.75;
+        const unleashChance = simCharge === 1 ? (recentSlips >= 2 ? 0.42 : 0.55) : 0.75;
         if (rng() < unleashChance) {
           const strike: MoveId =
             simDist <= 2 ? (rng() < 0.65 ? 'iaido_cleave' : 'iaido_slash') : 'iaido_slash';
@@ -362,60 +562,84 @@ export function planEnemyBeats(
       }
     }
 
+    if (scoutState) scoutState.lastPatternKey = moves.join(',');
     return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
   }
 
-  // Standard & Phase 2 patterns (Magnum King & Muhammad Alian!)
+  // Standard & Phase 2 patterns (Magnum King & Muhammad Alian)
   const basePool =
     (archetype.id === 'king' || archetype.id === 'ali') && enemy.enraged && archetype.phase2Patterns
       ? archetype.phase2Patterns
       : archetype.patterns;
 
-  const candidates = basePool.filter((pat) => {
-    if (
-      dist >= 4 &&
-      pat[0] !== 'step_in' &&
-      pat[0] !== 'phalanx_march' &&
-      pat[0] !== 'flow_step' &&
-      pat[0] !== 'peekaboo_step' &&
-      pat[0] !== 'blitz_flurry'
-    ) {
-      return false;
-    }
-    if (dist <= 1 && (pat[0] === 'cross' || pat[0] === 'spear_thrust')) return false;
-    return true;
-  });
-  const pool = candidates.length > 0 ? candidates : basePool;
-  const chosen = [...pool[(turnNumber + Math.floor(rng() * pool.length)) % pool.length]];
+  const kitHasShield = basePool.some((pat) => pat.some((m) => SHIELD_MOVES.has(m)));
 
-  let simAmmo = enemy.ammo;
-  const repaired: MoveId[] = chosen.map((moveId) => {
-    const def = MOVES[moveId];
-    if (simAmmo < def.ammoCost) {
-      const fallback: MoveId =
-        archetype.id === 'spartan'
-          ? 'phalanx_march'
-          : archetype.id === 'philosopher'
-            ? 'palm_strike'
-            : archetype.id === 'floyd'
-              ? 'shoulder_roll'
-              : archetype.id === 'tyson'
-                ? dist >= 2
-                  ? 'peekaboo_step'
-                  : 'peekaboo_slip'
-                : archetype.id === 'ali'
-                  ? enemy.enraged
-                    ? 'rope_a_dope'
-                    : 'ali_shuffle'
-                  : dist >= 3
-                    ? 'step_in'
-                    : 'guard';
-      simAmmo = Math.min(enemy.maxAmmo, simAmmo + MOVES[fallback].ammoGain);
-      return fallback;
+  // Score every pattern dynamically against live state + player habits
+  const scored = basePool.map((pat) => {
+    let score = rng() * 3.8; // Controlled randomness so top patterns rotate unpredictably
+    const key = pat.join(',');
+    if (scoutState?.lastPatternKey && key === scoutState.lastPatternKey) {
+      score -= 12;
     }
-    simAmmo = Math.min(enemy.maxAmmo, simAmmo - def.ammoCost + def.ammoGain);
-    return moveId;
+
+    const firstDef = MOVES[pat[0]];
+    if (dist >= 4) {
+      if (ADVANCE_MOVES.has(pat[0])) score += 4.5;
+      else if (firstDef.kind === 'attack' && firstDef.maxRange <= 2 && firstDef.advanceBefore === 0) {
+        score -= 5;
+      }
+    } else if (dist <= 1) {
+      if (firstDef.kind === 'attack' && firstDef.minRange >= 2) score -= 6;
+      if (firstDef.kind === 'attack' && firstDef.maxRange <= 2) score += 2.5;
+    } else {
+      score += 1;
+    }
+
+    // Anti-slip adaptation: boost defense/footwork mix-ups when player leans on Slip
+    if (recentSlips >= 2) {
+      const nonAttackCount = pat.filter((m) => MOVES[m].kind !== 'attack').length;
+      score += nonAttackCount * 1.6;
+    }
+
+    // Anti-sniper adaptation: close distance + raise shields when player camps at range
+    if (recentRange >= 2 && dist >= 3) {
+      if (pat.some((m) => ADVANCE_MOVES.has(m))) score += 2.2;
+      if (pat.some((m) => SHIELD_MOVES.has(m))) score += 1.5;
+    }
+
+    // Shield upkeep: if player broke our shield, actively seek to rebuild it
+    if (kitHasShield && enemy.shield === 0 && pat.some((m) => SHIELD_MOVES.has(m))) {
+      score += 2.4;
+    }
+
+    return { pat, score };
   });
+
+  scored.sort((a, b) => b.score - a.score);
+  const topK = scored.slice(0, Math.min(3, scored.length));
+  const chosen = [...topK[Math.floor(rng() * topK.length)].pat];
+
+  // Dynamic single-beat mix-up mutation (30% chance from Turn 2+) so patterns never feel static
+  if (turnNumber >= 2 && rng() < 0.3) {
+    const kit = Array.from(new Set(basePool.flat()));
+    const mutIdx = Math.floor(rng() * 3);
+    const currentMove = chosen[mutIdx];
+    const swapCandidates = kit.filter((m) => {
+      if (m === currentMove) return false;
+      const d = MOVES[m];
+      if (mutIdx === 0 && dist <= 1 && d.kind === 'attack' && d.minRange >= 2) return false;
+      if (mutIdx === 0 && dist >= 4 && d.kind === 'attack' && d.maxRange <= 2 && d.advanceBefore === 0) {
+        return false;
+      }
+      return true;
+    });
+    if (swapCandidates.length > 0) {
+      chosen[mutIdx] = swapCandidates[Math.floor(rng() * swapCandidates.length)];
+    }
+  }
+
+  const repaired = repairAmmoForPattern(chosen, archetype, enemy, dist, rng);
+  if (scoutState) scoutState.lastPatternKey = repaired.join(',');
 
   return applyScoutVisibility(repaired, archetype, turnNumber, scoutState, rng);
 }

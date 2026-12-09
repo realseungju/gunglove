@@ -1,11 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { BOXING_LEGENDS_ENEMIES, createEnemyScoutState, ENEMIES, planEnemyBeats } from './enemies';
-import { createEnemy, createPlayer, projectAmmoTimeline, resolveExchange } from './engine';
+import {
+  BOXING_LEGENDS_ENEMIES,
+  createEnemyScoutState,
+  ENEMIES,
+  planEnemyBeats,
+  recordPlayerTurnForScout,
+} from './enemies';
+import {
+  createEnemy,
+  createPlayer,
+  getSlipSuccessChance,
+  projectAmmoTimeline,
+  resolveExchange,
+} from './engine';
 import {
   buildRoundHighlightReel,
   buildTournamentBestReel,
   evaluateTurnHighlight,
 } from './highlights';
+import {
+  awardLeagueClearPoints,
+  createDefaultGymMeta,
+  getEffectiveGymLevels,
+  getPlayerAttackAccuracy,
+  purchaseGymUpgrade,
+  resetGymUpgrades,
+} from './meta';
 
 describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
   it('triggers 1-2 Snipe synergy (Jab mark -> Cross +3 dmg & recoil)', () => {
@@ -14,7 +34,15 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     p.pos = 2;
     e.pos = 4;
 
-    const res = resolveExchange(p, e, ['jab', 'cross', 'backstep'], ['guard', 'backstep', 'guard']);
+    const res = resolveExchange(
+      p,
+      e,
+      ['jab', 'cross', 'backstep'],
+      ['step_in', 'backstep', 'step_in'],
+      [],
+      undefined,
+      () => 0.1,
+    );
 
     const jabHit = res.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
     const crossHit = res.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
@@ -34,8 +62,16 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     p.ammo = 0;
     e.pos = 4;
 
-    // True slip dodge into counter cross
-    const resDodge = resolveExchange(p, e, ['slip', 'cross', 'backstep'], ['jab', 'guard', 'guard']);
+    // True slip dodge into counter cross (deterministic rng = 0.1 -> slip succeeds)
+    const resDodge = resolveExchange(
+      p,
+      e,
+      ['slip', 'cross', 'backstep'],
+      ['jab', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.1,
+    );
     expect(resDodge.events.find((ev) => ev.type === 'attack_dodged')).toBeDefined();
     const counterCross = resDodge.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
     expect(counterCross?.damage).toBe(7);
@@ -48,32 +84,42 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(slipWhiff?.actorAmmoAfter).toBe(1);
   });
 
-  it('Spartan Phalanx March reflects 1 dmg on normal hit, but Hook shatters it with zero reflect', () => {
+  it('Spartan Phalanx March builds persistent reflect shield (+2), and Hook shatters ALL stacks + drains ammo with zero reflect', () => {
     const p = createPlayer();
     const spartan = createEnemy(ENEMIES[1]); // Spartan
     p.pos = 2;
     spartan.pos = 4; // Phalanx advances spartan 4 -> 3 (dist = 1)
 
-    const resJab = resolveExchange(
+    // Waiting 1 beat does NOT drop Spartan's persistent shield: B2 Jab still gets reduced & reflected!
+    const resWait = resolveExchange(
       p,
       spartan,
-      ['jab', 'backstep', 'backstep'],
-      ['phalanx_march', 'guard', 'guard'],
+      ['step_in', 'jab', 'backstep'],
+      ['phalanx_march', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
     );
-    const jabEv = resJab.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
-    expect(jabEv?.bonusTags).toContain('방패 반사 -1');
-    expect(resJab.player.hp).toBe(p.maxHp - 1);
+    const waitJab = resWait.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(waitJab?.bonusTags).toContain('방패 반사 -1');
+    expect(resWait.enemy.shield).toBe(1); // Chipped 2 -> 1, still persists across turn end!
+    expect(resWait.enemy.shieldReflect).toBe(true);
 
+    // Hook shatters ALL 2 stacks at once (+3 bonus => 3+3=6 dmg), drains 1 enemy ammo, inflicts Exposed, zero reflect!
     const resHook = resolveExchange(
       p,
       spartan,
       ['hook', 'backstep', 'backstep'],
       ['phalanx_march', 'guard', 'guard'],
       ['guard_crusher'],
+      undefined,
+      () => 0.1,
     );
     const hookEv = resHook.events.find((ev) => ev.actor === 'player' && ev.move === 'hook');
     expect(hookEv?.type).toBe('guard_break');
-    expect(hookEv?.damage).toBe(4);
+    expect(hookEv?.damage).toBe(6); // base 3 + 3 (2-stack shatter!)
+    expect(hookEv?.bonusTags).toContain('적 -1탄');
+    expect(hookEv?.bonusTags).toContain('가드크러셔 +2탄');
     expect(resHook.player.hp).toBe(p.maxHp); // Zero reflect!
   });
 
@@ -101,6 +147,9 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       samurai,
       ['jab', 'backstep', 'backstep'],
       ['iaido_stance', 'iaido_slash', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
     );
     const jabBreak = resBroken.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
     expect(jabBreak?.damage).toBe(1); // 2 - 2 clamped to 1
@@ -121,6 +170,9 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       phil,
       ['jab', 'jab', 'jab'],
       ['backstep', 'step_in', 'step_in'],
+      [],
+      undefined,
+      () => 0.1,
     );
     const jabs = res.events.filter((ev) => ev.actor === 'player' && ev.move === 'jab');
     expect(jabs[0]?.damage).toBe(2);
@@ -137,7 +189,15 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     king.hp = 14; // Max 26, threshold 13
     king.ammo = 1;
 
-    const res = resolveExchange(p, king, ['jab', 'backstep', 'backstep'], ['backstep', 'jab', 'backstep']);
+    const res = resolveExchange(
+      p,
+      king,
+      ['jab', 'backstep', 'backstep'],
+      ['backstep', 'jab', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
     const phaseEv = res.events.find((ev) => ev.type === 'phase_shift');
     expect(phaseEv).toBeDefined();
     expect(res.enemy.enraged).toBe(true);
@@ -156,6 +216,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       ['jab', 'jab', 'cross'],
       ['backstep', 'step_in', 'backstep'],
       ['double_mark'],
+      undefined,
+      () => 0.1,
     );
     const crossEv = res.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
     expect(crossEv?.damage).toBe(9); // base 3 + 2*3 = 9!
@@ -234,21 +296,29 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(hitEv?.type).toBe('attack_hit');
   });
 
-  it('Progressive enemy scouting (7-A) hides all beats on turn 1, reveals seen moves, and spends bonusReveals', () => {
+  it('Fog-of-war scouting hides Turn 1 completely, shows 1 open + 1 tempo hint + 1 ??? on Turn 2+, and unlocks via bonusReveals', () => {
     const p = createPlayer();
     const rookie = createEnemy(ENEMIES[0]);
     const scout = createEnemyScoutState();
 
-    // Turn 1: all 3 hidden
+    // Turn 1: all 3 hidden with no hint
     const plan1 = planEnemyBeats(ENEMIES[0], rookie, p, 1, () => 0.1, scout);
-    expect(plan1.every((b) => b.hidden)).toBe(true);
+    expect(plan1.every((b) => b.hidden && !b.hintKind)).toBe(true);
 
-    // After observing one move, only that move is shown; bonusReveal unveils 1 extra unseen beat
-    scout.seenMoves.add(plan1[0].move);
+    // Even after observing ALL rookie moves, Turn 2 STILL only shows 1 open + 1 tempo hint + 1 ???!
+    ['step_in', 'jab', 'cross', 'guard', 'hook', 'upper', 'backstep', 'slip'].forEach((m) =>
+      scout.seenMoves.add(m as any),
+    );
+    const plan2 = planEnemyBeats(ENEMIES[0], rookie, p, 2, () => 0.35, scout);
+    expect(plan2.filter((b) => !b.hidden)).toHaveLength(1);
+    expect(plan2.filter((b) => b.hidden && b.hintKind !== undefined)).toHaveLength(1);
+    expect(plan2.filter((b) => b.hidden && !b.hintKind)).toHaveLength(1);
+
+    // Earning 1 bonusReveal (dodge / whiff / Hook shatter) upgrades the tempo hint to full reveal -> 2 open!
     scout.bonusReveals = 1;
-    const plan2 = planEnemyBeats(ENEMIES[0], rookie, p, 2, () => 0.1, scout);
-    const revealedCount = plan2.filter((b) => !b.hidden).length;
-    expect(revealedCount).toBeGreaterThanOrEqual(1);
+    recordPlayerTurnForScout(scout, ['slip', 'slip', 'jab']);
+    const plan3 = planEnemyBeats(ENEMIES[0], rookie, p, 3, () => 0.35, scout);
+    expect(plan3.filter((b) => !b.hidden)).toHaveLength(2);
     expect(scout.bonusReveals).toBe(0);
   });
 
@@ -258,7 +328,15 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const e1 = createEnemy(ENEMIES[0]);
     p1.pos = 2;
     e1.pos = 4;
-    const comboRes = resolveExchange(p1, e1, ['jab', 'cross', 'backstep'], ['guard', 'backstep', 'guard']);
+    const comboRes = resolveExchange(
+      p1,
+      e1,
+      ['jab', 'cross', 'backstep'],
+      ['step_in', 'backstep', 'step_in'],
+      [],
+      undefined,
+      () => 0.1,
+    );
     const comboClip = evaluateTurnHighlight({
       roundIndex: 0,
       enemyName: e1.name,
@@ -269,12 +347,20 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     });
     expect(comboClip?.kind).toBe('no_hit_combo');
 
-    // Double dodge & counter turn
+    // Double dodge & counter turn (deterministic rng = 0.1 -> both slips succeed)
     const p2 = createPlayer();
     const e2 = createEnemy(ENEMIES[0]);
     p2.pos = 2;
     e2.pos = 4;
-    const dodgeRes = resolveExchange(p2, e2, ['slip', 'slip', 'cross'], ['jab', 'jab', 'guard']);
+    const dodgeRes = resolveExchange(
+      p2,
+      e2,
+      ['slip', 'slip', 'cross'],
+      ['jab', 'jab', 'guard'],
+      [],
+      undefined,
+      () => 0.1,
+    );
     const dodgeClip = evaluateTurnHighlight({
       roundIndex: 0,
       enemyName: e2.name,
@@ -291,7 +377,15 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     p3.pos = 2;
     e3.pos = 4;
     e3.hp = 2;
-    const koRes = resolveExchange(p3, e3, ['jab', 'backstep', 'backstep'], ['step_in', 'guard', 'guard']);
+    const koRes = resolveExchange(
+      p3,
+      e3,
+      ['jab', 'backstep', 'backstep'],
+      ['step_in', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.1,
+    );
     expect(koRes.winner).toBe('player');
     const reel = buildRoundHighlightReel([comboClip!, dodgeClip!], {
       roundIndex: 0,
@@ -361,7 +455,15 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(autoDodge?.bonusTags).toContain('알리 셔플 회피!');
 
     // Setup Jab -> Upper (promoted to speed 3) hits Ali cleanly!
-    const resSetup = resolveExchange(p, ali, ['jab', 'upper', 'backstep'], ['flicker_jab', 'flicker_jab', 'backstep']);
+    const resSetup = resolveExchange(
+      p,
+      ali,
+      ['jab', 'upper', 'backstep'],
+      ['flicker_jab', 'flicker_jab', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
     const upperHit = resSetup.events.find((e) => e.actor === 'player' && e.move === 'upper');
     expect(upperHit?.type).toBe('attack_hit');
 
@@ -388,20 +490,47 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       floyd,
       ['jab', 'hook', 'backstep'],
       ['shoulder_roll', 'shoulder_roll', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
     );
     const jabRoll = resFloyd.events.find((e) => e.actor === 'player' && e.move === 'jab');
     const hookBreak = resFloyd.events.find((e) => e.actor === 'player' && e.move === 'hook');
     expect(jabRoll?.type).toBe('attack_dodged');
     expect(hookBreak?.type).toBe('guard_break');
 
-    // Foreman Super Armor ignores 1-tile knockback from unsetup uppercut
+    // Foreman Super Armor ignores 1-tile knockback from unsetup uppercut (without guard shield)
     const foreman = createEnemy(BOXING_LEGENDS_ENEMIES[2]);
     p.pos = 2;
     foreman.pos = 4;
-    const resForeman = resolveExchange(p, foreman, ['upper', 'backstep', 'backstep'], ['guard', 'guard', 'guard']);
+    const resForeman = resolveExchange(
+      p,
+      foreman,
+      ['upper', 'backstep', 'backstep'],
+      ['backstep', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
     const upEv = resForeman.events.find((e) => e.actor === 'player' && e.move === 'upper');
     expect(upEv?.bonusTags).toContain('슈퍼아머!');
-    expect(upEv?.targetPosAfter).toBe(4);
+    expect(upEv?.targetPosAfter).toBe(5);
+
+    // Persistent Shield offense (+1 dmg while enemy holds unbroken shield) & Hook shattering persistent shield across beats
+    const spartan = createEnemy(ENEMIES[1]);
+    spartan.shield = 1;
+    const pShield = createPlayer();
+    pShield.pos = 2;
+    spartan.pos = 4;
+    const resFort = resolveExchange(
+      pShield,
+      spartan,
+      ['backstep', 'backstep', 'backstep'],
+      ['spear_thrust', 'backstep', 'backstep'],
+    );
+    const fortHit = resFort.events.find((ev) => ev.actor === 'enemy' && ev.move === 'spear_thrust');
+    expect(fortHit?.bonusTags).toContain('철벽 +1');
+    expect(fortHit?.damage).toBe(5); // 4 base + 1 fortified shield!
 
     // Feint generation & exposure via bonusReveals
     const aliArch = BOXING_LEGENDS_ENEMIES[4];
@@ -415,5 +544,194 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const feintBeat = plan.find((b) => b.isFeint);
     expect(feintBeat).toBeDefined();
     expect(feintBeat?.feintRevealed).toBe(true);
+  });
+
+  it('Hook shatters Samurai iaido_stance with bonus dmg & ammo drain, and adaptive AI avoids identical back-to-back patterns', () => {
+    const p = createPlayer();
+    const samurai = createEnemy(ENEMIES[2]);
+    p.pos = 2;
+    samurai.pos = 4; // dist 2, inside Hook range 1~2
+
+    const res = resolveExchange(
+      p,
+      samurai,
+      ['hook', 'backstep', 'backstep'],
+      ['iaido_stance', 'iaido_slash', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const hookEv = res.events.find((e) => e.actor === 'player' && e.move === 'hook');
+    expect(hookEv?.type).toBe('guard_break');
+    expect(hookEv?.damage).toBe(5); // 3 base + 2 iaido shatter bonus!
+    expect(hookEv?.bonusTags).toContain('발도 파쇄 +2!');
+    expect(hookEv?.bonusTags).toContain('적 -1탄');
+
+    // Adaptive AI should avoid repeating identical 3-beat patterns back-to-back
+    const spartanArch = ENEMIES[1];
+    const spartan = createEnemy(spartanArch);
+    const scout = createEnemyScoutState();
+    let seed = 7;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0xffffffff;
+    };
+    const p1 = planEnemyBeats(spartanArch, spartan, p, 2, rng, scout);
+    const key1 = p1.map((b) => b.move).join(',');
+    recordPlayerTurnForScout(scout, ['slip', 'slip', 'slip']);
+    const p2 = planEnemyBeats(spartanArch, spartan, p, 3, rng, scout);
+    const key2 = p2.map((b) => b.move).join(',');
+    expect(key2).not.toBe(key1);
+  });
+
+  it('Raw far-edge Uppercut triggers 50% cocky dodge, while close-range or Jab-setup Uppercut is 100% guaranteed', () => {
+    const p = createPlayer();
+    const rookie = createEnemy(ENEMIES[0]);
+    p.pos = 1;
+    rookie.pos = 4; // dist = 3 -> after upper advance (1 -> 2), dist = 2 (far edge!)
+
+    // Raw far-edge uppercut with rng >= 0.5 (failed 50% accuracy roll) -> enemy dodges with taunt & player becomes Exposed!
+    const resFarDodge = resolveExchange(
+      p,
+      rookie,
+      ['upper', 'backstep', 'backstep'],
+      ['jab', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.75,
+    );
+    const dodgeEv = resFarDodge.events.find((e) => e.actor === 'player' && e.move === 'upper');
+    expect(dodgeEv?.type).toBe('attack_dodged');
+    expect(dodgeEv?.bonusTags).toContain('끝사거리 50% 회피!');
+    expect(dodgeEv?.bonusTags).toContain('이걸 맞아줘?');
+
+    // With Jab setup (B1 jab -> B2 upper) at dist 3, Jab hits with rng = 0.1 and Upper is 100% GUARANTEED even if rng is high!
+    let stepCall = 0;
+    const resSetup = resolveExchange(
+      p,
+      rookie,
+      ['jab', 'upper', 'backstep'],
+      ['jab', 'jab', 'backstep'],
+      [],
+      undefined,
+      () => (stepCall++ === 0 ? 0.1 : 0.99),
+    );
+    const upperHit = resSetup.events.find((e) => e.actor === 'player' && e.move === 'upper');
+    expect(upperHit?.type).toBe('attack_hit');
+    expect(upperHit?.damage).toBe(4);
+  });
+
+  it('Base accuracy (75-80% Lv0) misses cleanly without Exposed, while Gym upgrades unlock 100% accuracy & skill masteries', () => {
+    // 1. Meta point awards (5-stage clear exclusive), purchase, free reset, pureMode
+    let meta = createDefaultGymMeta();
+    const r1 = awardLeagueClearPoints(meta, 'arena');
+    expect(r1.earned).toBe(5); // 3 base + 2 first clear
+    expect(r1.isFirstClear).toBe(true);
+    meta = r1.nextMeta;
+    const r2 = awardLeagueClearPoints(meta, 'arena');
+    expect(r2.earned).toBe(3); // repeat clear
+    meta = r2.nextMeta;
+    expect(meta.points).toBe(8);
+
+    meta = purchaseGymUpgrade(meta, 'jab'); // -1 PT -> Lv1
+    meta = purchaseGymUpgrade(meta, 'jab'); // -2 PT -> Lv2
+    meta = purchaseGymUpgrade(meta, 'jab'); // -3 PT -> Lv3
+    expect(meta.upgrades.jab).toBe(3);
+    expect(meta.points).toBe(2);
+    expect(getEffectiveGymLevels({ ...meta, pureMode: true }).jab).toBe(0);
+    meta = resetGymUpgrades(meta);
+    expect(meta.points).toBe(8);
+    expect(meta.upgrades.jab).toBe(0);
+
+    // 2. Lv0 Jab misses at rng = 0.95 (80% base) WITHOUT unfair Exposed penalty
+    const p = createPlayer();
+    const e = createEnemy(ENEMIES[0]);
+    p.pos = 2;
+    e.pos = 4;
+    const resMiss = resolveExchange(
+      p,
+      e,
+      ['jab', 'backstep', 'backstep'],
+      ['step_in', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.95,
+    );
+    const missEv = resMiss.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(missEv?.type).toBe('attack_whiff');
+    expect(missEv?.bonusTags).toContain('빗나감!');
+    expect(missEv?.bonusTags).not.toContain('빈틈');
+
+    // 3. Max Gym Lv3 grants 100% accuracy + masteries (Hook +1 shatter dmg & +1 ammo, Backstep +2 ammo once, Step-in guard -1)
+    const maxGym = { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 };
+    expect(
+      getPlayerAttackAccuracy({
+        move: 'jab',
+        distAfterAdvance: 2,
+        targetMarked: false,
+        targetExposed: false,
+        targetHasGuardOrShield: false,
+        counterReady: false,
+        hadJabSetup: false,
+        hadStepInSetup: false,
+        hadBackstepSetup: false,
+        gymLevels: maxGym,
+      }).chance,
+    ).toBe(1);
+
+    const pGym = createPlayer();
+    pGym.pos = 2;
+    pGym.ammo = 2;
+    const spartan = createEnemy(ENEMIES[1]);
+    spartan.pos = 4; // B1 phalanx_march -> 3 (dist 1)
+    const resGym = resolveExchange(
+      pGym,
+      spartan,
+      ['hook', 'backstep', 'step_in'],
+      ['phalanx_march', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.99, // Even worst RNG hits because Hook Lv3 = 100%!
+      maxGym,
+    );
+    const hookGym = resGym.events.find((ev) => ev.actor === 'player' && ev.move === 'hook');
+    expect(hookGym?.type).toBe('guard_break');
+    expect(hookGym?.damage).toBe(7); // 3 base + 3 (2-stack) + 1 (Hook Lv2) = 7!
+    expect(hookGym?.bonusTags).toContain('실드회수 +1탄');
+    const backEv = resGym.events.find((ev) => ev.actor === 'player' && ev.move === 'backstep');
+    expect(backEv?.bonusTags).toContain('+2탄(훈련)');
+    const stepEv = resGym.events.find((ev) => ev.actor === 'player' && ev.move === 'step_in');
+    expect(stepEv?.bonusTags).toContain('스텝 가드(-1)');
+  });
+
+  it('Standard Slip can graze on failed roll (half damage, no knockback, no counter) and loses 20% on consecutive slips', () => {
+    expect(getSlipSuccessChance(2, 1, [], true)).toBe(0.88);
+    expect(getSlipSuccessChance(3, 1, [], true)).toBe(0.75);
+    expect(getSlipSuccessChance(3, 2, [], true)).toBe(0.55);
+    expect(getSlipSuccessChance(3, 1, ['counter_gloves'], true)).toBe(0.83);
+
+    const p = createPlayer();
+    const king = createEnemy(ENEMIES[4]);
+    p.pos = 1;
+    p.ammo = 0;
+    king.pos = 3; // dist 2, King upper (4 dmg, kb 1 -> wall slam if full hit!)
+
+    // Failed slip roll (rng = 0.99 >= 0.88) -> GRAZE: half dmg (2), NO wall slam, NO +2 ammo, NO counter!
+    const resGraze = resolveExchange(
+      p,
+      king,
+      ['slip', 'backstep', 'backstep'],
+      ['upper', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.99,
+    );
+    const grazeEv = resGraze.events.find((e) => e.actor === 'enemy' && e.move === 'upper');
+    expect(grazeEv?.type).toBe('attack_hit');
+    expect(grazeEv?.damage).toBe(2); // 4 / 2 = 2!
+    expect(grazeEv?.bonusTags).toContain('위빙 스침! (피해 반감)');
+    expect(grazeEv?.targetPosAfter).toBe(1); // No knockback on graze!
+    expect(resGraze.player.counterReady).toBe(false);
+    expect(grazeEv?.targetAmmoAfter).toBe(0); // No +2 ammo reload!
   });
 });

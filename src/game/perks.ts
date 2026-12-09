@@ -57,7 +57,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
     name: '가드 크러셔',
     build: 'brawler',
     tag: '인파이터',
-    desc: '훅으로 가드 파괴 성공 시 플레이어 탄창 +2 즉시 장전',
+    desc: '훅으로 지속 실드·가드 파쇄 성공 시 플레이어 탄창 +2 즉시 장전',
     accent: '#c084fc',
   },
   infight_rush: {

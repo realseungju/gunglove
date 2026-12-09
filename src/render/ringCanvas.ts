@@ -147,6 +147,7 @@ export interface RangePreview {
   advanceBefore: number;
   accent: string;
   label?: string;
+  farRiskRange?: number; // Highlights far-edge tile with dashed warning & '50%?'
 }
 
 export interface BeatPlaybackOptions {
@@ -693,22 +694,33 @@ export class RingCanvas {
         this.spawnRing(targetX, chestY - 6, 36, '#2dd4bf');
         this.spawnPopup(targetX, chestY - 40, '잔상 간파! +2탄·카운터!', '#2dd4bf', 1.18);
       }
-      this.spawnPopup(actorX, chestY - 32, 'WHIFF! 헛격발', '#94a3b8', 1.15);
+      const isAccuracyMiss = ev.bonusTags.includes('빗나감!');
+      this.spawnPopup(
+        actorX,
+        chestY - 32,
+        isAccuracyMiss ? 'MISS! 빗나감' : 'WHIFF! 헛격발',
+        '#94a3b8',
+        1.15,
+      );
       return;
     }
 
-    // MICRO-CLIMAX 1: Bullet-Time Slip OR Phantom Backstep Dodge OR Ali/Floyd Evasion!
+    // MICRO-CLIMAX 1: Bullet-Time Slip OR Phantom Backstep Dodge OR Ali/Floyd/Far-Upper Evasion!
     if (ev.type === 'attack_dodged') {
       const dodgerSprite = actorIsPlayer ? enemyAfter.spriteId : playerAfter.spriteId;
       const isPhantom = ev.bonusTags.some((t) => t.includes('잔상'));
       const isAliDodge = ev.bonusTags.some((t) => t.includes('알리 셔플'));
       const isShoulderRoll = ev.bonusTags.some((t) => t.includes('숄더 롤'));
+      const isFarUpperDodge = ev.bonusTags.some((t) => t.startsWith('끝사거리 ') && t.includes('회피!'));
+      const farTaunt = isFarUpperDodge ? (ev.bonusTags[1] ?? '이걸 맞아줘?') : '';
       const hasCounterHeal = !actorIsPlayer && ev.bonusTags.some((t) => t.includes('HP +2'));
       const dodgeColor = isPhantom
         ? '#2dd4bf'
-        : isAliDodge || isShoulderRoll
-          ? '#f5b82e'
-          : '#4ade80';
+        : isFarUpperDodge
+          ? '#fde047'
+          : isAliDodge || isShoulderRoll
+            ? '#f5b82e'
+            : '#4ade80';
       if (actorIsPlayer) {
         this.enemyPose = isShoulderRoll ? 'guard' : 'slip';
         this.enemySlideX = isAliDodge ? 14 : 9;
@@ -778,35 +790,54 @@ export class RingCanvas {
       this.glints.push({ x: targetX + (actorIsPlayer ? -12 : 12), y: chestY + 6, life: 0.36, maxLife: 0.36 });
       this.spawnRing(targetX, chestY - 8, 42, dodgeColor);
       this.spawnBanner(
-        isPhantom
-          ? 'PHANTOM STEP! +2탄'
-          : isAliDodge
-            ? 'BUTTERFLY DODGE!'
-            : isShoulderRoll
-              ? 'SHOULDER ROLL!'
-              : 'BULLET SLIP! +2탄',
+        isFarUpperDodge
+          ? `"${farTaunt}"`
+          : isPhantom
+            ? 'PHANTOM STEP! +2탄'
+            : isAliDodge
+              ? 'BUTTERFLY DODGE!'
+              : isShoulderRoll
+                ? 'SHOULDER ROLL!'
+                : 'BULLET SLIP! +2탄',
         dodgeColor,
       );
       this.spawnPopup(
         targetX,
-        chestY - 38,
-        isPhantom
-          ? '잔상 회피! 카운터!'
-          : isAliDodge
-            ? '나비 자동 회피!'
-            : isShoulderRoll
-              ? '숄더 롤 흘리기!'
-              : 'SLIP! 카운터 장전!',
+        chestY - 40,
+        isFarUpperDodge
+          ? `"${farTaunt}"`
+          : isPhantom
+            ? '잔상 회피! 카운터!'
+            : isAliDodge
+              ? '나비 자동 회피!'
+              : isShoulderRoll
+                ? '숄더 롤 흘리기!'
+                : 'SLIP! 카운터 장전!',
         dodgeColor,
-        1.25,
+        isFarUpperDodge ? 1.32 : 1.25,
       );
+      if (isFarUpperDodge) {
+        this.spawnPopup(actorX, chestY - 26, '끝사거리 회피 · 빈틈!', '#fb923c', 1.02);
+      }
       return;
     }
 
-    // HIT / WALL SLAM / GUARD BREAK!
+    // HIT / WALL SLAM / GUARD BREAK / SLIP GRAZE!
+    const isGraze = ev.bonusTags.some((t) => t.includes('위빙 스침'));
     const isFatal = Boolean(options?.isFatalBlow);
-    const isMega = isFatal || ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break';
-    const isHeavy = ev.damage >= 4 || isMega;
+    const isMega = !isGraze && (isFatal || ev.damage >= 6 || ev.type === 'wall_slam' || ev.type === 'guard_break');
+    const isHeavy = !isGraze && (ev.damage >= 4 || isMega);
+    if (isGraze) {
+      if (actorIsPlayer) {
+        this.enemySlideX = 7;
+        this.enemyTiltRad = -0.18;
+      } else {
+        this.playerSlideX = -7;
+        this.playerTiltRad = 0.18;
+      }
+      this.spawnParticles(targetX, chestY - 6, dir, 10, '#fde047', 'spark');
+      this.spawnPopup(targetX, chestY - 56, 'GRAZE! 스침 (피해 반감)', '#fde047', 1.12);
+    }
     if (actorIsPlayer) {
       this.enemyPose = 'hit';
       this.enemyFlash = isFatal ? 0.34 : 0.22;
@@ -855,7 +886,10 @@ export class RingCanvas {
       this.spawnCrowdFlashes(4);
 
       if (ev.type === 'wall_slam') this.spawnBanner('WALL SLAM!!', '#f97316');
-      else if (ev.type === 'guard_break') this.spawnBanner('GUARD BREAK!', '#c084fc');
+      else if (ev.type === 'guard_break') {
+        const isShieldShatter = ev.bonusTags.some((t) => t.includes('실드 파쇄'));
+        this.spawnBanner(isShieldShatter ? 'SHIELD SHATTER!!' : 'GUARD BREAK!', '#c084fc');
+      }
       else if (ev.bonusTags.some((t) => t.includes('COUNTER'))) this.spawnBanner('COUNTER SHOT!!', '#4ade80');
       else if (ev.bonusTags.some((t) => t.includes('원-투'))) this.spawnBanner('1-2 SNIPE!!', '#38bdf8');
     }
@@ -884,8 +918,13 @@ export class RingCanvas {
     }
 
     if (ev.type === 'guard_break') {
-      this.spawnParticles(targetX, chestY, dir, 14, '#c084fc', 'shard');
-      this.spawnRing(targetX, chestY, 46, '#c084fc');
+      const isShieldShatter = ev.bonusTags.some((t) => t.includes('실드 파쇄'));
+      this.spawnParticles(targetX, chestY, dir, isShieldShatter ? 22 : 14, '#c084fc', 'shard');
+      this.spawnParticles(targetX, chestY, dir, 10, '#60a5fa', 'shard');
+      this.spawnRing(targetX, chestY, isShieldShatter ? 58 : 46, '#c084fc');
+      if (ev.bonusTags.some((t) => t.includes('적 -1탄'))) {
+        this.spawnPopup(targetX, chestY - 12, '-1 탄!', '#fb7185', 1.15);
+      }
     }
 
     // === PERK-UPGRADED IMPACT ACTIONS (ALL 12 PERKS!) ===
@@ -2206,6 +2245,7 @@ export class RingCanvas {
       if (this.preview) {
         let inPreview = false;
         let isAdvanceTile = false;
+        let isFarRiskTile = false;
         if (this.preview.side === 'player' && this.playerState) {
           const origin = Math.min(
             this.enemyState ? this.enemyState.pos - 1 : 6,
@@ -2217,6 +2257,9 @@ export class RingCanvas {
           const d = t - origin;
           if (this.preview.maxRange > 0 && d >= this.preview.minRange && d <= this.preview.maxRange) {
             inPreview = true;
+            if (this.preview.farRiskRange !== undefined && d === this.preview.farRiskRange) {
+              isFarRiskTile = true;
+            }
           }
         } else if (this.preview.side === 'enemy' && this.enemyState) {
           const origin = Math.max(
@@ -2241,13 +2284,26 @@ export class RingCanvas {
           ctx.restore();
         }
         if (inPreview) {
-          ctx.fillStyle = this.preview.accent;
-          ctx.globalAlpha = this.preview.side === 'enemy' ? 0.36 : 0.32;
+          ctx.save();
+          ctx.fillStyle = isFarRiskTile ? '#f59e0b' : this.preview.accent;
+          ctx.globalAlpha = isFarRiskTile ? 0.2 : this.preview.side === 'enemy' ? 0.36 : 0.32;
           ctx.fillRect(x + 2, fy + 3, tw - 4, 20);
           ctx.globalAlpha = 1;
-          ctx.strokeStyle = this.preview.side === 'enemy' ? '#fb7185' : this.preview.accent;
+          ctx.strokeStyle = isFarRiskTile
+            ? '#fde047'
+            : this.preview.side === 'enemy'
+              ? '#fb7185'
+              : this.preview.accent;
           ctx.lineWidth = 2;
+          if (isFarRiskTile) ctx.setLineDash([4, 3]);
           ctx.strokeRect(x + 2, fy + 3, tw - 4, 20);
+          if (isFarRiskTile) {
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 8px "Galmuri11", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('50%?', x + tw / 2, fy - 1);
+          }
+          ctx.restore();
         }
       }
 
@@ -2436,6 +2492,9 @@ export class RingCanvas {
         enemyScaleX,
       );
       if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34, this.enemyState.markStacks);
+      if (this.enemyState.shield > 0) {
+        this.drawPersistentShieldAura(ctx, ex - 22, ey - 36, this.enemyState.shield, this.enemyState.shieldReflect);
+      }
       if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'enemy') {
         const starX = this.koChoreo.dizzyStanding ? ex + 12 : ex + 28;
         const starY = this.koChoreo.dizzyStanding ? ey - 74 : fy - 18;
@@ -2741,6 +2800,44 @@ export class RingCanvas {
     ctx.restore();
   }
 
+  private drawPersistentShieldAura(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    stacks: number,
+    reflect: boolean,
+  ): void {
+    const pulse = 0.65 + 0.25 * Math.sin(this.time * 6.5);
+    const baseColor = reflect ? '#facc15' : '#38bdf8';
+    const coreColor = reflect ? '#fef08a' : '#bae6fd';
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = baseColor;
+    ctx.lineWidth = stacks >= 2 ? 3.5 : 2.5;
+    ctx.beginPath();
+    ctx.arc(x + 8, y, 24, Math.PI * 0.68, Math.PI * 1.32);
+    ctx.stroke();
+
+    if (stacks >= 2) {
+      ctx.strokeStyle = coreColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x + 4, y, 27, Math.PI * 0.72, Math.PI * 1.28);
+      ctx.stroke();
+    }
+
+    // Draw crisp stack pips along the front of the barrier
+    ctx.globalAlpha = 0.95;
+    for (let i = 0; i < stacks; i++) {
+      const py = y - (stacks - 1) * 5 + i * 10;
+      ctx.fillStyle = '#09060a';
+      ctx.fillRect(Math.round(x - 19), Math.round(py - 3), 6, 6);
+      ctx.fillStyle = coreColor;
+      ctx.fillRect(Math.round(x - 18), Math.round(py - 2), 4, 4);
+    }
+    ctx.restore();
+  }
+
   private drawStatusBadges(
     ctx: CanvasRenderingContext2D,
     f: FighterState,
@@ -2757,7 +2854,14 @@ export class RingCanvas {
     if (f.enraged) badges.push({ label: '각성!', bg: '#f5b82e' });
     if (f.counterReady) badges.push({ label: '카운터!', bg: '#4ade80' });
     if (f.exposed) badges.push({ label: '빈틈!', bg: '#ef4444' });
-    if (f.guarding) badges.push({ label: f.guardReflect ? '반사방패' : '가드', bg: '#94a3b8' });
+    if (f.shield > 0) {
+      badges.push({
+        label: f.shieldReflect ? `반사실드${f.shield}` : `실드 x${f.shield}`,
+        bg: f.shieldReflect ? '#facc15' : '#60a5fa',
+      });
+    } else if (f.guarding) {
+      badges.push({ label: f.guardReflect ? '반사방패' : '가드', bg: '#94a3b8' });
+    }
 
     badges.forEach((b, i) => {
       const by = y - i * 15;

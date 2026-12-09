@@ -73,6 +73,18 @@ export type PerkId =
 
 export type PerkBuild = 'sniper' | 'brawler' | 'tech';
 
+export type GymSkillId = 'jab' | 'cross' | 'upper' | 'hook' | 'step_in' | 'backstep' | 'slip';
+
+export type GymLevels = Record<GymSkillId, number>; // 0..3 per skill
+
+export interface GymMetaState {
+  points: number;
+  totalEarned: number;
+  clearsByLeague: Record<LeagueId, number>;
+  upgrades: GymLevels;
+  pureMode: boolean;
+}
+
 export interface MoveDef {
   id: MoveId;
   name: string;
@@ -123,6 +135,8 @@ export interface FighterState {
   counterReady: boolean;
   guarding: boolean;
   guardReflect: boolean; // Spartan phalanx shield reflect
+  shield: number; // Persistent shield stacks (0..3) that survive across beats & turns until shattered by Hook
+  shieldReflect: boolean; // True when Spartan phalanx shield is active (reflects 1 dmg while shield > 0)
   slipping: boolean;
   peekabooSlipping: boolean; // Tyson: no empty-slip whiff penalty, advances on whiff!
   shoulderRolling: boolean; // Floyd: deflects straight jab/cross & loads counter!
@@ -131,10 +145,14 @@ export interface FighterState {
   iaidoStanceActive: boolean; // Samurai -2 dmg & breakable this beat
   adaptedMoves: Partial<Record<MoveId, number>>; // Philosopher adaptation 0..2 per move
   enraged: boolean; // Magnum King Phase 2 (+1 all dmg)
+  stepGuardActive?: boolean; // Step-in Gym Lv3: 1-hit -1 damage reduction
+  backstepBonusUsed?: boolean; // Backstep Gym Lv3: once-per-turn +2 ammo reload
   lastHitMove: MoveId | null;
   lastMove: MoveId | null;
   spriteId: FighterSpriteId;
 }
+
+export type BeatHintKind = 'fast' | 'heavy';
 
 export interface PlannedBeat {
   move: MoveId;
@@ -142,12 +160,15 @@ export interface PlannedBeat {
   isFeint?: boolean;
   feintRevealed?: boolean; // True once player scouts through the feint
   hidden?: boolean;
+  hintKind?: BeatHintKind; // Partial tempo hint shown on hidden beats ('fast' speed 3-4 vs 'heavy' speed 1-2)
   scouted?: boolean;
 }
 
 export interface EnemyScoutState {
   seenMoves: Set<MoveId>;
   bonusReveals: number;
+  lastPatternKey?: string;
+  recentPlayerMoves: MoveId[];
 }
 
 export type BeatEventType =
@@ -182,6 +203,10 @@ export interface BeatEvent {
   targetHpAfter: number;
   actorAmmoAfter: number;
   targetAmmoAfter: number;
+  actorShieldAfter?: number;
+  actorShieldReflectAfter?: boolean;
+  targetShieldAfter?: number;
+  targetShieldReflectAfter?: boolean;
   iaidoChargeAfter?: number;
   cutInText?: string;
   cutInColor?: string;

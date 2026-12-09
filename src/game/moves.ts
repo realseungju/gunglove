@@ -62,7 +62,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 1,
     playerSelectable: true,
     accent: '#f97316',
-    desc: '느림 · 1칸 전진 후 1~2칸 · 피해 4 · 넉백 1(벽꿍 +2)',
+    desc: '느림 · 전진 1칸 후 1~2칸 · 피해 4 · 넉백 1 (2칸 무셋업=50% 회피 위험!)',
   },
   hook: {
     id: 'hook',
@@ -75,14 +75,14 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 2,
     minRange: 1,
     maxRange: 2,
-    damage: 2,
+    damage: 3,
     advanceBefore: 0,
     recoilAfter: 0,
     knockback: 0,
     guardBreak: true,
     playerSelectable: true,
     accent: '#a78bfa',
-    desc: '보통 · 1~2칸 · 피해 2 · 가드 파괴(+2)',
+    desc: '보통 · 1~2칸 · 피해 3 · 실드/가드 일괄 파쇄(+2~3 · 적 -1탄 · 빈틈)',
   },
   slip: {
     id: 'slip',
@@ -101,7 +101,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: true,
     accent: '#34d399',
-    desc: '최우선 · 회피 성공 시 +2탄·카운터 / 헛위빙=빈틈!',
+    desc: '최우선 · 회피 성공 시 +2탄·카운터 (중·강타 88% / 고속 75% / 연속 -20% · 실패=스침 반감)',
   },
   step_in: {
     id: 'step_in',
@@ -158,7 +158,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#64748b',
-    desc: '최우선 · 받는 피해 -2 (훅에 파괴) + 탄창 1',
+    desc: '최우선 · 지속 실드 +1(턴 유지 · 피격 -2) + 탄창 1 · 훅으로 일괄 파쇄!',
   },
 
   // === SPARTAN UNIQUE MOVES ===
@@ -179,7 +179,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#eab308',
-    desc: '최우선 · 1칸 전진 + 가드(-2 · 반사 1) · 훅으로 파괴!',
+    desc: '최우선 · 1칸 전진 + 지속 반사실드 +2(턴 유지·반사 1) · 훅으로 일괄 파쇄!',
   },
   spear_thrust: {
     id: 'spear_thrust',
@@ -238,7 +238,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#f43f5e',
-    desc: '최우선 · 발도 기 +1(최대 3) · 피해 -2 · 피격 시 발도 전부 해제!',
+    desc: '최우선 · 발도 기 +1(최대 3) · 피해 -2 · 피격 시 해제(훅은 파쇄 보너스!)',
   },
   iaido_slash: {
     id: 'iaido_slash',
@@ -381,7 +381,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#facc15',
-    desc: '최우선 · 직선 공격(잽·라이트) 흘리고 카운터 장전! (어퍼·훅으로 파훼)',
+    desc: '최우선 · 직선(잽·라이트) 흘리고 카운터 장전 + 지속 실드 +1 · 훅으로 파쇄!',
   },
   pull_counter: {
     id: 'pull_counter',
@@ -478,7 +478,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#f97316',
-    desc: '빠름 · 기본 2칸 고속 전진 + 탄창 1 장전 + 돌진 중 가드(-2)!',
+    desc: '빠름 · 2칸 고속 전진 + 탄창 1 + 지속 실드 +1!',
   },
   peekaboo_slip: {
     id: 'peekaboo_slip',
@@ -578,7 +578,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#f5b82e',
-    desc: '최우선 · 로프로 후퇴 + 철벽 가드(-2) + 탄창 2 장전',
+    desc: '최우선 · 로프 후퇴 + 지속 실드 +2 + 탄창 2 장전 · 훅으로 일괄 파쇄!',
   },
   butterfly_sting: {
     id: 'butterfly_sting',

@@ -1,9 +1,11 @@
+import { createZeroGymLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import type {
   BeatEvent,
   EnemyArchetype,
   ExchangeResult,
   FighterState,
+  GymLevels,
   MoveId,
   PerkId,
   PlannedBeat,
@@ -26,6 +28,8 @@ export function createPlayer(perks: PerkId[] = []): FighterState {
     counterReady: false,
     guarding: false,
     guardReflect: false,
+    shield: 0,
+    shieldReflect: false,
     slipping: false,
     peekabooSlipping: false,
     shoulderRolling: false,
@@ -55,6 +59,8 @@ export function createEnemy(archetype: EnemyArchetype): FighterState {
     counterReady: false,
     guarding: false,
     guardReflect: false,
+    shield: 0,
+    shieldReflect: false,
     slipping: false,
     peekabooSlipping: false,
     shoulderRolling: false,
@@ -85,13 +91,19 @@ export function projectAmmoTimeline(
   maxAmmo: number,
   plan: MoveId[],
   enemyPlan?: PlannedBeat[],
+  gymLevels?: GymLevels,
 ): number[] {
   let ammo = startAmmo;
+  let backstepBonusUsed = false;
   const out: number[] = [];
   for (let i = 0; i < plan.length; i++) {
     const m = plan[i];
     const def = MOVES[m];
     let gain = def.ammoGain;
+    if (m === 'backstep' && (gymLevels?.backstep ?? 0) >= 3 && !backstepBonusUsed) {
+      gain += 1;
+      backstepBonusUsed = true;
+    }
     if (m === 'slip') {
       const eBeat = enemyPlan?.[i];
       const shownMove =
@@ -118,8 +130,9 @@ export function canAffordMoveAt(
   currentPlan: MoveId[],
   nextMove: MoveId,
   enemyPlan?: PlannedBeat[],
+  gymLevels?: GymLevels,
 ): boolean {
-  const timeline = projectAmmoTimeline(startAmmo, maxAmmo, currentPlan, enemyPlan);
+  const timeline = projectAmmoTimeline(startAmmo, maxAmmo, currentPlan, enemyPlan, gymLevels);
   const avail = timeline.length > 0 ? timeline[timeline.length - 1] : startAmmo;
   return avail >= MOVES[nextMove].ammoCost;
 }
@@ -170,8 +183,50 @@ function getEffectiveSpeed(
   return base;
 }
 
+export const UPPER_FAR_DODGE_CHANCE = 0.5;
+
+export function getSlipSuccessChance(
+  incomingSpeed: number,
+  slipUsesThisTurn: number,
+  defenderPerks: PerkId[],
+  defenderIsPlayer: boolean,
+  gymLevels?: GymLevels,
+): number {
+  const slipLv = defenderIsPlayer ? (gymLevels?.slip ?? 0) : 0;
+  let chance = incomingSpeed >= 3 ? 0.75 : 0.88;
+  chance += slipLv * 0.04;
+  if (slipUsesThisTurn >= 2) {
+    chance -= slipLv >= 3 ? 0.1 : 0.2;
+  }
+  if (defenderIsPlayer && defenderPerks.includes('counter_gloves')) chance += 0.08;
+  return Math.max(0.35, Math.min(0.96, Math.round(chance * 100) / 100));
+}
+
+function getUpperFarTaunt(spriteId: FighterState['spriteId']): string {
+  switch (spriteId) {
+    case 'spartan':
+      return '너무 멀다!';
+    case 'samurai':
+      return '허술하군.';
+    case 'philosopher':
+      return '뻔한 궤적!';
+    case 'floyd':
+      return '다 보여!';
+    case 'pacman':
+      return '너무 느려!';
+    case 'foreman':
+      return '간지럽군!';
+    case 'tyson':
+      return '너무 멀어!';
+    case 'ali':
+      return '나비처럼~';
+    default:
+      return '이걸 맞아줘?';
+  }
+}
+
 /**
- * Resolves a full 3-beat exchange deterministically with all 5 boss gimmicks & 12 perks.
+ * Resolves a full 3-beat exchange with all boss gimmicks, 12 perks, far-edge uppercut dodge & slip graze.
  */
 export function resolveExchange(
   initialPlayer: FighterState,
@@ -180,14 +235,21 @@ export function resolveExchange(
   enemyPlan: MoveId[],
   playerPerks: PerkId[] = [],
   enemyFeintFlags?: boolean[],
+  rng: () => number = Math.random,
+  gymLevels?: GymLevels,
 ): ExchangeResult {
+  const effectiveGym = gymLevels ?? createZeroGymLevels();
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
+  player.stepGuardActive = false;
+  player.backstepBonusUsed = false;
   const events: BeatEvent[] = [];
   let winner: Side | null = null;
 
   const beatCount = Math.min(playerPlan.length, enemyPlan.length);
   let prevBeatPlayerBackstep = false;
+  let playerSlipUses = 0;
+  let enemySlipUses = 0;
 
   for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
     if (winner) break;
@@ -300,6 +362,8 @@ export function resolveExchange(
 
         if (move === 'slip') {
           actor.slipping = true;
+          if (isPlayer) playerSlipUses += 1;
+          else enemySlipUses += 1;
           events.push({
             beatIndex,
             actor: actor.side,
@@ -366,6 +430,7 @@ export function resolveExchange(
         } else if (move === 'shoulder_roll') {
           actor.shoulderRolling = true;
           actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 1);
           events.push({
             beatIndex,
             actor: actor.side,
@@ -373,7 +438,9 @@ export function resolveExchange(
             move,
             type: 'guard_up',
             damage: 0,
-            bonusTags: isFeintStep ? ['페인트!', '필리 쉘'] : ['숄더 롤', '직선 방어'],
+            bonusTags: isFeintStep
+              ? ['페인트!', '필리 쉘', `실드 ${actor.shield}`]
+              : ['숄더 롤', `실드 ${actor.shield}`],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -382,12 +449,15 @@ export function resolveExchange(
             targetHpAfter: target.hp,
             actorAmmoAfter: actor.ammo,
             targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
             wasFeint: isFeintStep,
-            summary: `${actor.name} 필리 쉘 숄더 롤! (직선 흘리기·카운터)`,
+            summary: `${actor.name} 필리 쉘 숄더 롤! (직선 흘리기 · 지속 실드 ${actor.shield})`,
           });
         } else if (move === 'rope_a_dope') {
           shiftFighter(actor, target, -1);
           actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 2);
           events.push({
             beatIndex,
             actor: actor.side,
@@ -395,7 +465,9 @@ export function resolveExchange(
             move,
             type: 'guard_up',
             damage: 0,
-            bonusTags: isFeintStep ? ['페인트!', '로프 어 도프'] : ['로프 어 도프', '+2탄'],
+            bonusTags: isFeintStep
+              ? ['페인트!', '로프 어 도프', `실드 ${actor.shield}`]
+              : ['로프 어 도프', `실드 ${actor.shield}`, '+2탄'],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -404,8 +476,10 @@ export function resolveExchange(
             targetHpAfter: target.hp,
             actorAmmoAfter: actor.ammo,
             targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
             wasFeint: isFeintStep,
-            summary: `${actor.name} 로프 어 도프! (로프 가드 +2탄)`,
+            summary: `${actor.name} 로프 어 도프! (지속 실드 ${actor.shield} · +2탄)`,
           });
         } else if (move === 'iaido_stance') {
           actor.iaidoCharge = Math.min(3, actor.iaidoCharge + 1);
@@ -433,6 +507,8 @@ export function resolveExchange(
           shiftFighter(actor, target, stats.advanceBefore);
           actor.guarding = true;
           actor.guardReflect = true;
+          actor.shield = Math.min(3, actor.shield + 2);
+          actor.shieldReflect = true;
           events.push({
             beatIndex,
             actor: actor.side,
@@ -440,7 +516,9 @@ export function resolveExchange(
             move,
             type: 'guard_up',
             damage: 0,
-            bonusTags: ['방패 진격', '반사 1'],
+            bonusTags: isFeintStep
+              ? ['페인트!', '방패 진격', `반사실드 ${actor.shield}`]
+              : ['방패 진격', `반사실드 ${actor.shield}`],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -449,7 +527,12 @@ export function resolveExchange(
             targetHpAfter: target.hp,
             actorAmmoAfter: actor.ammo,
             targetAmmoAfter: target.ammo,
-            summary: `${actor.name} 방패 진격! (가드 -2 · 반사 1)`,
+            actorShieldAfter: actor.shield,
+            actorShieldReflectAfter: actor.shieldReflect,
+            targetShieldAfter: target.shield,
+            targetShieldReflectAfter: target.shieldReflect,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 방패 진격! (지속 반사실드 ${actor.shield} · 훅으로 파쇄!)`,
           });
         } else if (move === 'flow_step') {
           shiftFighter(actor, target, stats.advanceBefore);
@@ -474,6 +557,7 @@ export function resolveExchange(
           });
         } else {
           actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 1);
           events.push({
             beatIndex,
             actor: actor.side,
@@ -481,7 +565,9 @@ export function resolveExchange(
             move,
             type: 'guard_up',
             damage: 0,
-            bonusTags: ['가드', `+${stats.ammoGain}탄`],
+            bonusTags: isFeintStep
+              ? ['페인트!', `실드 ${actor.shield}`, `+${stats.ammoGain}탄`]
+              : [`지속 실드 ${actor.shield}`, `+${stats.ammoGain}탄`],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -490,7 +576,10 @@ export function resolveExchange(
             targetHpAfter: target.hp,
             actorAmmoAfter: actor.ammo,
             targetAmmoAfter: target.ammo,
-            summary: `${actor.name} 철벽 가드 (+${stats.ammoGain}탄)`,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 철벽 가드! (지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
           });
         }
         continue;
@@ -504,9 +593,30 @@ export function resolveExchange(
         if (isPlayer && move === 'backstep' && actor.pos < actorPosBefore) {
           playerBacksteppedMoved = true;
         }
+        let extraBackstepAmmo = false;
+        if (isPlayer && move === 'backstep' && effectiveGym.backstep >= 3 && !actor.backstepBonusUsed) {
+          actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+          actor.backstepBonusUsed = true;
+          extraBackstepAmmo = true;
+        }
+        let grantedStepGuard = false;
+        if (isPlayer && move === 'step_in' && effectiveGym.step_in >= 3) {
+          actor.stepGuardActive = true;
+          grantedStepGuard = true;
+        }
         if (move === 'peekaboo_step') {
           actor.guarding = true; // Tyson ducks behind tight peek-a-boo guard while rushing 2 tiles!
+          actor.shield = Math.min(3, actor.shield + 1);
         }
+        const moveTags: string[] =
+          move === 'peekaboo_step'
+            ? isFeintStep
+              ? ['페인트!', `피카부 실드 ${actor.shield}`, `+${stats.ammoGain}탄`]
+              : [`피카부 실드 ${actor.shield}`, `+${stats.ammoGain}탄`]
+            : isFeintStep
+              ? ['페인트!', `+${stats.ammoGain}탄`]
+              : [extraBackstepAmmo ? '+2탄(훈련)' : `+${stats.ammoGain}탄`];
+        if (grantedStepGuard) moveTags.push('스텝 가드(-1)');
         events.push({
           beatIndex,
           actor: actor.side,
@@ -514,12 +624,7 @@ export function resolveExchange(
           move,
           type: 'move_step',
           damage: 0,
-          bonusTags:
-            move === 'peekaboo_step'
-              ? isFeintStep
-                ? ['페인트!', '피카부 가드돌진', `+${stats.ammoGain}탄`]
-                : ['피카부 가드돌진', `+${stats.ammoGain}탄`]
-              : [`+${stats.ammoGain}탄`],
+          bonusTags: moveTags,
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -528,7 +633,17 @@ export function resolveExchange(
           targetHpAfter: target.hp,
           actorAmmoAfter: actor.ammo,
           targetAmmoAfter: target.ammo,
-          summary: `${actor.name} ${stats.name} (+${stats.ammoGain}탄)`,
+          actorShieldAfter: actor.shield,
+          targetShieldAfter: target.shield,
+          wasFeint: isFeintStep,
+          summary:
+            move === 'peekaboo_step'
+              ? `${actor.name} ${stats.name} (실드 ${actor.shield} · +${stats.ammoGain}탄)`
+              : extraBackstepAmmo
+                ? `${actor.name} ${stats.name} (전술 후퇴 +2탄!)`
+                : grantedStepGuard
+                  ? `${actor.name} ${stats.name} (+${stats.ammoGain}탄 · 스텝 가드)`
+                  : `${actor.name} ${stats.name} (+${stats.ammoGain}탄)`,
         });
         continue;
       }
@@ -536,6 +651,7 @@ export function resolveExchange(
       // 4. Attack moves
       const hadJabSetup = actor.lastHitMove === 'jab';
       const hadStepInSetup = actor.lastMove === 'step_in';
+      const hadBackstepSetup = actor.lastMove === 'backstep';
       const iaidoUsed = stats.requiresIaido ? actor.iaidoCharge : 0;
       if (stats.requiresIaido) {
         actor.iaidoCharge = 0;
@@ -550,10 +666,12 @@ export function resolveExchange(
         move === 'cross' && target.markStacks > 0 ? stats.maxRange + 1 : stats.maxRange;
       const inRange = dist >= stats.minRange && dist <= effectiveMaxRange;
 
+      const ignoreCornerRecoil =
+        stats.ignoreCornerRecoil || (isPlayer && move === 'cross' && effectiveGym.cross >= 3);
       const applyRecoil = (): boolean => {
         if (stats.recoilAfter > 0) {
           const { hitWall } = shiftFighter(actor, target, -stats.recoilAfter);
-          if (hitWall && move === 'cross' && !stats.ignoreCornerRecoil) {
+          if (hitWall && move === 'cross' && !ignoreCornerRecoil) {
             actor.exposed = true;
             return true;
           }
@@ -709,42 +827,61 @@ export function resolveExchange(
         continue;
       }
 
-      // Case B1: Target is slipping -> DODGED + Reload +2 + Counter Ready!
+      // Case B1: Target is slipping -> DODGED (+2 ammo & Counter) OR GRAZE on failed standard Slip!
+      let slipGrazed = false;
       if (target.slipping) {
-        applyRecoil();
-        actor.exposed = true;
-        actor.lastHitMove = null;
-        actor.lastMove = move;
-        target.slipping = false;
-        target.counterReady = true;
-        target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
+        const isSignaturePerfectSlip = target.peekabooSlipping || target.lastMove === 'ali_shuffle';
+        const targetSlipUses = target.side === 'player' ? playerSlipUses : enemySlipUses;
+        const slipChance = isSignaturePerfectSlip
+          ? 1
+          : getSlipSuccessChance(
+              actorEffSpeed,
+              targetSlipUses,
+              playerPerks,
+              target.side === 'player',
+              effectiveGym,
+            );
 
-        const dodgeTags = ['SLIP +2탄!', '카운터 장전'];
-        if (target.side === 'player' && playerPerks.includes('counter_gloves')) {
-          target.hp = Math.min(target.maxHp, target.hp + 2);
-          dodgeTags.push('HP +2');
+        if (isSignaturePerfectSlip || rng() < slipChance) {
+          applyRecoil();
+          actor.exposed = true;
+          actor.lastHitMove = null;
+          actor.lastMove = move;
+          target.slipping = false;
+          target.counterReady = true;
+          target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
+
+          const dodgeTags = ['SLIP +2탄!', '카운터 장전'];
+          if (target.side === 'player' && playerPerks.includes('counter_gloves')) {
+            target.hp = Math.min(target.maxHp, target.hp + 2);
+            dodgeTags.push('HP +2');
+          }
+
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'attack_dodged',
+            damage: 0,
+            bonusTags: dodgeTags,
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            iaidoChargeAfter: actor.iaidoCharge,
+            summary: `${target.name} 위빙 회피 (+2탄)! ${actor.name} 헛격발 → 카운터!`,
+          });
+          continue;
         }
 
-        events.push({
-          beatIndex,
-          actor: actor.side,
-          target: target.side,
-          move,
-          type: 'attack_dodged',
-          damage: 0,
-          bonusTags: dodgeTags,
-          actorPosBefore,
-          actorPosAfter: actor.pos,
-          targetPosBefore,
-          targetPosAfter: target.pos,
-          actorHpAfter: actor.hp,
-          targetHpAfter: target.hp,
-          actorAmmoAfter: actor.ammo,
-          targetAmmoAfter: target.ammo,
-          iaidoChargeAfter: actor.iaidoCharge,
-          summary: `${target.name} 위빙 회피 (+2탄)! ${actor.name} 헛격발 → 카운터!`,
-        });
-        continue;
+        // Standard Slip failed -> GRAZE (half damage, no knockback/execution, no counter/ammo!)
+        target.slipping = false;
+        slipGrazed = true;
       }
 
       // Case B2: Target is Philosopher `flow_step` -> Flexible Dodge + Soft 2-DMG Redirect!
@@ -800,6 +937,80 @@ export function resolveExchange(
         continue;
       }
 
+      // Case B3: Player Base Accuracy Roll (70~80% Lv0 -> up to 100% via Gym/Setups; far-edge Uppercut triggers cocky dodge!)
+      if (isPlayer) {
+        const acc = getPlayerAttackAccuracy({
+          move,
+          distAfterAdvance: dist,
+          targetMarked: target.markStacks > 0,
+          targetExposed: target.exposed,
+          targetHasGuardOrShield: target.guarding || target.shield > 0 || target.iaidoStanceActive,
+          counterReady: actor.counterReady,
+          hadJabSetup,
+          hadStepInSetup,
+          hadBackstepSetup,
+          gymLevels: effectiveGym,
+        });
+        if (acc.chance < 1 && rng() >= acc.chance) {
+          const pct = Math.round(acc.chance * 100);
+          if (acc.isFarUpper) {
+            const taunt = getUpperFarTaunt(target.spriteId);
+            actor.exposed = true;
+            actor.lastHitMove = null;
+            actor.lastMove = move;
+            events.push({
+              beatIndex,
+              actor: actor.side,
+              target: target.side,
+              move,
+              type: 'attack_dodged',
+              damage: 0,
+              bonusTags: [`끝사거리 ${pct}% 회피!`, taunt, '빈틈'],
+              actorPosBefore,
+              actorPosAfter: actor.pos,
+              targetPosBefore,
+              targetPosAfter: target.pos,
+              actorHpAfter: actor.hp,
+              targetHpAfter: target.hp,
+              actorAmmoAfter: actor.ammo,
+              targetAmmoAfter: target.ammo,
+              actorShieldAfter: actor.shield,
+              targetShieldAfter: target.shield,
+              summary: `${target.name} "${taunt}" — 원거리 어퍼컷 가볍게 회피! (명중 ${pct}% · 빈틈)`,
+            });
+            continue;
+          }
+
+          // Standard accuracy miss: consumes ammo & applies recoil, but NO unfair Exposed penalty!
+          const cornerRecoil = applyRecoil();
+          actor.lastHitMove = null;
+          actor.lastMove = move;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'attack_whiff',
+            damage: 0,
+            bonusTags: cornerRecoil
+              ? ['빗나감!', `명중 ${pct}%`, '코너 반동·빈틈']
+              : ['빗나감!', `명중 ${pct}%`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            summary: `${actor.name} ${stats.shortLabel} 빗나감! (명중 ${pct}%)`,
+          });
+          continue;
+        }
+      }
+
       // Case C: HIT! Calculate base + boss + synergy bonuses
       let damage = stats.damage;
       let knockback = stats.knockback;
@@ -831,6 +1042,12 @@ export function resolveExchange(
         bonusTags.push('각성 +1');
       }
 
+      // Persistent Shield Fortification Pressure: attacking while holding unbroken Shield adds +1 dmg!
+      if (actor.shield > 0) {
+        damage += 1;
+        bonusTags.push('철벽 +1');
+      }
+
       // Synergy 1: 1-2 Snipe (Jab markStacks -> Cross: +3 per stack!)
       if (move === 'cross' && target.markStacks > 0) {
         const snipeBonus = target.markStacks * 3;
@@ -844,6 +1061,23 @@ export function resolveExchange(
       if (move === 'upper' && hadJabSetup) {
         knockback = 2;
         bonusTags.push('셋업 샷건!');
+      }
+
+      // Gym Lv3 Jab Mastery: +1 bonus damage when jabbing an already-marked target!
+      if (isPlayer && move === 'jab' && target.markStacks > 0 && effectiveGym.jab >= 3) {
+        damage += 1;
+        bonusTags.push('연잽 +1');
+      }
+
+      // Gym Lv2 Step-in Footwork: +1 close-range damage after step_in!
+      if (
+        isPlayer &&
+        hadStepInSetup &&
+        (move === 'upper' || move === 'hook') &&
+        effectiveGym.step_in >= 2
+      ) {
+        damage += 1;
+        bonusTags.push('풋워크 +1');
       }
 
       // Perk: Infight Rush (step_in -> upper/hook +2)
@@ -887,17 +1121,32 @@ export function resolveExchange(
         bonusTags.push(`헛침 추격 +${punishBonus}`);
       }
 
-      // Guard & Spartan Reflect interaction
+      // Guard, Persistent Shield & Spartan Reflect interaction
       let brokeGuard = false;
       let reflected = false;
-      if (target.guarding) {
+      const targetHasProtection = target.guarding || target.shield > 0;
+      if (targetHasProtection) {
         if (stats.guardBreak) {
+          const shatteredStacks = Math.max(1, target.shield);
           target.guarding = false;
           target.guardReflect = false;
+          target.shoulderRolling = false;
+          target.shield = 0;
+          target.shieldReflect = false;
           target.exposed = true;
-          damage += 2;
+          const breakBonus =
+            (shatteredStacks >= 2 ? 3 : 2) + (isPlayer && effectiveGym.hook >= 2 ? 1 : 0);
+          damage += breakBonus;
           brokeGuard = true;
-          bonusTags.push('가드 파괴 +2!');
+          bonusTags.push(shatteredStacks >= 2 ? `실드 파쇄 +${breakBonus}!` : `가드 파쇄 +${breakBonus}!`);
+          if (target.ammo > 0) {
+            target.ammo = Math.max(0, target.ammo - 1);
+            bonusTags.push('적 -1탄');
+          }
+          if (isPlayer && effectiveGym.hook >= 3) {
+            actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+            bonusTags.push('실드회수 +1탄');
+          }
           if (isPlayer && playerPerks.includes('guard_crusher')) {
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 2);
             bonusTags.push('가드크러셔 +2탄');
@@ -906,20 +1155,51 @@ export function resolveExchange(
           bonusTags.push('가드 관통!');
         } else {
           damage = Math.max(0, damage - 2);
-          bonusTags.push('가드 -2');
-          if (target.guardReflect) {
+          bonusTags.push(target.shield > 0 ? `실드 -2(${target.shield})` : '가드 -2');
+          if (target.guardReflect || target.shieldReflect) {
             reflected = true;
             actor.hp = Math.max(0, actor.hp - 1);
             bonusTags.push('방패 반사 -1');
           }
+          // Persistent Shield brace resists 1-tile knockback unless shattered or pierced!
+          if (target.shield > 0 && knockback === 1) {
+            knockback = 0;
+            bonusTags.push('실드 버팀');
+          }
+          // Chip 1 stack only when hitting residual persistent shield on a non-guarding beat
+          if (target.shield > 0 && !target.guarding) {
+            target.shield = Math.max(0, target.shield - 1);
+            if (target.shield === 0) target.shieldReflect = false;
+          }
         }
       }
 
-      // Samurai Iaido Stance defense (-2 dmg) & STANCE BREAK on ANY hit!
+      // Samurai Iaido Stance defense (-2 dmg) & STANCE BREAK on ANY hit! (Hook shatters for +2 bonus!)
       if (target.iaidoStanceActive) {
-        damage = Math.max(1, damage - 2);
-        target.iaidoStanceActive = false;
-        bonusTags.push('발도 감쇄 -2');
+        if (stats.guardBreak) {
+          target.iaidoStanceActive = false;
+          target.exposed = true;
+          const iaidoBreakBonus = 2 + (isPlayer && effectiveGym.hook >= 2 ? 1 : 0);
+          damage += iaidoBreakBonus;
+          brokeGuard = true;
+          bonusTags.push(`발도 파쇄 +${iaidoBreakBonus}!`);
+          if (target.ammo > 0) {
+            target.ammo = Math.max(0, target.ammo - 1);
+            bonusTags.push('적 -1탄');
+          }
+          if (isPlayer && effectiveGym.hook >= 3) {
+            actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+            bonusTags.push('실드회수 +1탄');
+          }
+          if (isPlayer && playerPerks.includes('guard_crusher')) {
+            actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 2);
+            bonusTags.push('가드크러셔 +2탄');
+          }
+        } else {
+          damage = Math.max(1, damage - 2);
+          target.iaidoStanceActive = false;
+          bonusTags.push('발도 감쇄 -2');
+        }
       }
       if (target.iaidoCharge > 0) {
         target.iaidoCharge = 0;
@@ -975,14 +1255,37 @@ export function resolveExchange(
         }
       }
 
+      // Gym Lv3 Step-in Guard (-1 dmg once) & Lv2 Backstep Outboxing (-1 dmg at enemy max range)
+      if (!isPlayer && target.side === 'player') {
+        if (target.stepGuardActive) {
+          damage = Math.max(1, damage - 1);
+          target.stepGuardActive = false;
+          bonusTags.push('스텝 가드 -1');
+        }
+        if (effectiveGym.backstep >= 2 && dist === effectiveMaxRange) {
+          damage = Math.max(1, damage - 1);
+          bonusTags.push('아웃복싱 -1');
+        }
+      }
+
+      // Slip Graze mitigation: failed standard slip reduces damage by half & cancels knockback/execution!
+      if (slipGrazed) {
+        const grazeMitigation = target.side === 'player' && effectiveGym.slip >= 2 ? 1 : 0;
+        damage = Math.max(1, Math.floor(damage / 2) - grazeMitigation);
+        knockback = 0;
+        bonusTags.push('위빙 스침! (피해 반감)');
+      }
+
       // Knockback & Corner Wall Slam
+      const wallSlamBonus =
+        stats.wallSlamBonus + (isPlayer && move === 'upper' && effectiveGym.upper >= 3 ? 1 : 0);
       let wallSlammed = false;
       if (knockback > 0) {
         const { hitWall } = shiftFighter(target, actor, -knockback);
         if (hitWall) {
           wallSlammed = true;
-          damage += stats.wallSlamBonus;
-          bonusTags.push(`벽꿍 +${stats.wallSlamBonus}!`);
+          damage += wallSlamBonus;
+          bonusTags.push(`벽꿍 +${wallSlamBonus}!`);
         }
       }
       if (philosopherRetaliated) {
@@ -991,7 +1294,7 @@ export function resolveExchange(
 
       // Signature Execution Check (Ali Butterfly Sting <20% HP, Tyson Peekaboo Upper wall-slam <25% HP!)
       let executed = false;
-      if (stats.executeThreshold && target.hp > 0) {
+      if (!slipGrazed && stats.executeThreshold && target.hp > 0) {
         const preRatio = target.hp / target.maxHp;
         const postRatio = Math.max(0, target.hp - damage) / target.maxHp;
         const wallConditionOk = move !== 'peekaboo_upper' || wallSlammed;
@@ -1044,6 +1347,9 @@ export function resolveExchange(
         targetHpAfter: target.hp,
         actorAmmoAfter: actor.ammo,
         targetAmmoAfter: target.ammo,
+        actorShieldAfter: actor.shield,
+        targetShieldAfter: target.shield,
+        targetShieldReflectAfter: target.shieldReflect,
         iaidoChargeAfter: target.iaidoCharge,
         cutInText: stats.cutInText,
         cutInColor: stats.cutInColor,
@@ -1051,7 +1357,9 @@ export function resolveExchange(
         wasFeint: isFeintStep,
         summary: executed
           ? `${actor.name} ${stats.shortLabel} 즉사 처형!! (-${damage} HP)`
-          : `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
+          : slipGrazed
+            ? `${target.name} 위빙 아슬아슬 스침! (-${damage} HP · 반격 실패)`
+            : `${actor.name} ${stats.shortLabel} 명중! (-${damage} HP)`,
       });
 
       // Check target KO
@@ -1231,6 +1539,8 @@ export function resolveExchange(
   player.exposed = false;
   player.lastHitMove = null;
   player.lastMove = null;
+  player.stepGuardActive = false;
+  player.backstepBonusUsed = false;
 
   enemy.guarding = false;
   enemy.guardReflect = false;
@@ -1255,15 +1565,46 @@ export function detectPlannedCombos(
   plan: MoveId[],
   enemyPlan?: PlannedBeat[],
   perks: PerkId[] = [],
+  enemyShield = 0,
+  initialDist?: number,
 ): string[] {
   const tags: string[] = [];
+  let shieldStillUp = enemyShield > 0;
+  let simDist = initialDist;
+  let slipCount = 0;
   for (let i = 0; i < plan.length; i++) {
-    if (plan[i] === 'slip' && enemyPlan?.[i] && !enemyPlan[i].hidden) {
-      const eBeat = enemyPlan[i];
-      const shownMove =
-        eBeat.isFeint && !eBeat.feintRevealed && eBeat.displayMove ? eBeat.displayMove : eBeat.move;
-      if (MOVES[shownMove].kind !== 'attack') {
+    const eBeat = enemyPlan?.[i];
+    const shownMove =
+      eBeat && !eBeat.hidden
+        ? eBeat.isFeint && !eBeat.feintRevealed && eBeat.displayMove
+          ? eBeat.displayMove
+          : eBeat.move
+        : null;
+    if (plan[i] === 'slip') {
+      slipCount += 1;
+      if (shownMove && MOVES[shownMove].kind !== 'attack') {
         tags.push(`B${i + 1} 헛위빙 주의!`);
+      } else if (slipCount >= 2) {
+        tags.push(`B${i + 1} 연속 위빙 피로 (-20%)`);
+      }
+    }
+    const enemyRaisesShield =
+      shownMove === 'guard' ||
+      shownMove === 'phalanx_march' ||
+      shownMove === 'shoulder_roll' ||
+      shownMove === 'rope_a_dope' ||
+      shownMove === 'peekaboo_step' ||
+      shownMove === 'iaido_stance';
+    if (plan[i] === 'hook' && (shieldStillUp || enemyRaisesShield)) {
+      tags.push('훅 실드 파쇄 (+2~3·적-1탄)');
+      shieldStillUp = false;
+    } else if (enemyRaisesShield) {
+      shieldStillUp = true;
+    }
+    if (plan[i] === 'upper' && simDist !== undefined && simDist >= 3) {
+      const hasSetup = i > 0 && (plan[i - 1] === 'jab' || plan[i - 1] === 'slip');
+      if (!hasSetup) {
+        tags.push(`B${i + 1} 끝사거리 어퍼 (50% 회피 주의!)`);
       }
     }
     if (i < plan.length - 1) {
@@ -1271,7 +1612,7 @@ export function detectPlannedCombos(
         tags.push(perks.includes('quick_draw') ? '원-투·퀵드로우' : '원-투 스나이프 (+3)');
       }
       if (plan[i] === 'jab' && plan[i + 1] === 'upper') {
-        tags.push('셋업 샷건 (선공·넉백2)');
+        tags.push('셋업 샷건 (선공·확정·넉백2)');
       }
       if (plan[i] === 'slip' && MOVES[plan[i + 1]].kind === 'attack') {
         tags.push('위빙 카운터 (+2·관통)');
@@ -1283,6 +1624,10 @@ export function detectPlannedCombos(
       ) {
         tags.push('인파이트 러시 (+2)');
       }
+    }
+    if (simDist !== undefined) {
+      if (plan[i] === 'step_in' || plan[i] === 'upper') simDist = Math.max(1, simDist - 1);
+      if (plan[i] === 'backstep' || plan[i] === 'cross') simDist = Math.min(6, simDist + 1);
     }
   }
   return tags;

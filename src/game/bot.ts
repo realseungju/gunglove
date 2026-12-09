@@ -1,13 +1,19 @@
-import { createEnemyScoutState, LEAGUES, planEnemyBeats } from './enemies';
+import {
+  createEnemyScoutState,
+  LEAGUES,
+  planEnemyBeats,
+  recordPlayerTurnForScout,
+} from './enemies';
 import {
   canAffordMoveAt,
   createEnemy,
   createPlayer,
   resolveExchange,
 } from './engine';
+import { createZeroGymLevels } from './meta';
 import { MOVES } from './moves';
 import { pickRandomPerks } from './perks';
-import type { FighterState, LeagueId, MoveId, PerkId, PlannedBeat } from './types';
+import type { FighterState, GymLevels, LeagueId, MoveId, PerkId, PlannedBeat } from './types';
 
 export type BotStrategy = 'cross_slip_cheese' | 'jab_combo' | 'infighter' | 'smart_reader';
 
@@ -31,13 +37,14 @@ function buildPlanByPreference(
   player: FighterState,
   prefsByBeat: MoveId[][],
   enemyPlan: PlannedBeat[],
+  gymLevels?: GymLevels,
 ): MoveId[] {
   const plan: MoveId[] = [];
   for (let b = 0; b < 3; b++) {
     const prefs = prefsByBeat[b] ?? ['step_in', 'backstep'];
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
-      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan)) {
+      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan, gymLevels)) {
         picked = m;
         break;
       }
@@ -52,6 +59,7 @@ function chooseBotPlan(
   player: FighterState,
   enemy: FighterState,
   enemyPlan: PlannedBeat[],
+  gymLevels?: GymLevels,
 ): MoveId[] {
   const dist = Math.abs(enemy.pos - player.pos);
 
@@ -124,25 +132,45 @@ function chooseBotPlan(
     );
   }
 
-  // smart_reader: actively counters each boss's unique gimmick!
+  // smart_reader: actively counters each boss's unique gimmick (honestly reading displayMove & hints!)
   const plan: MoveId[] = [];
   let simDist = dist;
+  let simEnemyShield = enemy.shield;
 
   for (let b = 0; b < 3; b++) {
     const eBeat = enemyPlan[b];
-    const eMove = eBeat.hidden ? null : eBeat.move;
+    const eMove = eBeat.hidden
+      ? null
+      : eBeat.isFeint && !eBeat.feintRevealed && eBeat.displayMove
+        ? eBeat.displayMove
+        : eBeat.move;
     const eDef = eMove ? MOVES[eMove] : null;
     const prevMove = b > 0 ? plan[b - 1] : null;
 
     let prefs: MoveId[];
 
-    if (eMove === 'guard' || eMove === 'phalanx_march' || eMove === 'shoulder_roll' || eMove === 'rope_a_dope') {
+    if (
+      simEnemyShield > 0 &&
+      eMove !== 'flow_step' &&
+      eMove !== 'peekaboo_slip' &&
+      eMove !== 'ali_shuffle' &&
+      eMove !== 'slip'
+    ) {
+      // Shatter persistent shield with Hook immediately when in range!
+      prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'hook', 'jab'];
+    } else if (
+      eMove === 'guard' ||
+      eMove === 'phalanx_march' ||
+      eMove === 'shoulder_roll' ||
+      eMove === 'rope_a_dope' ||
+      eMove === 'peekaboo_step'
+    ) {
       // Break Spartan shield / Floyd shoulder roll / Ali rope-a-dope with Hook!
-      prefs = simDist <= 2 ? ['hook', 'upper', 'step_in'] : ['step_in', 'jab', 'cross'];
+      prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'jab', 'cross'];
     } else if (eMove === 'iaido_stance') {
-      // Interrupt Samurai Iaido charge immediately with fast Jab!
-      prefs = simDist <= 3 ? ['jab', 'hook', 'step_in'] : ['step_in', 'cross', 'jab'];
-    } else if (eMove === 'flow_step' || eMove === 'peekaboo_slip' || eMove === 'ali_shuffle') {
+      // Interrupt Samurai Iaido charge immediately with Hook (shatter bonus!) or fast Jab!
+      prefs = simDist <= 2 ? ['hook', 'jab', 'step_in'] : simDist <= 3 ? ['jab', 'step_in'] : ['step_in', 'cross', 'jab'];
+    } else if (eMove === 'flow_step' || eMove === 'peekaboo_slip' || eMove === 'ali_shuffle' || eMove === 'slip') {
       // Do NOT attack into dodge stances -> footwork reload!
       prefs = simDist >= 3 ? ['step_in', 'backstep'] : ['backstep', 'step_in'];
     } else if (eMove === 'peekaboo_upper' && simDist <= 2) {
@@ -153,10 +181,13 @@ function chooseBotPlan(
         simDist <= eDef.maxRange + eDef.advanceBefore
           ? ['slip', 'backstep', 'jab']
           : ['jab', 'cross', 'step_in'];
+    } else if (eBeat.hidden && eBeat.hintKind === 'heavy') {
+      // Heavy tempo hint (speed 1-2): likely mid/heavy attack -> Slip or Backstep or outspeed!
+      prefs = simDist <= 3 ? ['slip', 'backstep', 'jab'] : ['jab', 'step_in', 'cross'];
     } else if (prevMove === 'slip') {
       prefs =
         simDist >= 2 && simDist <= 4
-          ? ['cross', 'upper', 'jab', 'step_in']
+          ? ['cross', 'upper', 'hook', 'jab', 'step_in']
           : simDist <= 2
             ? ['upper', 'hook', 'jab', 'step_in']
             : ['step_in', 'jab'];
@@ -170,13 +201,16 @@ function chooseBotPlan(
     } else if (simDist >= 4) {
       prefs = ['step_in', 'jab', 'cross'];
     } else if (simDist === 1) {
-      prefs = ['jab', 'hook', 'upper', 'backstep'];
+      prefs = ['hook', 'jab', 'upper', 'backstep'];
     } else {
       // Against Philosopher, sort preferred attacks by least-adapted first!
+      // Avoid raw far-edge Uppercut at dist === 3 without Jab/Slip setup (50% dodge risk!)
       const attacks: MoveId[] =
         enemy.spriteId === 'ali'
           ? ['jab', 'hook', 'step_in', 'backstep']
-          : ['jab', 'hook', 'upper', 'cross'];
+          : simDist >= 3
+            ? ['jab', 'cross', 'step_in', 'hook']
+            : ['jab', 'hook', 'upper', 'cross'];
       if (enemy.spriteId === 'philosopher') {
         attacks.sort((a, z) => (enemy.adaptedMoves[a] ?? 0) - (enemy.adaptedMoves[z] ?? 0));
       }
@@ -185,12 +219,22 @@ function chooseBotPlan(
 
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
-      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan)) {
+      if (canAffordMoveAt(player.ammo, player.maxAmmo, plan, m, enemyPlan, gymLevels)) {
         picked = m;
         break;
       }
     }
     plan.push(picked);
+    if (picked === 'hook' && simDist <= 2) simEnemyShield = 0;
+    if (
+      eMove === 'guard' ||
+      eMove === 'phalanx_march' ||
+      eMove === 'shoulder_roll' ||
+      eMove === 'rope_a_dope' ||
+      eMove === 'peekaboo_step'
+    ) {
+      if (picked !== 'hook') simEnemyShield = Math.min(3, simEnemyShield + 1);
+    }
 
     if (picked === 'step_in' || picked === 'upper') simDist = Math.max(1, simDist - 1);
     if (picked === 'backstep' || picked === 'cross') simDist = Math.min(6, simDist + 1);
@@ -221,6 +265,7 @@ export function simulateStrategy(
   runs = 200,
   baseSeed = 42,
   leagueId: LeagueId = 'arena',
+  gymLevels: GymLevels = createZeroGymLevels(),
 ): StrategyReport {
   const roster = LEAGUES[leagueId].enemies;
   let clears = 0;
@@ -256,23 +301,30 @@ export function simulateStrategy(
       for (let t = 1; t <= 30 && !winner; t++) {
         runTurns += 1;
         const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout);
-        const pPlan = chooseBotPlan(strategy, player, enemy, ePlan);
+        const pPlan = chooseBotPlan(strategy, player, enemy, ePlan, gymLevels);
         const res = resolveExchange(
           player,
           enemy,
           pPlan,
           ePlan.map((b) => b.move),
           perks,
+          ePlan.map((b) => Boolean(b.isFeint)),
+          rng,
+          gymLevels,
         );
-        // Learn enemy moves seen this turn + gain bonus reveals on dodge/whiff!
-        let evades = 0;
+        recordPlayerTurnForScout(scout, pPlan);
+        // Learn enemy moves seen this turn + gain bonus reveals on dodge/whiff/Hook shield breaks!
+        let scoutsEarned = 0;
         for (const ev of res.events) {
           if (ev.actor === 'enemy') {
             scout.seenMoves.add(ev.move);
-            if (ev.type === 'attack_dodged' || ev.type === 'attack_whiff') evades += 1;
+            if (ev.type === 'attack_dodged' || ev.type === 'attack_whiff') scoutsEarned += 1;
+          }
+          if (ev.actor === 'player' && ev.type === 'guard_break') {
+            scoutsEarned += 1;
           }
         }
-        scout.bonusReveals = Math.min(2, evades);
+        scout.bonusReveals = Math.min(2, scoutsEarned);
         player = res.player;
         enemy = res.enemy;
         winner = res.winner;

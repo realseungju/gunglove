@@ -1,0 +1,317 @@
+import type { GymLevels, GymMetaState, GymSkillId, LeagueId, MoveId } from './types';
+
+export const GYM_STORAGE_KEY = 'gunglove_meta_v1';
+export const GYM_MAX_LEVEL = 3;
+export const GYM_LEVEL_COSTS = [1, 2, 3] as const;
+
+export const ALL_GYM_SKILLS: GymSkillId[] = [
+  'jab',
+  'cross',
+  'upper',
+  'hook',
+  'step_in',
+  'backstep',
+  'slip',
+];
+
+export interface GymSkillDef {
+  id: GymSkillId;
+  name: string;
+  gunLabel: string;
+  accent: string;
+  levelDescs: [string, string, string];
+}
+
+export const GYM_SKILL_DEFS: Record<GymSkillId, GymSkillDef> = {
+  jab: {
+    id: 'jab',
+    name: '잽 훈련',
+    gunLabel: '권총 정밀도',
+    accent: '#fbbf24',
+    levelDescs: [
+      '잽 기본 명중 +7% (80% → 87%)',
+      '잽 기본 명중 +14% (94%)',
+      '잽 명중 100% · 표식 적 연잽 피해 +1',
+    ],
+  },
+  cross: {
+    id: 'cross',
+    name: '라이트 훈련',
+    gunLabel: '저격 안정화',
+    accent: '#38bdf8',
+    levelDescs: [
+      '라이트 기본 명중 +8% (75% → 83%)',
+      '라이트 기본 명중 +16% (91%)',
+      '라이트 명중 100% · 코너 반동 빈틈 면제',
+    ],
+  },
+  upper: {
+    id: 'upper',
+    name: '어퍼컷 훈련',
+    gunLabel: '샷건 근접 제어',
+    accent: '#f97316',
+    levelDescs: [
+      '근접 명중 +8% · 끝사거리 50% → 60%',
+      '근접 명중 +16% · 끝사거리 70%',
+      '근접 100% · 끝사거리 80% · 벽꿍 +1뎀',
+    ],
+  },
+  hook: {
+    id: 'hook',
+    name: '훅 훈련',
+    gunLabel: '기관단총 실드파쇄',
+    accent: '#a78bfa',
+    levelDescs: [
+      '훅 기본 명중 +7% (80% → 87%)',
+      '훅 명중 +14% · 실드 파쇄 피해 +1',
+      '훅 명중 100% · 실드 파쇄 시 탄창 +1 회수',
+    ],
+  },
+  step_in: {
+    id: 'step_in',
+    name: '스텝인 훈련',
+    gunLabel: '돌진 풋워크',
+    accent: '#60a5fa',
+    levelDescs: [
+      '스텝인 직후 박자 공격 명중 +10%',
+      '스텝인 직후 근접(어퍼·훅) 피해 +1',
+      '명중 +15% · 전진 중 1회용 가드(-1) 생성',
+    ],
+  },
+  backstep: {
+    id: 'backstep',
+    name: '백스텝 훈련',
+    gunLabel: '아웃복싱 스텝',
+    accent: '#94a3b8',
+    levelDescs: [
+      '백스텝 직후 박자 공격 명중 +10%',
+      '적 끝사거리 공격 피격 시 피해 -1',
+      '턴당 1회 백스텝 장전 +2탄 (기본 +1)',
+    ],
+  },
+  slip: {
+    id: 'slip',
+    name: '위빙 훈련',
+    gunLabel: '반사신경',
+    accent: '#34d399',
+    levelDescs: [
+      '위빙 기본 회피율 +4%',
+      '회피율 +8% · 실패 스침 피해 -1 (최소 1)',
+      '회피율 +12% · 연속 위빙 피로 절반(-10%)',
+    ],
+  },
+};
+
+export function createZeroGymLevels(): GymLevels {
+  return {
+    jab: 0,
+    cross: 0,
+    upper: 0,
+    hook: 0,
+    step_in: 0,
+    backstep: 0,
+    slip: 0,
+  };
+}
+
+export function createDefaultGymMeta(): GymMetaState {
+  return {
+    points: 0,
+    totalEarned: 0,
+    clearsByLeague: { arena: 0, legends: 0 },
+    upgrades: createZeroGymLevels(),
+    pureMode: false,
+  };
+}
+
+export function getEffectiveGymLevels(meta?: GymMetaState | null): GymLevels {
+  if (!meta || meta.pureMode) return createZeroGymLevels();
+  return { ...meta.upgrades };
+}
+
+export function getUpgradeCost(currentLevel: number): number | null {
+  if (currentLevel < 0 || currentLevel >= GYM_MAX_LEVEL) return null;
+  return GYM_LEVEL_COSTS[currentLevel];
+}
+
+export function getTotalSpentPoints(upgrades: GymLevels): number {
+  let spent = 0;
+  for (const id of ALL_GYM_SKILLS) {
+    const lv = Math.max(0, Math.min(GYM_MAX_LEVEL, upgrades[id] ?? 0));
+    for (let i = 0; i < lv; i++) {
+      spent += GYM_LEVEL_COSTS[i];
+    }
+  }
+  return spent;
+}
+
+export function canUpgradeSkill(meta: GymMetaState, skill: GymSkillId): boolean {
+  const cost = getUpgradeCost(meta.upgrades[skill] ?? 0);
+  return cost !== null && meta.points >= cost;
+}
+
+export function purchaseGymUpgrade(meta: GymMetaState, skill: GymSkillId): GymMetaState {
+  const cur = meta.upgrades[skill] ?? 0;
+  const cost = getUpgradeCost(cur);
+  if (cost === null || meta.points < cost) return meta;
+  return {
+    ...meta,
+    points: meta.points - cost,
+    upgrades: {
+      ...meta.upgrades,
+      [skill]: cur + 1,
+    },
+  };
+}
+
+export function resetGymUpgrades(meta: GymMetaState): GymMetaState {
+  const refund = getTotalSpentPoints(meta.upgrades);
+  if (refund === 0) return meta;
+  return {
+    ...meta,
+    points: meta.points + refund,
+    upgrades: createZeroGymLevels(),
+  };
+}
+
+/**
+ * Awards Champion Points exclusively upon clearing a 5-stage league boss.
+ * - Arena (R5): +3 PT (+2 PT first-clear bonus = 5 PT)
+ * - Legends (L5): +5 PT (+3 PT first-clear bonus = 8 PT)
+ */
+export function awardLeagueClearPoints(
+  meta: GymMetaState,
+  leagueId: LeagueId,
+): { nextMeta: GymMetaState; earned: number; isFirstClear: boolean } {
+  const prevClears = meta.clearsByLeague[leagueId] ?? 0;
+  const isFirstClear = prevClears === 0;
+  const basePts = leagueId === 'legends' ? 5 : 3;
+  const firstBonus = isFirstClear ? (leagueId === 'legends' ? 3 : 2) : 0;
+  const earned = basePts + firstBonus;
+
+  const nextMeta: GymMetaState = {
+    ...meta,
+    points: meta.points + earned,
+    totalEarned: meta.totalEarned + earned,
+    clearsByLeague: {
+      ...meta.clearsByLeague,
+      [leagueId]: prevClears + 1,
+    },
+  };
+  return { nextMeta, earned, isFirstClear };
+}
+
+export interface AttackAccuracyInput {
+  move: MoveId;
+  distAfterAdvance: number;
+  targetMarked: boolean;
+  targetExposed: boolean;
+  targetHasGuardOrShield: boolean;
+  counterReady: boolean;
+  hadJabSetup: boolean;
+  hadStepInSetup: boolean;
+  hadBackstepSetup: boolean;
+  gymLevels: GymLevels;
+}
+
+export function getPlayerAttackAccuracy(input: AttackAccuracyInput): {
+  chance: number;
+  isFarUpper: boolean;
+} {
+  const lv = input.gymLevels;
+  let chance = 1.0;
+  let isFarUpper = false;
+
+  if (input.move === 'jab') {
+    const bonuses = [0, 0.07, 0.14, 0.2];
+    chance = 0.8 + bonuses[Math.min(3, lv.jab)];
+  } else if (input.move === 'cross') {
+    const bonuses = [0, 0.08, 0.16, 0.25];
+    chance = 0.75 + bonuses[Math.min(3, lv.cross)];
+    if (input.targetMarked) chance += 0.15;
+  } else if (input.move === 'upper') {
+    const isUnsetupFar =
+      input.distAfterAdvance === 2 &&
+      !input.hadJabSetup &&
+      !input.counterReady &&
+      !input.targetExposed;
+    if (isUnsetupFar) {
+      isFarUpper = true;
+      const farBonuses = [0, 0.1, 0.2, 0.3];
+      chance = 0.5 + farBonuses[Math.min(3, lv.upper)];
+    } else {
+      const closeBonuses = [0, 0.08, 0.16, 0.25];
+      chance = 0.75 + closeBonuses[Math.min(3, lv.upper)];
+      if (input.hadJabSetup) chance += 0.25;
+    }
+  } else if (input.move === 'hook') {
+    const bonuses = [0, 0.07, 0.14, 0.2];
+    chance = 0.8 + bonuses[Math.min(3, lv.hook)];
+    if (input.targetHasGuardOrShield) chance += 0.1;
+  } else {
+    return { chance: 1.0, isFarUpper: false };
+  }
+
+  // Tactical accuracy boosts (Counter / Exposed / Step-in & Backstep Gym training)
+  if (!isFarUpper && (input.counterReady || input.targetExposed)) {
+    chance += 0.2;
+  }
+  if (input.hadStepInSetup && lv.step_in > 0) {
+    chance += lv.step_in >= 3 ? 0.15 : 0.1;
+  }
+  if (input.hadBackstepSetup && lv.backstep > 0) {
+    chance += 0.1;
+  }
+
+  // Clamp cleanly (far-edge upper capped at 0.90 max even with footwork boosts)
+  const cap = isFarUpper ? 0.9 : 1.0;
+  return {
+    chance: Math.max(0.35, Math.min(cap, Math.round(chance * 100) / 100)),
+    isFarUpper,
+  };
+}
+
+export function loadGymMeta(): GymMetaState {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return createDefaultGymMeta();
+    }
+    const raw = window.localStorage.getItem(GYM_STORAGE_KEY);
+    if (!raw) return createDefaultGymMeta();
+    const parsed = JSON.parse(raw) as Partial<GymMetaState>;
+    const defaults = createDefaultGymMeta();
+    const upgrades = createZeroGymLevels();
+    for (const id of ALL_GYM_SKILLS) {
+      const val = parsed.upgrades?.[id];
+      upgrades[id] = typeof val === 'number' ? Math.max(0, Math.min(GYM_MAX_LEVEL, Math.floor(val))) : 0;
+    }
+    return {
+      points: typeof parsed.points === 'number' && parsed.points >= 0 ? Math.floor(parsed.points) : defaults.points,
+      totalEarned:
+        typeof parsed.totalEarned === 'number' && parsed.totalEarned >= 0
+          ? Math.floor(parsed.totalEarned)
+          : defaults.totalEarned,
+      clearsByLeague: {
+        arena: typeof parsed.clearsByLeague?.arena === 'number' ? Math.max(0, Math.floor(parsed.clearsByLeague.arena)) : 0,
+        legends:
+          typeof parsed.clearsByLeague?.legends === 'number'
+            ? Math.max(0, Math.floor(parsed.clearsByLeague.legends))
+            : 0,
+      },
+      upgrades,
+      pureMode: Boolean(parsed.pureMode),
+    };
+  } catch {
+    return createDefaultGymMeta();
+  }
+}
+
+export function saveGymMeta(meta: GymMetaState): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(GYM_STORAGE_KEY, JSON.stringify(meta));
+    }
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
