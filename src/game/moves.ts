@@ -383,7 +383,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     cutInColor: '#ef4444',
     playerSelectable: false,
     accent: '#ef4444',
-    desc: '위빙 불가 탄막 · 1~5칸 · 피해 3(각성 4) · 선공 타격으로 난사 중단(+빈틈)!',
+    desc: '위빙 불가 탄막 · 1~5칸 · 피해 3(각성 4) · 1~2칸 선공 타격으로만 난사 중단(+빈틈)!',
   },
 
   // === BOXING LEGENDS UNIQUE MOVES ===

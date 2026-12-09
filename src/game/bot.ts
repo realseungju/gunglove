@@ -150,16 +150,14 @@ function chooseBotPlan(
     let prefs: MoveId[];
 
     if (eMove === 'magnum_barrage') {
-      // Unslippable bullet storm! NEVER slip or flee — rush in and interrupt with speed >= 2 attacks!
+      // Unslippable bullet storm! Must dive into 1~2 tiles and interrupt with speed >= 2 strikes!
       prefs =
         simDist <= 2
           ? prevMove === 'jab'
             ? ['hook', 'upper', 'jab', 'step_in']
             : ['jab', 'hook', 'step_in']
-          : simDist === 3
-            ? prevMove === 'jab'
-              ? ['upper', 'jab', 'step_in']
-              : ['jab', 'step_in']
+          : simDist === 3 && prevMove === 'jab'
+            ? ['upper', 'step_in'] // jab->upper advances 1 (dist 3 -> 2) at speed 3!
             : ['step_in', 'jab'];
     } else if (
       simEnemyShield > 0 &&

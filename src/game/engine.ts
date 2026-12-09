@@ -1076,7 +1076,10 @@ export function resolveExchange(
       }
 
       // Case C: HIT! Calculate base + boss + synergy bonuses
-      beatHitReceived[target.side] = true;
+      // Interrupting Magnum King's Barrage strictly requires close-range (1~2 tiles) pressure!
+      if (dist <= 2) {
+        beatHitReceived[target.side] = true;
+      }
       let damage = stats.damage;
       let knockback = stats.knockback;
       let pierceGuard = stats.guardPierce;
@@ -1089,7 +1092,7 @@ export function resolveExchange(
         bonusTags.push('위빙 불가 탄막!');
       }
       if (isPlayer && MOVES[enemyPlan[beatIndex]]?.interruptible) {
-        bonusTags.push('난사 저지!');
+        bonusTags.push(dist <= 2 ? '근접 난사 저지!' : '3칸↑ 난사 중단 불가!');
       }
 
       // Samurai Iaido charge scaling!
@@ -1692,8 +1695,14 @@ export function detectPlannedCombos(
           : plan[i] === 'cross' && perks.includes('quick_draw')
             ? 3
             : MOVES[plan[i]].speed;
-      if (effSpd >= 2 && !tags.includes('난사 선공 중단!')) {
-        tags.push('난사 선공 중단!');
+      const distAtHit =
+        simDist !== undefined ? Math.max(1, simDist - MOVES[plan[i]].advanceBefore) : 2;
+      if (effSpd >= 2) {
+        if (distAtHit <= 2) {
+          if (!tags.includes('1~2칸 난사 중단!')) tags.push('1~2칸 난사 중단!');
+        } else {
+          tags.push(`B${i + 1} 3칸↑ 중단 불가 (1~2칸 진입!)`);
+        }
       }
     }
     const enemyRaisesShield =

@@ -809,5 +809,27 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const b3Broken = res.events.find((e) => e.beatIndex === 2 && e.type === 'barrage_broken');
     expect(b2Broken).toBeDefined();
     expect(b3Broken).toBeDefined();
+
+    // From distance 3, Jab hits but CANNOT interrupt magnum_barrage (must dive into 1~2 tiles!)
+    const pFar = createPlayer();
+    const kingFar = createEnemy(kingArch);
+    kingFar.enraged = true;
+    pFar.pos = 1;
+    kingFar.pos = 4; // dist = 3!
+    const resFar = resolveExchange(
+      pFar,
+      kingFar,
+      ['jab', 'step_in', 'hook'],
+      ['magnum_barrage', 'magnum_barrage', 'magnum_barrage'],
+      [],
+      undefined,
+      () => 0.05,
+    );
+    const farJab = resFar.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    const farB1Enemy = resFar.events.find((e) => e.beatIndex === 0 && e.actor === 'enemy');
+    const farB3Broken = resFar.events.find((e) => e.beatIndex === 2 && e.type === 'barrage_broken');
+    expect(farJab?.bonusTags).toContain('3칸↑ 난사 중단 불가!');
+    expect(farB1Enemy?.type).toBe('attack_hit'); // Barrage NOT cancelled at dist 3!
+    expect(farB3Broken).toBeDefined(); // After step_in (dist 2), B3 Hook cancels barrage!
   });
 });

@@ -154,7 +154,7 @@ function shortRoundTip(arch: EnemyArchetype): string {
     case 'philosopher':
       return 'R4 디오게네스 · 기술 섞기 & 위빙 카운터 · 페인트 30% 주의';
     case 'king':
-      return 'FINAL 매그넘 킹 · 2페이즈 위빙 불가 3연속 탄막 → 파고들어 선공 콤보로 중단!';
+      return 'FINAL 매그넘 킹 · 2페이즈 위빙 불가 탄막 → 1~2칸 파고들어 선공 타격으로 중단!';
     case 'floyd':
       return 'L2-1 머니 쉘 · 숄더 롤=직선 흘리기+실드 · 훅으로 실드 파쇄!';
     case 'pacman':
@@ -1091,7 +1091,7 @@ class GungloveApp {
     }
     if (e.spriteId === 'king') {
       return e.enraged
-        ? `${shieldPrefix}🔥 각성(+1·위빙불가 탄막→선공중단!) · 파악 ${seen}종`
+        ? `${shieldPrefix}🔥 각성(+1·위빙불가 탄막→1~2칸 선공중단!) · 파악 ${seen}종`
         : `${shieldPrefix}HP50%↓ 3연속 탄막 각성 · 파악 ${seen}종`;
     }
     if (e.spriteId === 'spartan') {
@@ -1332,7 +1332,7 @@ class GungloveApp {
                 <span class="beat-num">B${idx + 1}</span>
                 <span class="beat-speed bolts spd-${def.speed}">${speedBolts(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
                 <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
-                <span class="beat-sub">${def.unslippable ? '위빙불가·선공중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
+                <span class="beat-sub">${def.unslippable ? '위빙불가·1~2칸중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
               </button>
             `;
           })
