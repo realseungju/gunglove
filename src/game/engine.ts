@@ -35,6 +35,8 @@ export function createPlayer(perks: PerkId[] = []): FighterState {
     peekabooSlipping: false,
     shoulderRolling: false,
     flowing: false,
+    gunkataParrying: false,
+    deadshotAim: 0,
     iaidoCharge: 0,
     iaidoStanceActive: false,
     adaptedMoves: {},
@@ -66,6 +68,8 @@ export function createEnemy(archetype: EnemyArchetype): FighterState {
     peekabooSlipping: false,
     shoulderRolling: false,
     flowing: false,
+    gunkataParrying: false,
+    deadshotAim: 0,
     iaidoCharge: 0,
     iaidoStanceActive: false,
     adaptedMoves: {},
@@ -240,6 +244,16 @@ function getUpperFarTaunt(spriteId: FighterState['spriteId']): string {
       return '너무 멀어!';
     case 'ali':
       return '나비처럼~';
+    case 'billy':
+      return '총알보다 느려!';
+    case 'rose':
+      return '신사답지 않네.';
+    case 'deadshot':
+      return '사거리 밖이야.';
+    case 'wicks':
+      return '읽혔다.';
+    case 'ricochet_boss':
+      return '각도가 뻔해!';
     default:
       return '이걸 맞아줘?';
   }
@@ -297,6 +311,7 @@ export function resolveExchange(
     player.peekabooSlipping = false;
     player.shoulderRolling = false;
     player.flowing = false;
+    player.gunkataParrying = false;
     player.iaidoStanceActive = false;
 
     enemy.guarding = false;
@@ -305,6 +320,7 @@ export function resolveExchange(
     enemy.peekabooSlipping = false;
     enemy.shoulderRolling = false;
     enemy.flowing = false;
+    enemy.gunkataParrying = false;
     enemy.iaidoStanceActive = false;
 
     const pMove = playerPlan[beatIndex];
@@ -620,6 +636,102 @@ export function resolveExchange(
             targetAmmoAfter: target.ammo,
             summary: `${actor.name} 유연한 흘리기 태세 (공격 시 2뎀 반격)`,
           });
+        } else if (move === 'six_reload') {
+          actor.exposed = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'move_step',
+            damage: 0,
+            bonusTags: ['6발 풀장전!', '빈틈 노출!'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            summary: `${actor.name} 리볼버 6발 풀장전! (장전 직후 빈틈 노출!)`,
+          });
+        } else if (move === 'laser_aim') {
+          shiftFighter(actor, target, -1);
+          actor.deadshotAim = Math.min(2, (actor.deadshotAim ?? 0) + 1);
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'iaido_charge',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', `조준 x${actor.deadshotAim}/2`, '위빙불가 저격']
+              : [`레이저 락온 x${actor.deadshotAim}/2`, '위빙불가 저격'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            deadshotAimAfter: actor.deadshotAim,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 레이저 조준! (조준 x${actor.deadshotAim}/2 · 피격 시 해제)`,
+          });
+        } else if (move === 'gunkata_parry') {
+          shiftFighter(actor, target, stats.advanceBefore);
+          actor.gunkataParrying = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'slip_ready',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '건카타 흘리기']
+              : ['건카타 흘리기', '잽·훅 반격'],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 건카타 흘리기! (근접 잽·훅 반격 -2·탄-1 / 어퍼·라이트로 파훼)`,
+          });
+        } else if (move === 'mafia_guard' || move === 'spin_reload') {
+          actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 1);
+          const label = move === 'mafia_guard' ? '방탄 코트' : '리볼버 스핀';
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', label, `실드 ${actor.shield}`]
+              : [label, `실드 ${actor.shield}`, `+${stats.ammoGain}탄`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} ${label}! (지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+          });
         } else {
           actor.guarding = true;
           actor.shield = Math.min(3, actor.shield + 1);
@@ -727,9 +839,45 @@ export function resolveExchange(
       if (stats.requiresIaido) {
         actor.iaidoCharge = 0;
       }
+      const aimUsed = move === 'deadeye_snipe' ? (actor.deadshotAim ?? 0) : 0;
+      if (move === 'deadeye_snipe') {
+        actor.deadshotAim = 0;
+      }
+      const effectiveUnslippable = Boolean(
+        stats.unslippable || (move === 'deadeye_snipe' && aimUsed >= 1),
+      );
 
       if (stats.advanceBefore > 0) {
         shiftFighter(actor, target, stats.advanceBefore);
+      }
+
+      // Russian Roulette 50% Blank Shot! (Clicks harmlessly & exposes Ricochet!)
+      if (move === 'russian_roulette' && rng() < 0.5) {
+        actor.exposed = true;
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        if (target.slipping) {
+          target.slipping = false; // Do not punish defender for slipping a blank chamber
+        }
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'attack_whiff',
+          damage: 0,
+          bonusTags: ['찰칵! 공포탄!', '리코셰 빈틈!'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          summary: `${actor.name} 러시안 룰렛 — 찰칵! 공포탄! (빈틈 노출!)`,
+        });
+        continue;
       }
 
       const dist = Math.abs(actor.pos - target.pos);
@@ -758,7 +906,12 @@ export function resolveExchange(
         actor.lastMove = move;
         if (isPlayer) playerComboHits = 0;
 
-        const whiffTags = cornerRecoil ? ['WHIFF!', '코너 반동·빈틈'] : ['WHIFF!', '빈틈'];
+        const whiffTags =
+          move === 'deadeye_snipe' && dist < stats.minRange
+            ? ['저격 사각지대!', '빈틈']
+            : cornerRecoil
+              ? ['WHIFF!', '코너 반동·빈틈']
+              : ['WHIFF!', '빈틈'];
         // Perk: Phantom Backstep (6-A) — same-beat OR previous-beat backstep whiff grants +2 ammo & Counter!
         if (
           !isPlayer &&
@@ -802,7 +955,11 @@ export function resolveExchange(
           actorAmmoAfter: actor.ammo,
           targetAmmoAfter: target.ammo,
           iaidoChargeAfter: actor.iaidoCharge,
-          summary: `${actor.name} ${stats.shortLabel} 헛격발! (사거리 밖)`,
+          deadshotAimAfter: actor.deadshotAim,
+          summary:
+            move === 'deadeye_snipe' && dist < stats.minRange
+              ? `${actor.name} 필중 저격 불가! (1칸 초근접 사각지대 · 빈틈)`
+              : `${actor.name} ${stats.shortLabel} 헛격발! (사거리 밖)`,
         });
         continue;
       }
@@ -810,7 +967,7 @@ export function resolveExchange(
       // Case B0: Perk Phantom Backstep (6-A) — stepping back to enemy's max-range edge evades via afterimage!
       if (
         !isPlayer &&
-        !stats.unslippable &&
+        !effectiveUnslippable &&
         target.side === 'player' &&
         hasPerk(playerPerks, 'phantom_backstep') &&
         playerBacksteppedMoved &&
@@ -922,12 +1079,73 @@ export function resolveExchange(
         continue;
       }
 
-      // Case B1: Target is slipping -> DODGED (+2 ammo & Counter) OR GRAZE on failed standard Slip!
-      // Unslippable attacks (e.g. Magnum King Barrage) pierce Slip completely without dodging or grazing!
+      // Case B0.7: Wicks Gun-Kata Parry deflects close Jab/Hook (dist <= 2), counters -2 HP & steals 1 ammo!
+      if (
+        isPlayer &&
+        target.gunkataParrying &&
+        (move === 'jab' || move === 'hook') &&
+        dist <= 2 &&
+        !actor.counterReady &&
+        !stats.guardPierce
+      ) {
+        applyRecoil();
+        actor.exposed = true;
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        playerComboHits = 0;
+        target.gunkataParrying = false;
+        actor.hp = Math.max(0, actor.hp - 2);
+        const stoleAmmo = actor.ammo > 0;
+        if (stoleAmmo) actor.ammo = Math.max(0, actor.ammo - 1);
+        events.push({
+          beatIndex,
+          actor: actor.side,
+          target: target.side,
+          move,
+          type: 'attack_dodged',
+          damage: 0,
+          bonusTags: stoleAmmo ? ['건카타 반격 -2!', '탄창 탈취 -1!'] : ['건카타 반격 -2!'],
+          actorPosBefore,
+          actorPosAfter: actor.pos,
+          targetPosBefore,
+          targetPosAfter: target.pos,
+          actorHpAfter: actor.hp,
+          targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo,
+          targetAmmoAfter: target.ammo,
+          summary: `${target.name} 건카타 흘리기! ${actor.name} 반격(-2 HP${stoleAmmo ? '·탄-1' : ''}) (어퍼·라이트 파훼)`,
+        });
+        if (actor.hp <= 0) {
+          winner = target.side;
+          events.push({
+            beatIndex,
+            actor: target.side,
+            target: actor.side,
+            move: 'gunkata_parry',
+            type: 'ko',
+            damage: 0,
+            bonusTags: ['K.O.!'],
+            actorPosBefore: target.pos,
+            actorPosAfter: target.pos,
+            targetPosBefore: actor.pos,
+            targetPosAfter: actor.pos,
+            actorHpAfter: target.hp,
+            targetHpAfter: 0,
+            actorAmmoAfter: target.ammo,
+            targetAmmoAfter: actor.ammo,
+            summary: `${actor.name} 건카타 반격 K.O.! ${target.name} 승리!`,
+          });
+          break;
+        }
+        continue;
+      }
+
+      // Case B1: Target is slipping -> DODGED (+2/+3 ammo & Counter) OR GRAZE on failed standard Slip!
+      // Unslippable attacks (Magnum Barrage, Aimed Deadeye Snipe) pierce Slip completely!
       let slipGrazed = false;
       let piercedSlip = false;
       if (target.slipping) {
-        if (stats.unslippable) {
+        if (effectiveUnslippable) {
           target.slipping = false;
           piercedSlip = true;
         } else {
@@ -945,15 +1163,19 @@ export function resolveExchange(
 
           if (isSignaturePerfectSlip || rng() < slipChance) {
             applyRecoil();
-            // Slip grants Counter (+2 & pierce) +2 ammo WITHOUT double-dipping Exposed!
+            // Slip grants Counter (+2 & pierce) +2 ammo (+3 vs Tommy Burst!) WITHOUT double-dipping Exposed!
             actor.lastHitMove = null;
             actor.lastMove = move;
             if (isPlayer) playerComboHits = 0;
             target.slipping = false;
             target.counterReady = true;
-            target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
+            const slipAmmoGain = move === 'tommy_burst' ? 3 : 2;
+            target.ammo = Math.min(target.maxAmmo, target.ammo + slipAmmoGain);
 
-            const dodgeTags = ['SLIP +2탄!', '카운터 장전'];
+            const dodgeTags =
+              move === 'tommy_burst'
+                ? ['토미 회피 +3탄!', '카운터 장전']
+                : ['SLIP +2탄!', '카운터 장전'];
             if (target.side === 'player' && hasPerk(playerPerks, 'counter_gloves')) {
               target.hp = Math.min(target.maxHp, target.hp + 2);
               dodgeTags.push('HP +2');
@@ -976,7 +1198,8 @@ export function resolveExchange(
               actorAmmoAfter: actor.ammo,
               targetAmmoAfter: target.ammo,
               iaidoChargeAfter: actor.iaidoCharge,
-              summary: `${target.name} 위빙 회피 (+2탄)! ${actor.name} 헛격발 → 카운터!`,
+              deadshotAimAfter: actor.deadshotAim,
+              summary: `${target.name} 위빙 회피 (+${slipAmmoGain}탄)! ${actor.name} 헛격발 → 카운터!`,
             });
             continue;
           }
@@ -1133,10 +1356,31 @@ export function resolveExchange(
         bonusTags.push('페인트 기습!');
       }
       if (piercedSlip) {
-        bonusTags.push('위빙 불가 탄막!');
+        bonusTags.push(move === 'deadeye_snipe' ? '락온 위빙 불가!' : '위빙 불가 탄막!');
       }
       if (isPlayer && MOVES[enemyPlan[beatIndex]]?.interruptible) {
         bonusTags.push(dist <= 2 ? '근접 난사 저지!' : '3칸↑ 난사 중단 불가!');
+      }
+
+      // League 2 Western & Noir move bonuses!
+      if (move === 'deadeye_snipe' && aimUsed > 0) {
+        damage += aimUsed * 2;
+        bonusTags.push(`레이저 락온 +${aimUsed * 2}!`);
+      }
+      if (move === 'pencil_counter' && (target.ammo <= 1 || target.exposed)) {
+        damage += 2;
+        bonusTags.push('탄창 압박 +2!');
+      }
+      if (
+        move === 'ricochet_shot' &&
+        (target.pos === RING_MIN || target.lastMove === 'backstep' || prevBeatPlayerBackstep)
+      ) {
+        damage += 2;
+        pierceGuard = true;
+        bonusTags.push('벽면 도탄 +2·관통!');
+      }
+      if (move === 'russian_roulette') {
+        bonusTags.push('실탄 격발!!');
       }
 
       // Samurai Iaido charge scaling!
@@ -1447,6 +1691,10 @@ export function resolveExchange(
         target.iaidoCharge = 0;
         bonusTags.push('발도 해제!');
       }
+      if ((target.deadshotAim ?? 0) > 0) {
+        target.deadshotAim = 0;
+        bonusTags.push('조준 해제!');
+      }
 
       // Philosopher Adaptation Passive (Counter ignores adaptation!)
       let philosopherRetaliated = false;
@@ -1599,6 +1847,7 @@ export function resolveExchange(
         targetShieldAfter: target.shield,
         targetShieldReflectAfter: target.shieldReflect,
         iaidoChargeAfter: target.iaidoCharge,
+        deadshotAimAfter: actor.spriteId === 'deadshot' ? actor.deadshotAim : target.deadshotAim,
         cutInText: move === 'magnum_barrage' && beatIndex > 0 ? undefined : stats.cutInText,
         cutInColor: stats.cutInColor,
         isExecution: executed,
@@ -1665,9 +1914,11 @@ export function resolveExchange(
         break;
       }
 
-      // Check Phase 2 Awakening (Magnum King & Muhammad Alian at HP <= 50%)!
+      // Check Phase 2 Awakening (Magnum King, Ricochet Revolver, Muhammad Alian at HP <= 50%)!
       if (
-        (target.spriteId === 'king' || target.spriteId === 'ali') &&
+        (target.spriteId === 'king' ||
+          target.spriteId === 'ali' ||
+          target.spriteId === 'ricochet_boss') &&
         !target.enraged &&
         target.hp > 0 &&
         target.hp <= Math.ceil(target.maxHp / 2)
@@ -1675,14 +1926,19 @@ export function resolveExchange(
         target.enraged = true;
         target.ammo = target.maxAmmo;
         const isAli = target.spriteId === 'ali';
+        const isRicochet = target.spriteId === 'ricochet_boss';
         events.push({
           beatIndex,
           actor: target.side,
           target: actor.side,
-          move: isAli ? 'butterfly_sting' : 'magnum_rush',
+          move: isAli ? 'butterfly_sting' : isRicochet ? 'russian_roulette' : 'magnum_rush',
           type: 'phase_shift',
           damage: 0,
-          bonusTags: isAli ? ['로프 어 도프 각성!', '전 공격 +1'] : ['2페이즈 각성!', '전 공격 +1'],
+          bonusTags: isAli
+            ? ['로프 어 도프 각성!', '전 공격 +1']
+            : isRicochet
+              ? ['6발 각성!', '러시안 룰렛 해금!']
+              : ['2페이즈 각성!', '전 공격 +1'],
           actorPosBefore: target.pos,
           actorPosAfter: target.pos,
           targetPosBefore: actor.pos,
@@ -1691,11 +1947,17 @@ export function resolveExchange(
           targetHpAfter: actor.hp,
           actorAmmoAfter: target.ammo,
           targetAmmoAfter: actor.ammo,
-          cutInText: isAli ? 'FLOAT LIKE A BUTTERFLY, STING LIKE A BEE!!' : 'BOW TO THE KING!!',
+          cutInText: isAli
+            ? 'FLOAT LIKE A BUTTERFLY, STING LIKE A BEE!!'
+            : isRicochet
+              ? 'SIX BULLETS — MORE THAN ENOUGH!!'
+              : 'BOW TO THE KING!!',
           cutInColor: '#f5b82e',
           summary: isAli
             ? `${target.name} 2페이즈 각성! 로프 어 도프 & 버터플라이 스팅 해방!`
-            : `${target.name} 2페이즈 각성! 탄창 풀충전 · 매그넘 러시 해금!`,
+            : isRicochet
+              ? `${target.name} 2페이즈 각성! 6발 풀충전 · 러시안 룰렛 해금!`
+              : `${target.name} 2페이즈 각성! 탄창 풀충전 · 매그넘 러시 해금!`,
         });
       }
     }
@@ -1799,6 +2061,7 @@ export function resolveExchange(
   enemy.peekabooSlipping = false;
   enemy.shoulderRolling = false;
   enemy.flowing = false;
+  enemy.gunkataParrying = false;
   enemy.iaidoStanceActive = false;
   enemy.exposed = false;
   enemy.lastHitMove = null;
@@ -1865,7 +2128,12 @@ export function detectPlannedCombos(
       shownMove === 'shoulder_roll' ||
       shownMove === 'rope_a_dope' ||
       shownMove === 'peekaboo_step' ||
-      shownMove === 'iaido_stance';
+      shownMove === 'iaido_stance' ||
+      shownMove === 'mafia_guard' ||
+      shownMove === 'spin_reload';
+    if (shownMove === 'gunkata_parry' && (plan[i] === 'jab' || plan[i] === 'hook')) {
+      tags.push(`B${i + 1} 건카타 반격 주의! (어퍼·라이트 추천)`);
+    }
     if (plan[i] === 'hook' && (shieldStillUp || enemyRaisesShield)) {
       tags.push('훅 실드 파쇄 (+2~3·적-1탄)');
       shieldStillUp = false;

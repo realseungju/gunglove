@@ -171,7 +171,8 @@ function chooseBotPlan(
       eMove !== 'flow_step' &&
       eMove !== 'peekaboo_slip' &&
       eMove !== 'ali_shuffle' &&
-      eMove !== 'slip'
+      eMove !== 'slip' &&
+      eMove !== 'gunkata_parry'
     ) {
       // Shatter persistent shield with Hook immediately when in range!
       prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'hook', 'jab'];
@@ -180,10 +181,33 @@ function chooseBotPlan(
       eMove === 'phalanx_march' ||
       eMove === 'shoulder_roll' ||
       eMove === 'rope_a_dope' ||
-      eMove === 'peekaboo_step'
+      eMove === 'peekaboo_step' ||
+      eMove === 'mafia_guard' ||
+      eMove === 'spin_reload'
     ) {
-      // Break Spartan shield / Floyd shoulder roll / Ali rope-a-dope with Hook!
+      // Break shields with Hook!
       prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'jab', 'cross'];
+    } else if (eMove === 'gunkata_parry') {
+      // Never jab/hook into Wicks' Gun-Kata parry! Punish with Uppercut or Cross, or step out!
+      prefs = simDist <= 2 ? ['upper', 'backstep', 'cross'] : ['cross', 'upper', 'step_in'];
+    } else if (eMove === 'laser_aim') {
+      // Hit Deadshot to break his laser lock immediately!
+      prefs = simDist <= 3 ? ['jab', 'cross', 'step_in'] : ['step_in', 'cross', 'jab'];
+    } else if (eMove === 'deadeye_snipe') {
+      // Dive into 1-tile sniper blindspot if close (especially when aim is locked & unslippable!)
+      if (simDist <= 2) {
+        prefs = ['step_in', 'upper', 'jab'];
+      } else if ((enemy.deadshotAim ?? 0) > 0) {
+        prefs = ['step_in', 'jab', 'cross'];
+      } else {
+        prefs = ['slip', 'step_in', 'jab'];
+      }
+    } else if (eMove === 'six_reload') {
+      // Billy's 6-shot reload leaves him Exposed! Punish hard!
+      prefs = simDist <= 2 ? ['upper', 'hook', 'jab'] : ['cross', 'jab', 'step_in'];
+    } else if (eMove === 'tommy_burst') {
+      // Slipping Rose's Tommy Burst grants a massive +3 ammo bonus!
+      prefs = simDist <= 4 ? ['slip', 'backstep', 'jab'] : ['step_in', 'jab'];
     } else if (eMove === 'iaido_stance') {
       // Interrupt Samurai Iaido charge immediately with Hook (shatter bonus!) or fast Jab!
       prefs = simDist <= 2 ? ['hook', 'jab', 'step_in'] : simDist <= 3 ? ['jab', 'step_in'] : ['step_in', 'cross', 'jab'];
@@ -248,7 +272,9 @@ function chooseBotPlan(
       eMove === 'phalanx_march' ||
       eMove === 'shoulder_roll' ||
       eMove === 'rope_a_dope' ||
-      eMove === 'peekaboo_step'
+      eMove === 'peekaboo_step' ||
+      eMove === 'mafia_guard' ||
+      eMove === 'spin_reload'
     ) {
       if (picked !== 'hook') simEnemyShield = Math.min(3, simEnemyShield + 1);
     }
@@ -263,13 +289,20 @@ function chooseBotPlan(
       eMove === 'upper' ||
       eMove === 'phalanx_march' ||
       eMove === 'flow_step' ||
+      eMove === 'gunkata_parry' ||
       eMove === 'magnum_rush' ||
       eMove === 'blitz_flurry' ||
       eMove === 'butterfly_sting'
     ) {
       simDist = Math.max(1, simDist - 1);
     }
-    if (eMove === 'backstep' || eMove === 'cross' || eMove === 'ali_shuffle' || eMove === 'rope_a_dope') {
+    if (
+      eMove === 'backstep' ||
+      eMove === 'cross' ||
+      eMove === 'ali_shuffle' ||
+      eMove === 'rope_a_dope' ||
+      eMove === 'laser_aim'
+    ) {
       simDist = Math.min(6, simDist + 1);
     }
   }

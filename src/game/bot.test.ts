@@ -26,28 +26,28 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
       expect(r.avgTurns).toBeLessThan(120);
     }
 
+    const westernReport = simulateStrategy('smart_reader', 200, 100, 'western');
     const legendReport = simulateStrategy('smart_reader', 200, 100, 'legends');
-    const lRounds = legendReport.roundWinRates
-      .map((w, idx) => `L${idx + 1}:${String(w).padStart(5)}%`)
-      .join(' ');
-    console.log(
-      `legends/lv0        | Clear:${String(legendReport.clearRate).padStart(5)}% | ${lRounds} | AvgTurns:${legendReport.avgTurns}`,
-    );
 
     const midGym = { jab: 2, cross: 1, upper: 1, hook: 2, step_in: 1, backstep: 1, slip: 1 };
     const maxGym = { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 };
     const midArena = simulateStrategy('smart_reader', 200, 100, 'arena', midGym);
     const maxArena = simulateStrategy('smart_reader', 200, 100, 'arena', maxGym);
+    const maxWestern = simulateStrategy('smart_reader', 200, 100, 'western', maxGym);
     const maxLegends = simulateStrategy('smart_reader', 200, 100, 'legends', maxGym);
     const fmt = (label: string, rep: typeof midArena, prefix = 'R') =>
       `${label.padEnd(18)} | Clear:${String(rep.clearRate).padStart(5)}% | ${rep.roundWinRates
         .map((w, idx) => `${prefix}${idx + 1}:${String(w).padStart(5)}%`)
         .join(' ')} | AvgTurns:${rep.avgTurns}`;
+    console.log(fmt('western/lv0', westernReport, 'W'));
+    console.log(fmt('legends/lv0', legendReport, 'L'));
     console.log(fmt('arena/gym-mid', midArena, 'R'));
     console.log(fmt('arena/gym-max', maxArena, 'R'));
+    console.log(fmt('western/gym-max', maxWestern, 'W'));
     console.log(fmt('legends/gym-max', maxLegends, 'L'));
 
     expect(maxArena.clearRate).toBeGreaterThanOrEqual(midArena.clearRate);
+    expect(westernReport.avgTurns).toBeGreaterThan(0);
     expect(legendReport.avgTurns).toBeGreaterThan(0);
   });
 });

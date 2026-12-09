@@ -15,6 +15,8 @@ const SHIELD_MOVES = new Set<MoveId>([
   'shoulder_roll',
   'rope_a_dope',
   'peekaboo_step',
+  'mafia_guard',
+  'spin_reload',
 ]);
 
 const ADVANCE_MOVES = new Set<MoveId>([
@@ -26,6 +28,7 @@ const ADVANCE_MOVES = new Set<MoveId>([
   'upper',
   'magnum_rush',
   'butterfly_sting',
+  'gunkata_parry',
 ]);
 
 export const ENEMIES: EnemyArchetype[] = [
@@ -142,6 +145,124 @@ export const ENEMIES: EnemyArchetype[] = [
       ['magnum_rush', 'guard', 'cross'],
       ['guard', 'jab', 'magnum_rush'],
       ['step_in', 'slip', 'magnum_rush'],
+    ],
+  },
+];
+
+export const WESTERN_ENEMIES: EnemyArchetype[] = [
+  {
+    id: 'billy',
+    name: '빌리 "식스건"',
+    title: 'R6 · 서부 퀵드로우 무법자',
+    maxHp: 18,
+    maxAmmo: 6,
+    styleTip: '6발 최속 리볼버! 탄창이 0이 되면 빈틈 재장전 턴이 오니 그때 폭딜하세요!',
+    passiveDesc: '식스건 속사(⚡⚡⚡⚡) · 6발 소진 시 강제 재장전(빈틈 노출) · 페인트 20%',
+    hideOneBeat: true,
+    feintChance: 0.2,
+    patterns: [
+      ['quick_six', 'fan_hammer', 'quick_six'],
+      ['quick_six', 'backstep', 'fan_hammer'],
+      ['step_in', 'fan_hammer', 'quick_six'],
+      ['quick_six', 'quick_six', 'backstep'],
+      ['fan_hammer', 'quick_six', 'guard'],
+      ['quick_six', 'slip', 'fan_hammer'],
+      ['backstep', 'quick_six', 'quick_six'],
+      ['step_in', 'quick_six', 'fan_hammer'],
+    ],
+  },
+  {
+    id: 'rose',
+    name: '마담 로즈 "토미"',
+    title: 'R7 · 금주법 마피아 보스',
+    maxHp: 21,
+    maxAmmo: 5,
+    styleTip: '토미건 2연사 위빙 성공 시 탄창 +3 대보너스! 방탄 코트 실드는 훅으로 파쇄!',
+    passiveDesc: '토미건 2연사(위빙 시 +3탄 보너스) · 방탄 코트 지속 실드 · 페인트 25%',
+    hideOneBeat: true,
+    feintChance: 0.25,
+    patterns: [
+      ['mafia_guard', 'tommy_burst', 'backstep'],
+      ['tommy_burst', 'mafia_guard', 'jab'],
+      ['step_in', 'tommy_burst', 'mafia_guard'],
+      ['mafia_guard', 'jab', 'tommy_burst'],
+      ['tommy_burst', 'backstep', 'mafia_guard'],
+      ['slip', 'tommy_burst', 'mafia_guard'],
+      ['jab', 'tommy_burst', 'backstep'],
+      ['mafia_guard', 'tommy_burst', 'tommy_burst'],
+    ],
+  },
+  {
+    id: 'deadshot',
+    name: '바실리 "데드샷"',
+    title: 'R8 · 전설의 스나이퍼 (중간보스)',
+    maxHp: 20,
+    maxAmmo: 4,
+    styleTip: '레이저 조준 중엔 위빙 불가 필중 저격! 선공 피격으로 조준 해제하거나 1칸 초근접 침투!',
+    passiveDesc: '레이저 조준(피격 시 해제) · 필중 저격(느림·2~6칸·관통 4~8뎀) · 페인트 25%',
+    hideOneBeat: true,
+    feintChance: 0.25,
+    patterns: [
+      ['laser_aim', 'deadeye_snipe', 'backstep'],
+      ['laser_aim', 'laser_aim', 'deadeye_snipe'],
+      ['backstep', 'laser_aim', 'deadeye_snipe'],
+      ['deadeye_snipe', 'backstep', 'laser_aim'],
+      ['laser_aim', 'jab', 'deadeye_snipe'],
+      ['guard', 'laser_aim', 'deadeye_snipe'],
+      ['backstep', 'deadeye_snipe', 'laser_aim'],
+      ['laser_aim', 'deadeye_snipe', 'guard'],
+    ],
+  },
+  {
+    id: 'wicks',
+    name: '존 "건카타" 윅스',
+    title: 'R9 · 느와르 건카타 암살자',
+    maxHp: 22,
+    maxAmmo: 5,
+    styleTip: '건카타 흘리기 때 1~2칸 잽/훅 금지(반격+탄탈취)! 어퍼·라이트·카운터로 파훼!',
+    passiveDesc: '건카타 흘리기(근접 잽·훅 반격 -2·탄 -1) · 저탄창 상대 정밀 제압 +2 · 페인트 30%',
+    hideOneBeat: true,
+    feintChance: 0.3,
+    patterns: [
+      ['gunkata_parry', 'gunkata_shot', 'pencil_counter'],
+      ['step_in', 'gunkata_parry', 'pencil_counter'],
+      ['gunkata_shot', 'gunkata_parry', 'backstep'],
+      ['gunkata_parry', 'pencil_counter', 'gunkata_shot'],
+      ['step_in', 'gunkata_shot', 'pencil_counter'],
+      ['slip', 'gunkata_shot', 'gunkata_parry'],
+      ['gunkata_parry', 'gunkata_shot', 'guard'],
+      ['pencil_counter', 'gunkata_parry', 'gunkata_shot'],
+    ],
+  },
+  {
+    id: 'ricochet_boss',
+    name: '리볼버 "리코셰"',
+    title: 'R10 · 서부 도탄 마스터 (리그 보스)',
+    maxHp: 26,
+    maxAmmo: 6,
+    styleTip: '코너/백스텝 시 벽 도탄(+2·관통) 주의! 2페이즈 러시안 룰렛 50% 공포탄 빈틈 노리기!',
+    passiveDesc: '코너 도탄(+2·관통) · 2페이즈 각성(+1·풀탄·러시안 룰렛) · 페인트 35%',
+    hideOneBeat: true,
+    feintChance: 0.35,
+    patterns: [
+      ['spin_reload', 'ricochet_shot', 'quick_six'],
+      ['ricochet_shot', 'spin_reload', 'ricochet_shot'],
+      ['backstep', 'ricochet_shot', 'quick_six'],
+      ['spin_reload', 'quick_six', 'ricochet_shot'],
+      ['slip', 'ricochet_shot', 'spin_reload'],
+      ['ricochet_shot', 'quick_six', 'backstep'],
+      ['spin_reload', 'ricochet_shot', 'guard'],
+      ['quick_six', 'spin_reload', 'ricochet_shot'],
+    ],
+    phase2Patterns: [
+      ['spin_reload', 'russian_roulette', 'ricochet_shot'],
+      ['ricochet_shot', 'russian_roulette', 'quick_six'],
+      ['russian_roulette', 'spin_reload', 'ricochet_shot'],
+      ['quick_six', 'russian_roulette', 'spin_reload'],
+      ['spin_reload', 'ricochet_shot', 'russian_roulette'],
+      ['slip', 'russian_roulette', 'ricochet_shot'],
+      ['ricochet_shot', 'quick_six', 'russian_roulette'],
+      ['russian_roulette', 'ricochet_shot', 'russian_roulette'],
     ],
   },
 ];
@@ -264,20 +385,34 @@ export const BOXING_LEGENDS_ENEMIES: EnemyArchetype[] = [
   },
 ];
 
+export const LEAGUE_ORDER: LeagueId[] = ['arena', 'western', 'legends'];
+
 export const LEAGUES: Record<
   LeagueId,
-  { id: LeagueId; name: string; shortLabel: string; enemies: EnemyArchetype[] }
+  { id: LeagueId; name: string; shortLabel: string; subtitle: string; clearPt: number; enemies: EnemyArchetype[] }
 > = {
   arena: {
     id: 'arena',
     name: '리그 1 · 이종 격투장',
     shortLabel: '리그 1',
+    subtitle: 'R1~R5 · 루키·스파르타·사무라이·철학자·매그넘 킹',
+    clearPt: 3,
     enemies: ENEMIES,
+  },
+  western: {
+    id: 'western',
+    name: '리그 2 · 서부 & 느와르',
+    shortLabel: '서부·느와르',
+    subtitle: 'R6~R10 · 식스건·마담 로즈·데드샷·존 윅스·리코셰',
+    clearPt: 4,
+    enemies: WESTERN_ENEMIES,
   },
   legends: {
     id: 'legends',
-    name: '전설 복싱 챔피언 리그',
+    name: '리그 3 · 전설 복싱 챔피언',
     shortLabel: '복싱 전설',
+    subtitle: 'R11~R15 · 플로이드·팩맨·포어맨·아이언 타이거·알리안',
+    clearPt: 5,
     enemies: BOXING_LEGENDS_ENEMIES,
   },
 };
@@ -305,6 +440,11 @@ function pickFeintDisguise(move: MoveId, archetype: EnemyArchetype): MoveId | nu
     if (archetype.id === 'samurai') return 'iaido_stance';
     if (archetype.id === 'spartan') return 'phalanx_march';
     if (archetype.id === 'philosopher') return 'flow_step';
+    if (archetype.id === 'billy') return 'backstep';
+    if (archetype.id === 'rose') return 'mafia_guard';
+    if (archetype.id === 'deadshot') return 'laser_aim';
+    if (archetype.id === 'wicks') return 'gunkata_parry';
+    if (archetype.id === 'ricochet_boss') return 'spin_reload';
     if (archetype.id === 'floyd') return 'shoulder_roll';
     if (archetype.id === 'tyson') return 'peekaboo_step';
     if (archetype.id === 'ali') return 'ali_shuffle';
@@ -321,6 +461,16 @@ function pickFeintDisguise(move: MoveId, archetype: EnemyArchetype): MoveId | nu
       return 'dialectic_flurry';
     case 'king':
       return 'cross';
+    case 'billy':
+      return 'quick_six';
+    case 'rose':
+      return 'tommy_burst';
+    case 'deadshot':
+      return 'deadeye_snipe';
+    case 'wicks':
+      return 'pencil_counter';
+    case 'ricochet_boss':
+      return 'ricochet_shot';
     case 'floyd':
       return 'pull_counter';
     case 'pacman':
@@ -486,7 +636,17 @@ function repairAmmoForPattern(
     const def = MOVES[moveId];
     if (simAmmo < def.ammoCost) {
       let fallback: MoveId;
-      if (archetype.id === 'spartan') {
+      if (archetype.id === 'billy') {
+        fallback = 'six_reload';
+      } else if (archetype.id === 'rose') {
+        fallback = 'mafia_guard';
+      } else if (archetype.id === 'deadshot') {
+        fallback = 'laser_aim';
+      } else if (archetype.id === 'wicks') {
+        fallback = 'gunkata_parry';
+      } else if (archetype.id === 'ricochet_boss') {
+        fallback = 'spin_reload';
+      } else if (archetype.id === 'spartan') {
         fallback = 'phalanx_march';
       } else if (archetype.id === 'philosopher') {
         fallback = rng() < 0.5 ? 'palm_strike' : 'flow_step';
@@ -583,9 +743,11 @@ export function planEnemyBeats(
     }
   }
 
-  // Standard & Phase 2 patterns (Magnum King & Muhammad Alian)
+  // Standard & Phase 2 patterns (Magnum King, Ricochet Boss & Muhammad Alian)
   const basePool =
-    (archetype.id === 'king' || archetype.id === 'ali') && enemy.enraged && archetype.phase2Patterns
+    (archetype.id === 'king' || archetype.id === 'ricochet_boss' || archetype.id === 'ali') &&
+    enemy.enraged &&
+    archetype.phase2Patterns
       ? archetype.phase2Patterns
       : archetype.patterns;
 

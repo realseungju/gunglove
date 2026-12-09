@@ -487,9 +487,21 @@ export class RingCanvas {
     if (ev.type === 'iaido_charge') {
       if (actorIsPlayer) this.playerPose = 'guard';
       else this.enemyPose = 'guard';
-      this.spawnRing(actorX, chestY, 34, '#f43f5e');
-      this.spawnParticles(actorX, chestY, 0, 8, '#fda4af', 'spark');
-      this.spawnPopup(actorX, chestY - 30, `발도 기 ${ev.iaidoChargeAfter ?? 1}/3`, '#f43f5e', 1.1);
+      if (ev.move === 'laser_aim') {
+        this.spawnRing(actorX, chestY, 36, '#ef4444');
+        this.spawnWindStreak(actorX, chestY, targetX, chestY, '#ef4444', 2, 0.34);
+        this.spawnPopup(
+          actorX,
+          chestY - 32,
+          `레이저 락온 x${ev.deadshotAimAfter ?? 1}/2`,
+          '#ef4444',
+          1.12,
+        );
+      } else {
+        this.spawnRing(actorX, chestY, 34, '#f43f5e');
+        this.spawnParticles(actorX, chestY, 0, 8, '#fda4af', 'spark');
+        this.spawnPopup(actorX, chestY - 30, `발도 기 ${ev.iaidoChargeAfter ?? 1}/3`, '#f43f5e', 1.1);
+      }
       return;
     }
 
@@ -553,6 +565,10 @@ export class RingCanvas {
         this.spawnGhost(sp, 'slip', actorX - 10, this.floorY() + 4, !actorIsPlayer, '#fb923c', 0.3, 0, -18, 0.5);
         this.spawnGhost(sp, 'slip', actorX + 10, this.floorY() + 4, !actorIsPlayer, '#ef4444', 0.3, 0.04, 18, 0.45);
         this.spawnPopup(actorX, chestY - 28, '피카부 위빙', '#fb923c', 1.0);
+      } else if (ev.move === 'gunkata_parry') {
+        this.spawnGhost(sp, 'guard', actorX - 10, this.floorY() + 4, !actorIsPlayer, '#38bdf8', 0.32, 0, -16, 0.55);
+        this.spawnRing(actorX + dir * 10, chestY, 30, '#38bdf8');
+        this.spawnPopup(actorX, chestY - 28, '건카타 흘리기', '#38bdf8', 1.02);
       } else {
         this.spawnGhost(sp, 'idle_a', actorX - dir * 8, this.floorY() + 4, !actorIsPlayer, '#4ade80', 0.32, 0, -dir * 16, 0.5);
         this.spawnGhost(sp, 'slip', actorX + dir * 4, this.floorY() + 4, !actorIsPlayer, '#4ade80', 0.28, 0.04, dir * 12, 0.42);
@@ -600,6 +616,10 @@ export class RingCanvas {
           this.spawnWindStreak(prevActorX, sy, actorX - 8, sy, '#ef4444', 2.4, 0.3);
         }
         this.spawnPopup(actorX, chestY - 28, '피카부 돌진!', '#ef4444', 1.05);
+      } else if (ev.move === 'six_reload') {
+        this.glints.push({ x: actorX - 12, y: chestY, life: 0.36, maxLife: 0.36 });
+        this.spawnParticles(actorX, chestY, 0, 6, '#f59e0b', 'shell');
+        this.spawnPopup(actorX, chestY - 28, '6발 풀장전! (빈틈!)', '#fbbf24', 1.12);
       } else {
         this.spawnPopup(
           actorX,
@@ -642,13 +662,19 @@ export class RingCanvas {
             ev.move === 'spear_thrust' ||
             ev.move === 'heavy_cross' ||
             ev.move === 'pull_counter' ||
-            ev.move === 'butterfly_sting'
+            ev.move === 'butterfly_sting' ||
+            ev.move === 'deadeye_snipe' ||
+            ev.move === 'ricochet_shot' ||
+            ev.move === 'russian_roulette'
           ? 'cross'
           : ev.move === 'hook' ||
               ev.move === 'dialectic_flurry' ||
               ev.move === 'magnum_rush' ||
               ev.move === 'magnum_barrage' ||
-              ev.move === 'blitz_flurry'
+              ev.move === 'blitz_flurry' ||
+              ev.move === 'tommy_burst' ||
+              ev.move === 'fan_hammer' ||
+              ev.move === 'pencil_counter'
             ? 'hook'
             : 'jab';
     if (actorIsPlayer) this.playerPose = attackPose;
@@ -678,7 +704,15 @@ export class RingCanvas {
       ev.move === 'upper' ||
       ev.move === 'hook' ||
       ev.move === 'magnum_rush' ||
-      ev.move === 'magnum_barrage';
+      ev.move === 'magnum_barrage' ||
+      ev.move === 'quick_six' ||
+      ev.move === 'fan_hammer' ||
+      ev.move === 'tommy_burst' ||
+      ev.move === 'deadeye_snipe' ||
+      ev.move === 'gunkata_shot' ||
+      ev.move === 'pencil_counter' ||
+      ev.move === 'ricochet_shot' ||
+      ev.move === 'russian_roulette';
     if (isGunMove) {
       const extraDrumShells = hasPerk('drum_mag') ? 3 : 0;
       this.spawnParticles(
@@ -708,12 +742,20 @@ export class RingCanvas {
         this.spawnPopup(targetX, chestY - 40, '잔상 간파! +2탄·카운터!', '#2dd4bf', 1.18);
       }
       const isAccuracyMiss = ev.bonusTags.includes('빗나감!');
+      const isBlankRoulette = ev.bonusTags.includes('찰칵! 공포탄!');
+      const isSniperBlind = ev.bonusTags.includes('저격 사각지대!');
       this.spawnPopup(
         actorX,
         chestY - 32,
-        isAccuracyMiss ? 'MISS! 빗나감' : 'WHIFF! 헛격발',
-        '#94a3b8',
-        1.15,
+        isBlankRoulette
+          ? '찰칵! 공포탄! (빈틈!)'
+          : isSniperBlind
+            ? '사각지대! 저격 불가!'
+            : isAccuracyMiss
+              ? 'MISS! 빗나감'
+              : 'WHIFF! 헛격발',
+        isBlankRoulette ? '#f5b82e' : isSniperBlind ? '#38bdf8' : '#94a3b8',
+        isBlankRoulette ? 1.25 : 1.15,
       );
       return;
     }
@@ -724,16 +766,20 @@ export class RingCanvas {
       const isPhantom = ev.bonusTags.some((t) => t.includes('잔상'));
       const isAliDodge = ev.bonusTags.some((t) => t.includes('알리 셔플'));
       const isShoulderRoll = ev.bonusTags.some((t) => t.includes('숄더 롤'));
+      const isGunkataParry = ev.bonusTags.some((t) => t.includes('건카타 반격'));
+      const isTommySlip = ev.bonusTags.some((t) => t.includes('토미 회피'));
       const isFarUpperDodge = ev.bonusTags.some((t) => t.startsWith('끝사거리 ') && t.includes('회피!'));
       const farTaunt = isFarUpperDodge ? (ev.bonusTags[1] ?? '이걸 맞아줘?') : '';
       const hasCounterHeal = !actorIsPlayer && ev.bonusTags.some((t) => t.includes('HP +2'));
       const dodgeColor = isPhantom
         ? '#2dd4bf'
-        : isFarUpperDodge
-          ? '#fde047'
-          : isAliDodge || isShoulderRoll
-            ? '#f5b82e'
-            : '#4ade80';
+        : isGunkataParry
+          ? '#38bdf8'
+          : isFarUpperDodge
+            ? '#fde047'
+            : isAliDodge || isShoulderRoll
+              ? '#f5b82e'
+              : '#4ade80';
       if (actorIsPlayer) {
         this.enemyPose = isShoulderRoll ? 'guard' : 'slip';
         this.enemySlideX = isAliDodge ? 14 : 9;
@@ -805,13 +851,17 @@ export class RingCanvas {
       this.spawnBanner(
         isFarUpperDodge
           ? `"${farTaunt}"`
-          : isPhantom
-            ? 'PHANTOM STEP! +2탄'
-            : isAliDodge
-              ? 'BUTTERFLY DODGE!'
-              : isShoulderRoll
-                ? 'SHOULDER ROLL!'
-                : 'BULLET SLIP! +2탄',
+          : isGunkataParry
+            ? 'GUN-KATA PARRY! -2'
+            : isTommySlip
+              ? 'TOMMY SLIP! +3탄!!'
+              : isPhantom
+                ? 'PHANTOM STEP! +2탄'
+                : isAliDodge
+                  ? 'BUTTERFLY DODGE!'
+                  : isShoulderRoll
+                    ? 'SHOULDER ROLL!'
+                    : 'BULLET SLIP! +2탄',
         dodgeColor,
       );
       this.spawnPopup(
@@ -819,13 +869,17 @@ export class RingCanvas {
         chestY - 40,
         isFarUpperDodge
           ? `"${farTaunt}"`
-          : isPhantom
-            ? '잔상 회피! 카운터!'
-            : isAliDodge
-              ? '나비 자동 회피!'
-              : isShoulderRoll
-                ? '숄더 롤 흘리기!'
-                : 'SLIP! 카운터 장전!',
+          : isGunkataParry
+            ? '건카타 반격! (-2·탄-1)'
+            : isTommySlip
+              ? '토미 회피! +3탄·카운터!'
+              : isPhantom
+                ? '잔상 회피! 카운터!'
+                : isAliDodge
+                  ? '나비 자동 회피!'
+                  : isShoulderRoll
+                    ? '숄더 롤 흘리기!'
+                    : 'SLIP! 카운터 장전!',
         dodgeColor,
         isFarUpperDodge ? 1.32 : 1.25,
       );
@@ -1749,6 +1803,85 @@ export class RingCanvas {
         });
       });
       this.spawnRing(x2, y2, 40, '#f5b82e');
+    } else if (move === 'deadeye_snipe') {
+      // Piercing crimson sniper rail beam!
+      this.beams.push({
+        x1,
+        y1,
+        x2: dir > 0 ? this.width - 6 : 6,
+        y2,
+        color: '#ef4444',
+        coreColor: '#ffffff',
+        width: 11,
+        life: 0.34,
+        maxLife: 0.34,
+        delay: 0,
+      });
+      this.spawnRing(x1 + dir * 12, y1, 28, '#ef4444');
+      this.spawnRing(x2, y2, 42, '#fca5a5');
+    } else if (move === 'tommy_burst' || move === 'fan_hammer') {
+      // Rapid multi-shot bursts!
+      const col = move === 'tommy_burst' ? '#f43f5e' : '#fb923c';
+      [-6, 0, 6].forEach((off, idx) => {
+        this.beams.push({
+          x1,
+          y1: y1 + off,
+          x2,
+          y2: y2 + off * 0.8,
+          color: col,
+          coreColor: '#fef08a',
+          width: 4.5,
+          life: 0.2,
+          maxLife: 0.2,
+          delay: idx * 0.045,
+        });
+      });
+      this.spawnRing(x2, y2, 30, col);
+    } else if (move === 'ricochet_shot') {
+      // Iconic 2-segment corner wall-bounce golden ricochet beam!
+      const bounceX = dir < 0 ? 18 : this.width - 18;
+      const bounceY = Math.max(44, y1 - 54);
+      this.beams.push({
+        x1,
+        y1,
+        x2: bounceX,
+        y2: bounceY,
+        color: '#f5b82e',
+        coreColor: '#ffffff',
+        width: 5.5,
+        life: 0.28,
+        maxLife: 0.28,
+        delay: 0,
+      });
+      this.beams.push({
+        x1: bounceX,
+        y1: bounceY,
+        x2,
+        y2,
+        color: '#ef4444',
+        coreColor: '#fef08a',
+        width: 6.5,
+        life: 0.32,
+        maxLife: 0.32,
+        delay: 0.06,
+      });
+      this.spawnRing(bounceX, bounceY, 24, '#f5b82e');
+      this.spawnParticles(bounceX, bounceY, -dir, 8, '#fef08a', 'spark');
+    } else if (move === 'russian_roulette') {
+      // High-caliber golden-crimson fateful round!
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: '#dc2626',
+        coreColor: '#fef08a',
+        width: 10,
+        life: 0.32,
+        maxLife: 0.32,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, 46, '#f5b82e');
     } else if (move === 'cross') {
       const isRailgun = activePerks.includes('ap_railgun');
       const beamEndX = isRailgun ? (dir > 0 ? this.width - 6 : 6) : x2;
@@ -2541,6 +2674,23 @@ export class RingCanvas {
         }
       }
 
+      // Deadshot persistent crimson sniper laser lock line!
+      if ((this.enemyState.deadshotAim ?? 0) > 0 && this.playerState && !this.koChoreo) {
+        const pxTarget = this.tileCenterX(this.playerVisualPos);
+        const aimY = fy - 36;
+        const pulse = 0.55 + 0.35 * Math.sin(this.time * 14);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.strokeStyle = (this.enemyState.deadshotAim ?? 0) >= 2 ? '#fef08a' : '#ef4444';
+        ctx.lineWidth = (this.enemyState.deadshotAim ?? 0) >= 2 ? 2.4 : 1.6;
+        ctx.setLineDash([7, 3]);
+        ctx.beginPath();
+        ctx.moveTo(ex - 20, aimY);
+        ctx.lineTo(pxTarget, aimY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       const enemyHeadOff =
         Boolean(this.koChoreo && this.koChoreo.victim === 'enemy' && this.koChoreo.victimHeadgearOff);
       const enemyScaleX =
@@ -2925,6 +3075,9 @@ export class RingCanvas {
     }
     if (f.iaidoCharge > 0) {
       badges.push({ label: `발도 ${f.iaidoCharge}/3`, bg: '#f43f5e' });
+    }
+    if ((f.deadshotAim ?? 0) > 0) {
+      badges.push({ label: `조준 x${f.deadshotAim}/2`, bg: '#ef4444' });
     }
     if (f.enraged) badges.push({ label: '각성!', bg: '#f5b82e' });
     if (f.counterReady) badges.push({ label: '카운터!', bg: '#4ade80' });

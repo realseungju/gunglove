@@ -119,7 +119,7 @@ export function createDefaultGymMeta(): GymMetaState {
   return {
     points: 0,
     totalEarned: 0,
-    clearsByLeague: { arena: 0, legends: 0 },
+    clearsByLeague: { arena: 0, western: 0, legends: 0 },
     upgrades: createZeroGymLevels(),
     pureMode: false,
   };
@@ -186,7 +186,7 @@ export function awardLeagueClearPoints(
 ): { nextMeta: GymMetaState; earned: number; isFirstClear: boolean } {
   const prevClears = meta.clearsByLeague[leagueId] ?? 0;
   const isFirstClear = prevClears === 0;
-  const basePts = leagueId === 'legends' ? 5 : 3;
+  const basePts = leagueId === 'legends' ? 5 : leagueId === 'western' ? 4 : 3;
   const firstBonus = isFirstClear ? (leagueId === 'legends' ? 3 : 2) : 0;
   const earned = basePts + firstBonus;
 
@@ -314,6 +314,10 @@ export function loadGymMeta(): GymMetaState {
           : defaults.totalEarned,
       clearsByLeague: {
         arena: typeof parsed.clearsByLeague?.arena === 'number' ? Math.max(0, Math.floor(parsed.clearsByLeague.arena)) : 0,
+        western:
+          typeof parsed.clearsByLeague?.western === 'number'
+            ? Math.max(0, Math.floor(parsed.clearsByLeague.western))
+            : 0,
         legends:
           typeof parsed.clearsByLeague?.legends === 'number'
             ? Math.max(0, Math.floor(parsed.clearsByLeague.legends))

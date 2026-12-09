@@ -5,6 +5,7 @@ import {
   ENEMIES,
   planEnemyBeats,
   recordPlayerTurnForScout,
+  WESTERN_ENEMIES,
 } from './enemies';
 import {
   createEnemy,
@@ -905,5 +906,152 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(eaterHook?.bonusTags).toContain('실드 흡수·풀탄!');
     expect(eaterHook?.actorAmmoAfter).toBe(p2.maxAmmo);
     expect(resEater.player.shield).toBe(2);
+  });
+
+  it('League 2 Western & Noir bosses: Billy reload exposure, Rose +3 slip ammo, Deadshot laser lock & 1-tile blindspot, Wicks gunkata parry, Ricochet corner bounce & roulette', () => {
+    // 0. Gym reward for Western clear (+4 base + 2 first clear = 6 PT)
+    const wReward = awardLeagueClearPoints(createDefaultGymMeta(), 'western');
+    expect(wReward.earned).toBe(6);
+    expect(wReward.isFirstClear).toBe(true);
+    expect(awardLeagueClearPoints(wReward.nextMeta, 'western').earned).toBe(4);
+
+    // 1. Billy the Quick: six_reload fills 6 ammo & leaves Billy Exposed for next beat punish!
+    const p1 = createPlayer();
+    const billy = createEnemy(WESTERN_ENEMIES[0]);
+    billy.ammo = 0;
+    p1.pos = 2;
+    billy.pos = 4;
+    const resBilly = resolveExchange(
+      p1,
+      billy,
+      ['step_in', 'hook', 'backstep'],
+      ['six_reload', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const reloadEv = resBilly.events.find((e) => e.move === 'six_reload');
+    const punishHook = resBilly.events.find((e) => e.actor === 'player' && e.move === 'hook');
+    expect(reloadEv?.actorAmmoAfter).toBe(6);
+    expect(punishHook?.bonusTags).toContain('헛침 추격 +2');
+
+    // 2. Madame Rose: slipping tommy_burst grants +3 ammo!
+    const p2 = createPlayer();
+    p2.ammo = 0;
+    const rose = createEnemy(WESTERN_ENEMIES[1]);
+    p2.pos = 2;
+    rose.pos = 4;
+    const resRose = resolveExchange(
+      p2,
+      rose,
+      ['slip', 'backstep', 'backstep'],
+      ['tommy_burst', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const tommyDodge = resRose.events.find((e) => e.move === 'tommy_burst');
+    expect(tommyDodge?.type).toBe('attack_dodged');
+    expect(tommyDodge?.bonusTags).toContain('토미 회피 +3탄!');
+    expect(tommyDodge?.targetAmmoAfter).toBe(3);
+
+    // 3. Deadshot Zero: laser_aim makes deadeye_snipe unslippable (+2 dmg), 1-tile blindspot whiffs, hit breaks aim!
+    const p3 = createPlayer();
+    const deadshot = createEnemy(WESTERN_ENEMIES[2]);
+    p3.pos = 2;
+    deadshot.pos = 5;
+    const resAim = resolveExchange(
+      p3,
+      deadshot,
+      ['backstep', 'slip', 'step_in'],
+      ['laser_aim', 'deadeye_snipe', 'laser_aim'],
+      [],
+      undefined,
+      () => 0.05, // Best slip RNG still cannot dodge aimed deadeye_snipe!
+    );
+    const snipeHit = resAim.events.find((e) => e.move === 'deadeye_snipe');
+    expect(snipeHit?.type).toBe('attack_hit');
+    expect(snipeHit?.damage).toBe(6); // 4 base + 2 (1 aim stack)
+    expect(snipeHit?.bonusTags).toContain('락온 위빙 불가!');
+    expect(resAim.enemy.deadshotAim).toBe(1); // B3 laser_aim persisted!
+
+    // Distance 1 blindspot makes deadeye_snipe whiff & hitting Deadshot breaks his laser aim!
+    const pClose = createPlayer();
+    const deadshotClose = createEnemy(WESTERN_ENEMIES[2]);
+    deadshotClose.deadshotAim = 2;
+    pClose.pos = 3;
+    deadshotClose.pos = 4; // dist = 1
+    const resBlind = resolveExchange(
+      pClose,
+      deadshotClose,
+      ['jab', 'backstep', 'backstep'],
+      ['deadeye_snipe', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const jabBreak = resBlind.events.find((e) => e.actor === 'player' && e.move === 'jab');
+    const blindWhiff = resBlind.events.find((e) => e.move === 'deadeye_snipe');
+    expect(jabBreak?.bonusTags).toContain('조준 해제!');
+    expect(blindWhiff?.type).toBe('attack_whiff');
+    expect(blindWhiff?.bonusTags).toContain('저격 사각지대!');
+
+    // 4. John Wicks: gunkata_parry deflects close Jab (-2 HP & -1 ammo steal), while Uppercut hits cleanly!
+    const p4 = createPlayer();
+    const wicks = createEnemy(WESTERN_ENEMIES[3]);
+    p4.pos = 2;
+    wicks.pos = 4; // gunkata_parry advances 4 -> 3 (dist = 1)
+    const resWicks = resolveExchange(
+      p4,
+      wicks,
+      ['jab', 'upper', 'backstep'],
+      ['gunkata_parry', 'gunkata_parry', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const parriedJab = resWicks.events.find((e) => e.beatIndex === 0 && e.move === 'jab');
+    const upperThrough = resWicks.events.find((e) => e.beatIndex === 1 && e.move === 'upper');
+    expect(parriedJab?.type).toBe('attack_dodged');
+    expect(parriedJab?.bonusTags).toContain('건카타 반격 -2!');
+    expect(parriedJab?.bonusTags).toContain('탄창 탈취 -1!');
+    expect(parriedJab?.actorHpAfter).toBe(p4.hp - 2);
+    expect(upperThrough?.type).toBe('attack_hit'); // Uppercut ignores Gun-Kata parry!
+
+    // 5. Ricochet Revolver: corner bounce (+2 & guard pierce) + Russian Roulette 50% blank/live!
+    const p5 = createPlayer();
+    const ricochet = createEnemy(WESTERN_ENEMIES[4]);
+    p5.pos = 0; // Player trapped in corner!
+    ricochet.pos = 5;
+    // rng = 0.2 (< 0.5 -> roulette blank shot!)
+    const resRicBlank = resolveExchange(
+      p5,
+      ricochet,
+      ['backstep', 'backstep', 'backstep'],
+      ['ricochet_shot', 'russian_roulette', 'backstep'],
+      [],
+      undefined,
+      () => 0.2,
+    );
+    const cornerRic = resRicBlank.events.find((e) => e.move === 'ricochet_shot');
+    const blankRoul = resRicBlank.events.find((e) => e.move === 'russian_roulette');
+    expect(cornerRic?.damage).toBe(4); // 2 base + 2 corner bounce!
+    expect(cornerRic?.bonusTags).toContain('벽면 도탄 +2·관통!');
+    expect(blankRoul?.type).toBe('attack_whiff');
+    expect(blankRoul?.bonusTags).toContain('찰칵! 공포탄!');
+
+    // rng = 0.8 (>= 0.5 -> roulette live round!)
+    const resRicLive = resolveExchange(
+      p5,
+      ricochet,
+      ['step_in', 'step_in', 'step_in'],
+      ['russian_roulette', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.8,
+    );
+    const liveRoul = resRicLive.events.find((e) => e.move === 'russian_roulette');
+    expect(liveRoul?.type).toBe('attack_hit');
+    expect(liveRoul?.bonusTags).toContain('실탄 격발!!');
   });
 });

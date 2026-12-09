@@ -1,6 +1,6 @@
 export type Side = 'player' | 'enemy';
 
-export type LeagueId = 'arena' | 'legends';
+export type LeagueId = 'arena' | 'western' | 'legends';
 
 export type FighterSpriteId =
   | 'player'
@@ -9,6 +9,12 @@ export type FighterSpriteId =
   | 'samurai'
   | 'philosopher'
   | 'king'
+  // League 2: Western & Noir Gunfighters
+  | 'billy'
+  | 'rose'
+  | 'deadshot'
+  | 'wicks'
+  | 'ricochet_boss'
   // League 3: Boxing Legends
   | 'floyd'
   | 'pacman'
@@ -41,6 +47,20 @@ export type MoveId =
   // Champion Phase 2 moves
   | 'magnum_rush'
   | 'magnum_barrage'
+  // League 2: Western & Noir unique moves
+  | 'quick_six'
+  | 'fan_hammer'
+  | 'six_reload'
+  | 'tommy_burst'
+  | 'mafia_guard'
+  | 'laser_aim'
+  | 'deadeye_snipe'
+  | 'gunkata_parry'
+  | 'gunkata_shot'
+  | 'pencil_counter'
+  | 'ricochet_shot'
+  | 'spin_reload'
+  | 'russian_roulette'
   // Boxing Legends unique moves
   | 'shoulder_roll'
   | 'pull_counter'
@@ -170,6 +190,8 @@ export interface FighterState {
   peekabooSlipping: boolean; // Tyson: no empty-slip whiff penalty, advances on whiff!
   shoulderRolling: boolean; // Floyd: deflects straight jab/cross & loads counter!
   flowing: boolean; // Philosopher flow_step dodge+soft-counter
+  gunkataParrying?: boolean; // Wicks: deflects close jab/hook, counters 2 dmg & steals 1 ammo!
+  deadshotAim?: number; // Deadshot sniper laser lock stacks (0..2)
   iaidoCharge: number; // Samurai 0..3 charge stacks!
   iaidoStanceActive: boolean; // Samurai -2 dmg & breakable this beat
   adaptedMoves: Partial<Record<MoveId, number>>; // Philosopher adaptation 0..2 per move
@@ -242,6 +264,7 @@ export interface BeatEvent {
   targetShieldAfter?: number;
   targetShieldReflectAfter?: boolean;
   iaidoChargeAfter?: number;
+  deadshotAimAfter?: number;
   cutInText?: string;
   cutInColor?: string;
   isExecution?: boolean;

@@ -2,6 +2,7 @@ import './style.css';
 import { sfx } from './audio/sfx';
 import {
   createEnemyScoutState,
+  LEAGUE_ORDER,
   LEAGUES,
   planEnemyBeats,
   recordPlayerTurnForScout,
@@ -113,6 +114,7 @@ interface GameSession {
   showHelp: boolean;
   showGym: boolean;
   showFusion: boolean;
+  showLeagues: boolean;
   pendingSwapPerk: PerkId | null;
   lastClearReward: { earned: number; isFirstClear: boolean } | null;
   reviveUsedThisRun: boolean;
@@ -167,16 +169,26 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return 'R4 디오게네스 · 기술 섞기 & 위빙 카운터 · 페인트 30% 주의';
     case 'king':
       return 'FINAL 매그넘 킹 · 2페이즈 위빙 불가 탄막 → 1~2칸 파고들어 선공 타격으로 중단!';
+    case 'billy':
+      return 'L2-1 빌리 더 퀵 · 최속 리볼버(⚡⚡⚡⚡) · 6발 소진 후 장전 빈틈(Exposed)을 노려라!';
+    case 'rose':
+      return 'L2-2 마담 로즈 · 토미건 2연사 위빙 시 +3탄 대보너스! 방탄 코트 실드는 훅 파쇄!';
+    case 'deadshot':
+      return 'L2-3 데드샷 0호 · 레이저 조준 시 위빙 불가 저격! 피격으로 조준 해제 & 1칸 사각지대 침투!';
+    case 'wicks':
+      return 'L2-4 존 윅스 · 건카타 흘리기=근접 잽·훅 반격(-2·탄-1)! 어퍼·라이트·카운터로 파훼!';
+    case 'ricochet_boss':
+      return 'L2-FINAL 리코셰 리볼버 · 코너/백스텝 벽 도탄 주의! 2페이즈 러시안 룰렛 50% 공포탄 빈틈!';
     case 'floyd':
-      return 'L2-1 머니 쉘 · 숄더 롤=직선 흘리기+실드 · 훅으로 실드 파쇄!';
+      return 'L3-1 머니 쉘 · 숄더 롤=직선 흘리기+실드 · 훅으로 실드 파쇄!';
     case 'pacman':
-      return 'L2-2 팩맨 · 고속 전진 연타 · 변속 위빙·페인트 35% 주의';
+      return 'L3-2 팩맨 · 고속 전진 연타 · 변속 위빙·페인트 35% 주의';
     case 'foreman':
-      return 'L2-3 빅 슬래머 · 지속 실드 + 슈퍼아머 · 훅 파쇄 & 강타 위빙!';
+      return 'L3-3 빅 슬래머 · 지속 실드 + 슈퍼아머 · 훅 파쇄 & 강타 위빙!';
     case 'tyson':
-      return 'L2-4 아이언 타이거 · 2칸 실드 돌진 · 1칸 어퍼(25%↓ 처형) 회피';
+      return 'L3-4 아이언 타이거 · 2칸 실드 돌진 · 1칸 어퍼(25%↓ 처형) 회피';
     case 'ali':
-      return 'L2-FINAL 무하마드 알리안 · 속도1 자동회피 · 로프 실드 훅 파쇄!';
+      return 'L3-FINAL 무하마드 알리안 · 속도1 자동회피 · 로프 실드 훅 파쇄!';
   }
 }
 
@@ -237,6 +249,7 @@ class GungloveApp {
       showHelp: false,
       showGym: false,
       showFusion: false,
+      showLeagues: false,
       pendingSwapPerk: null,
       lastClearReward: null,
       reviveUsedThisRun: false,
@@ -319,13 +332,20 @@ class GungloveApp {
       sfx.unlock();
       sfx.playClick();
       this.state.showHelp = false;
+      this.state.showLeagues = false;
+      this.state.showFusion = false;
       this.state.showGym = !this.state.showGym;
       this.renderUI();
     });
 
     this.root.querySelector('#btn-league')?.addEventListener('click', () => {
-      const nextLeague: LeagueId = this.state.leagueId === 'arena' ? 'legends' : 'arena';
-      this.switchLeague(nextLeague, false);
+      sfx.unlock();
+      sfx.playClick();
+      this.state.showHelp = false;
+      this.state.showGym = false;
+      this.state.showFusion = false;
+      this.state.showLeagues = !this.state.showLeagues;
+      this.renderUI();
     });
 
     this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
@@ -338,6 +358,8 @@ class GungloveApp {
       sfx.unlock();
       sfx.playClick();
       this.state.showGym = false;
+      this.state.showLeagues = false;
+      this.state.showFusion = false;
       this.state.showHelp = !this.state.showHelp;
       this.renderUI();
     });
@@ -355,7 +377,14 @@ class GungloveApp {
     };
 
     window.addEventListener('keydown', (e) => {
-      if (this.state.showHelp || this.state.showGym || this.state.showFusion) return;
+      if (
+        this.state.showHelp ||
+        this.state.showGym ||
+        this.state.showFusion ||
+        this.state.showLeagues
+      ) {
+        return;
+      }
       if (this.state.mode === 'ko_replay' && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         void this.finishKoReplay();
@@ -1151,6 +1180,26 @@ class GungloveApp {
     if (e.spriteId === 'spartan') {
       return `${shieldPrefix}지속 반사실드(훅 파쇄) · 파악 ${seen}종`;
     }
+    if (e.spriteId === 'billy') {
+      return `${shieldPrefix}⚡최속 6발 리볼버 (장전 시 빈틈!) · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'rose') {
+      return `${shieldPrefix}토미건 위빙 +3탄! · 방탄코트 훅 파쇄 · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'deadshot') {
+      const aim = e.deadshotAim ?? 0;
+      return aim > 0
+        ? `${shieldPrefix}🎯 레이저 조준 x${aim}/2 (위빙불가! 피격 시 해제·1칸 사각)`
+        : `${shieldPrefix}2~6칸 저격(1칸 불가) · 조준 시 위빙불가 · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'wicks') {
+      return `${shieldPrefix}건카타(근접 잽·훅 반격-2·탄-1 / 어퍼·라이트 파훼) · 파악 ${seen}종`;
+    }
+    if (e.spriteId === 'ricochet_boss') {
+      return e.enraged
+        ? `${shieldPrefix}🔥 각성(+1·러시안 룰렛 50% 공포탄 빈틈!) · 코너 도탄 주의`
+        : `${shieldPrefix}코너·백스텝 벽 도탄(+2·관통) · 50%↓ 룰렛 각성 · 파악 ${seen}종`;
+    }
     if (e.spriteId === 'floyd') {
       return `${shieldPrefix}필리 쉘(직선 감쇄·실드) · 파악 ${seen}종`;
     }
@@ -1218,12 +1267,12 @@ class GungloveApp {
     const currentEnemies = this.getCurrentEnemies();
     const roundPill = this.root.querySelector('#round-pill');
     if (roundPill) {
-      const prefix = s.leagueId === 'legends' ? '전설 ' : 'R';
+      const prefix = s.leagueId === 'legends' ? '전설 ' : s.leagueId === 'western' ? '서부 ' : 'R';
       roundPill.textContent = `${prefix}${s.roundIndex + 1}/${currentEnemies.length}`;
     }
     const leagueBtn = this.root.querySelector('#btn-league');
     if (leagueBtn) {
-      leagueBtn.textContent = s.leagueId === 'arena' ? '복싱 전설 ▶' : '◀ 리그 1';
+      leagueBtn.textContent = `${LEAGUES[s.leagueId].shortLabel} ▾`;
     }
     const gymBtn = this.root.querySelector('#btn-gym');
     if (gymBtn) {
@@ -1779,6 +1828,58 @@ class GungloveApp {
     if (!slot) return;
     const s = this.state;
 
+    if (s.showLeagues) {
+      const cardsHtml = LEAGUE_ORDER.map((id, idx) => {
+        const lg = LEAGUES[id];
+        const isCurrent = s.leagueId === id;
+        const clears = this.meta.clearsByLeague[id] ?? 0;
+        const tierBadge =
+          id === 'arena' ? '기본 난이도' : id === 'western' ? '중급 · 기믹전' : '최고 난이도';
+        return `
+          <button type="button" class="league-card ${isCurrent ? 'is-current' : ''}" data-select-league="${id}">
+            <div class="league-card-top">
+              <span class="league-card-name">${idx + 1}. ${lg.name}</span>
+              <span class="league-card-pt">클리어 +${lg.clearPt}PT</span>
+            </div>
+            <div class="league-card-sub">${lg.subtitle}</div>
+            <div class="league-card-meta">
+              <span>${tierBadge}</span>
+              <span>클리어 ${clears}회${isCurrent ? ' · 현재 리그' : ''}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      slot.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal-card gym-modal">
+            <h2 class="modal-title">🏆 토너먼트 리그 선택</h2>
+            <p class="modal-sub">도전할 리그를 선택하세요! 5R 보스 격파 시 체육관 포인트(PT)를 획득합니다.</p>
+            <div class="gym-list">${cardsHtml}</div>
+            <button class="primary-btn" id="btn-close-leagues">닫기</button>
+          </div>
+        </div>
+      `;
+      slot.querySelectorAll<HTMLButtonElement>('[data-select-league]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.selectLeague as LeagueId;
+          this.state.showLeagues = false;
+          if (id === this.state.leagueId) {
+            sfx.playClick();
+            this.renderUI();
+          } else {
+            this.switchLeague(id, false);
+          }
+        });
+      });
+      slot.querySelector('#btn-close-leagues')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.state.showLeagues = false;
+        this.renderUI();
+      });
+      return;
+    }
+
     if (s.showFusion) {
       const avail = getAvailableFusions(s.perks);
       const readyHtml =
@@ -1882,9 +1983,9 @@ class GungloveApp {
             <h2 class="modal-title">트레이닝 체육관 (GYM)</h2>
             <div class="gym-header-bar">
               <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
-              <span class="gym-clear-meta">리그1 ${this.meta.clearsByLeague.arena}회 · 전설 ${this.meta.clearsByLeague.legends}회</span>
+              <span class="gym-clear-meta">리그1 ${this.meta.clearsByLeague.arena} · 서부 ${this.meta.clearsByLeague.western} · 전설 ${this.meta.clearsByLeague.legends}</span>
             </div>
-            <p class="modal-sub">5스테이지 보스 격파 시 포인트 획득 (리그1 +3PT / 전설 +5PT · 최초 보너스!)</p>
+            <p class="modal-sub">5스테이지 보스 격파 시 포인트 획득 (리그1 +3PT / 서부 +4PT / 전설 +5PT · 최초 보너스!)</p>
             <div class="gym-tools-row">
               <button type="button" class="icon-btn ${this.meta.pureMode ? 'pure-on' : ''}" id="btn-gym-pure">
                 순정 모드(Lv0): ${this.meta.pureMode ? 'ON' : 'OFF'}
@@ -2097,16 +2198,29 @@ class GungloveApp {
 
     if (s.mode === 'victory') {
       const bestReel = buildTournamentBestReel(s.tournamentHighlights);
-      const isLegends = s.leagueId === 'legends';
+      const nextLeagueId: LeagueId | null =
+        s.leagueId === 'arena' ? 'western' : s.leagueId === 'western' ? 'legends' : null;
+      const victoryTitle =
+        s.leagueId === 'legends'
+          ? 'BOXING LEGENDS CHAMPION!'
+          : s.leagueId === 'western'
+            ? 'WESTERN & NOIR CHAMPION!'
+            : 'ARENA CHAMPION!';
+      const victorySub =
+        s.leagueId === 'legends'
+          ? '플로이드·팩맨·포어맨·아이언 타이거·무하마드 알리안 5연전 제패!'
+          : s.leagueId === 'western'
+            ? '빌리 더 퀵·마담 로즈·데드샷 0호·존 윅스·리코셰 리볼버 5연전 제패!'
+            : '스파르타·사무라이·철학자·매그넘 킹 5연전 제패!';
+      const nextLeagueLabel =
+        nextLeagueId === 'western'
+          ? '🤠 리그 2: 서부 & 느와르 이어서 도전! ▶'
+          : '🥊 리그 3: 전설 복싱 챔피언 이어서 도전! ▶';
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title">${isLegends ? 'BOXING LEGENDS CHAMPION!' : 'ARENA CHAMPION!'}</h2>
-            <p class="modal-sub">${
-              isLegends
-                ? '플로이드·팩맨·포어맨·아이언 타이거·무하마드 알리안 5연전 제패!'
-                : '스파르타·사무라이·철학자·매그넘 킹 5연전 제패!'
-            }</p>
+            <h2 class="modal-title">${victoryTitle}</h2>
+            <p class="modal-sub">${victorySub}</p>
             <div class="stats-grid">
               <div class="stat-box"><div class="stat-val">${s.stats.turns}</div><div class="stat-lbl">총 턴</div></div>
               <div class="stat-box"><div class="stat-val">${s.stats.whiffsInduced}</div><div class="stat-lbl">헛격발 유도</div></div>
@@ -2119,8 +2233,8 @@ class GungloveApp {
             }
             <button class="reward-btn" id="btn-victory-gym">🏋️ 체육관 기술 강화하기 (🏆 ${this.meta.points} PT)</button>
             ${
-              !isLegends
-                ? `<button class="fight-btn" id="btn-next-league">🥊 전설 복싱 챔피언 리그 이어서 도전! ▶</button>`
+              nextLeagueId
+                ? `<button class="fight-btn" id="btn-next-league">${nextLeagueLabel}</button>`
                 : ''
             }
             ${
@@ -2138,7 +2252,7 @@ class GungloveApp {
         this.renderUI();
       });
       slot.querySelector('#btn-next-league')?.addEventListener('click', () => {
-        this.switchLeague('legends', true);
+        if (nextLeagueId) this.switchLeague(nextLeagueId, true);
       });
       slot.querySelector('#btn-tournament-reel')?.addEventListener('click', () => {
         this.openTournamentBestReel();

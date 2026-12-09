@@ -200,6 +200,122 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     bootsDark: '#1f030b',
     eye: '#fef08a',
   },
+  // === LEAGUE 2: WESTERN & NOIR GUNFIGHTERS ===
+  billy: {
+    ink: '#0d0910',
+    skinHi: '#f8d2aa',
+    skin: '#e2aa78',
+    skinDark: '#ae7244',
+    hairHi: '#fcd34d',
+    hair: '#b45309', // tan Stetson cowboy hat
+    gearHi: '#fca5a5',
+    gear: '#dc2626', // crimson outlaw bandana
+    gearDark: '#7f1d1d',
+    shorts: '#1e3a8a', // denim jeans
+    shortsDark: '#172554',
+    trim: '#f59e0b', // brass belt buckle
+    gloveHi: '#fdba74',
+    glove: '#92400e', // leather gunfighter gloves
+    gloveDark: '#451a03',
+    steelHi: '#ffffff',
+    steel: '#cbd5e1', // twin silver six-shooters
+    steelDark: '#64748b',
+    boots: '#78350f',
+    bootsDark: '#451a03',
+    eye: '#0d0910',
+  },
+  rose: {
+    ink: '#0d0910',
+    skinHi: '#f5d5c0',
+    skin: '#deb092',
+    skinDark: '#a87a60',
+    hairHi: '#64748b',
+    hair: '#1e293b', // charcoal mafia fedora
+    gearHi: '#fda4af',
+    gear: '#e11d48', // crimson rose & hatband
+    gearDark: '#881337',
+    shorts: '#1f2937', // pinstripe trousers
+    shortsDark: '#111827',
+    trim: '#cbd5e1', // chalk pinstripes
+    gloveHi: '#94a3b8',
+    glove: '#334155', // dark noir gloves
+    gloveDark: '#0f172a',
+    steelHi: '#fef08a',
+    steel: '#94a3b8', // tommy drum barrel
+    steelDark: '#334155',
+    boots: '#111827',
+    bootsDark: '#030712',
+    eye: '#0d0910',
+  },
+  deadshot: {
+    ink: '#09070f',
+    skinHi: '#cbd5e1',
+    skin: '#94a3b8', // masked ballistic faceplate
+    skinDark: '#475569',
+    hairHi: '#475569',
+    hair: '#1e293b', // tactical sniper hood
+    gearHi: '#fca5a5',
+    gear: '#ef4444', // crimson laser visor & core
+    gearDark: '#991b1b',
+    shorts: '#0f172a',
+    shortsDark: '#020617',
+    trim: '#ef4444',
+    gloveHi: '#64748b',
+    glove: '#334155',
+    gloveDark: '#0f172a',
+    steelHi: '#fca5a5',
+    steel: '#475569', // sniper rail arm
+    steelDark: '#1e293b',
+    boots: '#1e293b',
+    bootsDark: '#020617',
+    eye: '#ef4444',
+  },
+  wicks: {
+    ink: '#09070f',
+    skinHi: '#f7d8c2',
+    skin: '#dfae90',
+    skinDark: '#ab7a5e',
+    hairHi: '#334155',
+    hair: '#0f172a', // sleek noir hair & beard
+    gearHi: '#7dd3fc',
+    gear: '#38bdf8', // cool tactical gunkata glint
+    gearDark: '#0369a1',
+    shorts: '#111827', // tailored black suit
+    shortsDark: '#030712',
+    trim: '#f8fafc', // crisp white dress shirt
+    gloveHi: '#475569',
+    glove: '#1e293b',
+    gloveDark: '#020617',
+    steelHi: '#e2e8f0',
+    steel: '#64748b',
+    steelDark: '#1e293b',
+    boots: '#0f172a',
+    bootsDark: '#020617',
+    eye: '#0d0910',
+  },
+  ricochet_boss: {
+    ink: '#09070f',
+    skinHi: '#f5d2b3',
+    skin: '#d9a67e',
+    skinDark: '#a0704b',
+    hairHi: '#ffffff',
+    hair: '#cbd5e1', // silver gunslinger hair & mustache
+    gearHi: '#fca5a5',
+    gear: '#dc2626', // iconic crimson scarf
+    gearDark: '#7f1d1d',
+    shorts: '#334155', // weathered duster coat
+    shortsDark: '#1e293b',
+    trim: '#f5b82e', // ornate gold revolver trim
+    gloveHi: '#f87171',
+    glove: '#991b1b', // crimson leather gloves
+    gloveDark: '#450a0a',
+    steelHi: '#fef08a',
+    steel: '#f5b82e', // golden-engraved six-shooter
+    steelDark: '#92400e',
+    boots: '#451a03',
+    bootsDark: '#270e02',
+    eye: '#f5b82e',
+  },
   // === BOXING LEGENDS PALETTES ===
   floyd: {
     ink: '#0d0910',
@@ -1009,6 +1125,11 @@ export function drawFighterSprite(
   const isKing = spriteId === 'king';
   const isRookie = spriteId === 'rookie';
   const isPlayer = spriteId === 'player';
+  const isBilly = spriteId === 'billy';
+  const isRose = spriteId === 'rose';
+  const isDeadshot = spriteId === 'deadshot';
+  const isWicks = spriteId === 'wicks';
+  const isRicochet = spriteId === 'ricochet_boss';
   const isHeavy = isKing || spriteId === 'foreman' || spriteId === 'tyson';
 
   const shadowY = groundShadowY ?? footY;
@@ -1086,11 +1207,13 @@ export function drawFighterSprite(
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
   const torsoY = shoulderY - 1;
 
-  // 0. Flowing Cape behind Spartan or Magnum King!
-  if (isSpartan || isKing) {
+  // 0. Flowing Cape / Duster / Scarf behind Spartan, Magnum King, or Ricochet Revolver!
+  if (isSpartan || isKing || isRicochet) {
     const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
-    box3(ctx, px, torsoX - 8 - wave, torsoY + 1, 8, 17, shortsDark, ink, shorts, ink);
-    pxRect(ctx, px, torsoX - 7 - wave, torsoY + 2, 5, 14, shorts);
+    const capeCol = isRicochet ? gear : shorts;
+    const capeDk = isRicochet ? gearDark : shortsDark;
+    box3(ctx, px, torsoX - 8 - wave, torsoY + 1, 8, 17, capeDk, ink, capeCol, ink);
+    pxRect(ctx, px, torsoX - 7 - wave, torsoY + 2, 5, 14, capeCol);
     pxRect(ctx, px, torsoX - 8 - wave, torsoY + 16, 8, 2, trim);
   }
 
@@ -1150,6 +1273,38 @@ export function drawFighterSprite(
     // Street boxer tank top
     box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#1e293b', ink, '#475569', '#0f172a');
     pxRect(ctx, px, torsoX + 2, torsoY + 3, torsoW - 4, 2, gear); // chest stripe
+  } else if (isBilly) {
+    // Western leather vest + white shirt + crimson outlaw bandana!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#78350f', ink, '#b45309', '#451a03');
+    pxRect(ctx, px, torsoX + 3, torsoY + 2, 4, torsoH - 3, '#f8fafc');
+    pxRect(ctx, px, torsoX + 1, torsoY, torsoW - 2, 3, gear); // crimson bandana
+    pxRect(ctx, px, torsoX + 4, torsoY + 2, 3, 2, gearHi);
+  } else if (isRose) {
+    // Mafia pinstripe coat + white dress shirt + crimson rose lapel!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#475569', shortsDark);
+    pxRect(ctx, px, torsoX + 2, torsoY + 1, 1, torsoH - 2, '#64748b'); // pinstripe
+    pxRect(ctx, px, torsoX + 7, torsoY + 1, 1, torsoH - 2, '#64748b');
+    pxRect(ctx, px, torsoX + 4, torsoY + 1, 2, 5, '#f8fafc'); // shirt V
+    pxRect(ctx, px, torsoX + 5, torsoY + 2, 1, 5, gear); // crimson tie
+    pxRect(ctx, px, torsoX + 2, torsoY + 3, 2, 2, gear); // crimson rose lapel!
+  } else if (isDeadshot) {
+    // Ballistic sniper trenchcoat + glowing crimson targeting core!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#1e293b', ink, '#475569', '#020617');
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, torsoW - 4, 2, '#334155');
+    pxRect(ctx, px, torsoX + 4, torsoY + 4, 2, 2, gear); // crimson target core
+    pxRect(ctx, px, torsoX + 4, torsoY + 4, 1, 1, gearHi);
+  } else if (isWicks) {
+    // Sleek tailored black noir suit + crisp white shirt + black tie!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#334155', shortsDark);
+    pxRect(ctx, px, torsoX + 3, torsoY + 1, 4, 5, trim);
+    pxRect(ctx, px, torsoX + 5, torsoY + 1, 1, 6, '#09070f');
+  } else if (isRicochet) {
+    // Silver gunslinger duster + golden bandolier + crimson scarf!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#64748b', shortsDark);
+    pxRect(ctx, px, torsoX + 1, torsoY, torsoW - 2, 3, gear); // crimson scarf
+    pxRect(ctx, px, torsoX + 2, torsoY + 3, 2, 2, trim); // diagonal gold bandolier
+    pxRect(ctx, px, torsoX + 4, torsoY + 5, 2, 2, trim);
+    pxRect(ctx, px, torsoX + 6, torsoY + 7, 2, 2, trim);
   } else {
     // Muscular shirtless boxer torso (Player / Magnum King)
     box3(ctx, px, torsoX, torsoY, torsoW, torsoH, skin, ink, skinHi, skinDark);
@@ -1254,6 +1409,31 @@ export function drawFighterSprite(
       } else if (spriteId === 'foreman') {
         // Classic 70s short afro!
         box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
+      } else if (isBilly) {
+        // Wide-brimmed Cowboy Stetson Hat + crimson hatband!
+        box3(ctx, px, hx - 4, hy - 2, headW + 8, 3, hair, ink, hairHi, '#78350f');
+        box3(ctx, px, hx - 1, hy - 5, headW + 2, 3, hair, ink, hairHi);
+        pxRect(ctx, px, hx - 1, hy - 2, headW + 2, 1, gear);
+      } else if (isRose) {
+        // Classic Gangster Fedora + crimson hatband!
+        box3(ctx, px, hx - 3, hy - 2, headW + 7, 2, hair, ink, hairHi);
+        box3(ctx, px, hx, hy - 5, headW, 3, hair, ink, hairHi);
+        pxRect(ctx, px, hx, hy - 2, headW, 1, gear);
+      } else if (isDeadshot) {
+        // Tactical Sniper Hood + Glowing Crimson Monocular Visor!
+        box3(ctx, px, hx - 1, hy - 2, headW + 2, headH + 1, hair, ink, hairHi, '#020617');
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 2, 4, '#0f172a');
+        pxRect(ctx, px, hx + headW - 4, hy + 3, 3, 2, gear); // crimson laser eye!
+        pxRect(ctx, px, hx + headW - 3, hy + 3, 1, 1, '#ffffff');
+      } else if (isWicks) {
+        // Sleek noir swept-back dark hair + neat beard!
+        box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
+        pxRect(ctx, px, hx - 2, hy + 1, 3, 5, hair); // side locks
+        pxRect(ctx, px, hx + headW - 4, hy + 7, 4, 2, hair); // beard
+      } else if (isRicochet) {
+        // Silver gunslinger swept hair + iconic silver mustache!
+        box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
+        pxRect(ctx, px, hx + headW - 5, hy + 6, 5, 2, hairHi); // silver mustache
       }
     }
   }
@@ -1399,6 +1579,74 @@ export function moveIconSvg(moveId: string, color: string): string {
         `<rect x="2" y="3" width="8" height="2" fill="${color}"/>` +
           `<rect x="4" y="6" width="6" height="2" fill="#ffffff"/>` +
           `<rect x="2" y="9" width="8" height="2" fill="${color}"/>`,
+      );
+    case 'quick_six':
+    case 'fan_hammer':
+      return s(
+        `<rect x="1" y="3" width="9" height="3" fill="${color}"/>` +
+          `<rect x="4" y="2" width="3" height="2" fill="#fef08a"/>` +
+          `<rect x="1" y="6" width="3" height="4" fill="#92400e"/>` +
+          `<rect x="10" y="3" width="2" height="2" fill="#ffffff"/>`,
+      );
+    case 'six_reload':
+    case 'spin_reload':
+      return s(
+        `<rect x="3" y="2" width="6" height="8" fill="${color}"/>` +
+          `<rect x="4" y="3" width="1" height="1" fill="#0f172a"/>` +
+          `<rect x="7" y="3" width="1" height="1" fill="#0f172a"/>` +
+          `<rect x="4" y="7" width="1" height="1" fill="#0f172a"/>` +
+          `<rect x="7" y="7" width="1" height="1" fill="#0f172a"/>` +
+          `<rect x="5" y="5" width="2" height="2" fill="#fef08a"/>`,
+      );
+    case 'tommy_burst':
+      return s(
+        `<rect x="0" y="3" width="10" height="2" fill="${color}"/>` +
+          `<rect x="4" y="5" width="4" height="4" fill="#f5b82e"/>` +
+          `<rect x="10" y="2" width="2" height="2" fill="#ffffff"/>` +
+          `<rect x="10" y="5" width="2" height="2" fill="#fef08a"/>`,
+      );
+    case 'mafia_guard':
+      return s(
+        `<rect x="2" y="2" width="8" height="8" fill="${color}"/>` +
+          `<rect x="5" y="3" width="2" height="6" fill="#e11d48"/>` +
+          `<rect x="3" y="2" width="6" height="2" fill="#f8fafc"/>`,
+      );
+    case 'laser_aim':
+      return s(
+        `<rect x="2" y="5" width="8" height="2" fill="${color}"/>` +
+          `<rect x="5" y="2" width="2" height="8" fill="${color}"/>` +
+          `<rect x="5" y="5" width="2" height="2" fill="#ffffff"/>`,
+      );
+    case 'deadeye_snipe':
+      return s(
+        `<rect x="0" y="5" width="12" height="2" fill="${color}"/>` +
+          `<rect x="1" y="5" width="10" height="1" fill="#ffffff"/>` +
+          `<rect x="8" y="3" width="2" height="6" fill="${color}"/>`,
+      );
+    case 'gunkata_parry':
+      return s(
+        `<rect x="2" y="2" width="3" height="8" fill="${color}"/>` +
+          `<rect x="7" y="2" width="3" height="8" fill="#ffffff"/>` +
+          `<rect x="4" y="5" width="4" height="2" fill="${color}"/>`,
+      );
+    case 'gunkata_shot':
+    case 'pencil_counter':
+      return s(
+        `<rect x="1" y="4" width="8" height="3" fill="${color}"/>` +
+          `<rect x="9" y="4" width="3" height="2" fill="#ffffff"/>` +
+          `<rect x="2" y="7" width="3" height="3" fill="#334155"/>`,
+      );
+    case 'ricochet_shot':
+      return s(
+        `<rect x="1" y="8" width="4" height="2" fill="${color}"/>` +
+          `<rect x="4" y="5" width="4" height="2" fill="#fef08a"/>` +
+          `<rect x="7" y="2" width="4" height="2" fill="#ffffff"/>`,
+      );
+    case 'russian_roulette':
+      return s(
+        `<rect x="2" y="2" width="8" height="8" fill="${color}"/>` +
+          `<rect x="4" y="4" width="4" height="4" fill="#fef08a"/>` +
+          `<rect x="5" y="5" width="2" height="2" fill="#ffffff"/>`,
       );
     default:
       return s(
