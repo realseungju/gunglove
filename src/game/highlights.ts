@@ -37,11 +37,33 @@ export interface TurnRecord {
   result: ExchangeResult;
 }
 
+function isActivePlayerEvade(ev: BeatEvent, allEvents: BeatEvent[]): boolean {
+  if (ev.actor !== 'enemy') return false;
+  if (ev.type === 'attack_dodged') return true;
+  if (ev.type !== 'attack_whiff') return false;
+  // Blank shots (e.g. Russian Roulette) are not player evades
+  if (ev.bonusTags.includes('찰칵! 공포탄!')) return false;
+
+  const isBlindspotWhiff = ev.bonusTags.some(
+    (t) => t.includes('저격 사각지대') || t.includes('미사일 사각지대'),
+  );
+
+  // Only count an enemy whiff as a player evade if the player actively moved on this beat or the previous beat!
+  return allEvents.some((pe) => {
+    if (pe.actor !== 'player') return false;
+    if (pe.beatIndex !== ev.beatIndex && pe.beatIndex !== ev.beatIndex - 1) return false;
+    if (isBlindspotWhiff) {
+      return (pe.move === 'step_in' || pe.move === 'upper') && pe.actorPosAfter > pe.actorPosBefore;
+    }
+    return (pe.move === 'backstep' || pe.move === 'cross') && pe.actorPosAfter < pe.actorPosBefore;
+  });
+}
+
 function collectPlayerTags(events: BeatEvent[]): string[] {
   const tags: string[] = [];
   for (const ev of events) {
     const fromPlayer = ev.actor === 'player';
-    const playerEvade = ev.actor === 'enemy' && (ev.type === 'attack_dodged' || ev.type === 'attack_whiff');
+    const playerEvade = isActivePlayerEvade(ev, events);
     if (fromPlayer || playerEvade) {
       for (const t of ev.bonusTags) {
         if (!tags.includes(t)) tags.push(t);
@@ -103,7 +125,7 @@ export function evaluateTurnHighlight(rec: TurnRecord): HighlightClip | null {
         }
       }
     } else {
-      if (ev.type === 'attack_dodged' || ev.type === 'attack_whiff') {
+      if (isActivePlayerEvade(ev, events)) {
         evadeCount += 1;
       }
       if (ev.type === 'iaido_broken') {

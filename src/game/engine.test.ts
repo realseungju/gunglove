@@ -1209,5 +1209,54 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     // Revived to 9 HP (50% of 18), then took -2 end-of-turn Ares Burning Corner hazard!
     expect(resRevive.player.hp).toBe(Math.ceil(pRelic.maxHp / 2) - 2);
     expect(resRevive.player.relicChronosUsed).toBe(true);
+
+    // 7. Highlight filter: passive out-of-range enemy whiffs do NOT trigger '연속 회피', while active backstep evades DO!
+    const pPassive = createPlayer();
+    const ePassive = createEnemy(ENEMIES[0]);
+    pPassive.pos = 0;
+    ePassive.pos = 5; // dist = 5 -> enemy jabs whiff passively while player just stays/jabs out of range!
+    const passiveRes = resolveExchange(
+      pPassive,
+      ePassive,
+      ['jab', 'jab', 'jab'],
+      ['jab', 'jab', 'jab'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    expect(
+      evaluateTurnHighlight({
+        roundIndex: 0,
+        enemyName: ePassive.name,
+        turnNumber: 2,
+        prePlayer: pPassive,
+        preEnemy: ePassive,
+        result: passiveRes,
+      }),
+    ).toBeNull();
+
+    // Active backstep out of enemy's 2-tile hook range DOES qualify as active evade highlight!
+    const pStep = createPlayer();
+    const eStep = createEnemy(ENEMIES[0]);
+    pStep.pos = 3;
+    eStep.pos = 5; // dist = 2 (in hook range) -> player backsteps to 2 then 1 -> both enemy hooks whiff actively!
+    const activeBackstepRes = resolveExchange(
+      pStep,
+      eStep,
+      ['backstep', 'backstep', 'cross'],
+      ['hook', 'hook', 'guard'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const activeClip = evaluateTurnHighlight({
+      roundIndex: 0,
+      enemyName: eStep.name,
+      turnNumber: 2,
+      prePlayer: pStep,
+      preEnemy: eStep,
+      result: activeBackstepRes,
+    });
+    expect(activeClip?.kind).toBe('dodge_counter');
   });
 });
