@@ -11,12 +11,14 @@ import {
   WESTERN_ENEMIES,
 } from './enemies';
 import {
+  applyRoundStartEffects,
   createEnemy,
   createPlayer,
   getSlipSuccessChance,
   projectAmmoTimeline,
   resolveExchange,
 } from './engine';
+import { getTowerFloorConfig, TOWER_BOSSES } from './tower';
 import {
   buildRoundHighlightReel,
   buildTournamentBestReel,
@@ -235,8 +237,9 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       () => 0.1,
     );
     const crossEv = res.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
-    expect(crossEv?.damage).toBe(12); // base 3 + 2*3 (double mark) + 3 (3-HIT FINISHER!) = 12!
+    expect(crossEv?.damage).toBe(15); // base 3 + 2*3 (double mark) + 3 (3-HIT) + 1 (dist>=3 long-range) + 2 (2x lucky crit!) = 15!
     expect(crossEv?.bonusTags).toContain('원-투 스나이프 +6');
+    expect(crossEv?.bonusTags).toContain('🎯 장거리 저격 +1!');
     expect(crossEv?.bonusTags).toContain('3-HIT FINISHER!! (+3·+1탄)');
   });
 
@@ -1608,5 +1611,184 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const b3Events = resStop.events.filter((e) => e.beatIndex === 2 && e.type !== 'ko');
     expect(b3Events[0].actor).toBe('enemy');
     expect(b3Events[0].move).toBe('chrono_collapse');
+  });
+
+  it('Jab/Cross Outboxing Upgrade + Overdrive 100% turn (0 ammo, 100% acc, final attack +3 & reset)', () => {
+    // 1. Counter-Jab: fast Jab beating slow enemy Hook deals +1 dmg & weakens enemy attack by -1!
+    const p = createPlayer();
+    const e = createEnemy(ENEMIES[0]);
+    p.pos = 2;
+    e.pos = 4;
+    const resCj = resolveExchange(p, e, ['jab', 'backstep', 'backstep'], ['hook', 'guard', 'guard'], [], undefined, () => 0.1);
+    const jabEv = resCj.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(jabEv?.damage).toBe(3); // 2 base + 1 counter-jab!
+    expect(jabEv?.bonusTags).toContain('⚡ 카운터 잽 (+1·적 공격 -1!)');
+    const weakHook = resCj.events.find((ev) => ev.actor === 'enemy' && ev.move === 'hook');
+    expect(weakHook?.damage).toBe(2); // 3 base - 1 weakened!
+    expect(resCj.player.overdrive).toBeGreaterThan(0);
+
+    // 2. Overdrive 100% active: 0 ammo cost even at 0 ammo, 100% acc, final attack +3 & resets to 0!
+    const pOd = createPlayer();
+    pOd.ammo = 0;
+    pOd.overdrive = 100;
+    pOd.overdriveActive = true;
+    pOd.pos = 2;
+    const eOd = createEnemy(ENEMIES[0]);
+    eOd.pos = 4;
+    const resOd = resolveExchange(pOd, eOd, ['jab', 'hook', 'upper'], ['guard', 'backstep', 'guard'], [], undefined, () => 0.99);
+    const upperEv = resOd.events.find((ev) => ev.actor === 'player' && ev.move === 'upper');
+    expect(upperEv?.type).toBe('attack_hit');
+    expect(upperEv?.bonusTags).toContain('🔥 OVERDRIVE 피니시 +3!');
+    expect(upperEv?.cutInText).toContain('OVERDRIVE');
+    expect(resOd.player.overdrive).toBe(0);
+    expect(resOd.player.overdriveActive).toBe(false);
+  });
+
+  it('New 8 Perks, 6 Transcendent Fusions, and 3 Tower Boss Relics work cleanly', () => {
+    // 1. Last Chamber -> Zero Nova (+5 dmg, knockback 2, +2 ammo reload when ammo hits 0!)
+    const pZ = createPlayer(['zero_nova']);
+    pZ.ammo = 2;
+    pZ.pos = 2;
+    const eZ = createEnemy(ENEMIES[0]);
+    eZ.pos = 4;
+    const resZ = resolveExchange(pZ, eZ, ['cross', 'backstep', 'backstep'], ['guard', 'guard', 'guard'], ['zero_nova'], undefined, () => 0.1);
+    const crossZ = resZ.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
+    expect(crossZ?.bonusTags).toContain('🔥 제로 버스트 +5·넉백2·+2탄!');
+    expect(crossZ?.actorAmmoAfter).toBe(2);
+
+    // 2. Aegis Reflector (+2 reflect shield at turn start & reflects 3 dmg!)
+    const pA = createPlayer(['aegis_reflector']);
+    pA.pos = 2;
+    const eA = createEnemy(ENEMIES[0]);
+    eA.pos = 4;
+    const resA = resolveExchange(pA, eA, ['backstep', 'backstep', 'backstep'], ['cross', 'guard', 'guard'], ['aegis_reflector'], undefined, () => 0.1);
+    const enemyHit = resA.events.find((ev) => ev.actor === 'enemy' && ev.move === 'cross');
+    expect(enemyHit?.bonusTags).toContain('🪞 이지스 반사 -3!');
+    expect(resA.enemy.hp).toBe(eA.maxHp - 3);
+
+    // 3. Pierce Scope ignores Ali auto-dodge & guarantees 100% accuracy!
+    const pP = createPlayer(['pierce_scope']);
+    pP.pos = 1;
+    const ali = createEnemy(BOXING_LEGENDS_ENEMIES[4]);
+    ali.pos = 4;
+    const resP = resolveExchange(pP, ali, ['cross', 'backstep', 'backstep'], ['backstep', 'guard', 'guard'], ['pierce_scope'], undefined, () => 0.99);
+    const pierceHit = resP.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
+    expect(pierceHit?.type).toBe('attack_hit');
+
+    // 4. Relic Creator starts round with 50% Overdrive; Relic Emperor 6th attack fires Golden Bullet (+4)!
+    const pR = createPlayer();
+    const eR = createEnemy(ENEMIES[0]);
+    applyRoundStartEffects(pR, eR, [], ['relic_creator', 'relic_emperor']);
+    expect(pR.overdrive).toBe(50);
+    pR.attackCount = 5;
+    pR.pos = 2;
+    eR.pos = 4;
+    const resGold = resolveExchange(pR, eR, ['jab', 'backstep', 'backstep'], ['guard', 'guard', 'guard'], [], undefined, () => 0.1, undefined, ['relic_emperor']);
+    const goldJab = resGold.events.find((ev) => ev.actor === 'player' && ev.move === 'jab');
+    expect(goldJab?.bonusTags).toContain('🪙 황금탄 +4·관통!');
+  });
+
+  it('Ascension Tower 7 Super-Bosses: Joker trap, Emperor backfire, Leviathan current, Asura seal, Zero-Day stealth/lock, Prometheus heat, Alpha&Omega inversion', () => {
+    // 1. R40 Phantom Joker: attacking into joker_trap zeros ammo; slipping on it backfires -4!
+    const pJ = createPlayer();
+    const joker = createEnemy(TOWER_BOSSES[40]);
+    pJ.pos = 2;
+    joker.pos = 4;
+    const resJTrap = resolveExchange(pJ, joker, ['jab', 'slip', 'backstep'], ['joker_trap', 'joker_trap', 'backstep'], [], undefined, () => 0.1);
+    const trapped = resJTrap.events.find((ev) => ev.beatIndex === 0 && ev.actor === 'player');
+    expect(trapped?.bonusTags).toContain('🃏 조커 트랩 발동!');
+    expect(trapped?.actorAmmoAfter).toBe(0);
+    const backfire = resJTrap.events.find((ev) => ev.beatIndex === 1 && ev.bonusTags.includes('🃏 조커 역폭발 -4!'));
+    expect(backfire?.damage).toBe(4);
+
+    // 2. R50 Magnum Emperor: close-range Hook interrupts emperor_decree for -6 backfire & 0 ammo!
+    const pE = createPlayer();
+    const emp = createEnemy(TOWER_BOSSES[50]);
+    pE.pos = 3;
+    emp.pos = 4;
+    const resEmp = resolveExchange(pE, emp, ['hook', 'backstep', 'backstep'], ['emperor_decree', 'guard', 'guard'], [], undefined, () => 0.1);
+    const empBackfire = resEmp.events.find((ev) => ev.type === 'barrage_broken' && ev.move === 'emperor_decree');
+    expect(empBackfire?.damage).toBe(6);
+    expect(empBackfire?.actorAmmoAfter).toBe(0);
+
+    // 3. R80 Zero-Day Ghost Hacker: stealth_hack hides into 3 glitch tiles -> Jab scans & clears stealth + unlocks weapon + +3 dmg!
+    const pZ = createPlayer();
+    const zero = createEnemy(TOWER_BOSSES[80]);
+    pZ.pos = 2;
+    zero.pos = 4;
+    const resZero = resolveExchange(pZ, zero, ['step_in', 'jab', 'jab'], ['stealth_hack', 'backstep', 'guard'], [], undefined, () => 0.1);
+    const stealthEv = resZero.events.find((ev) => ev.move === 'stealth_hack');
+    expect(stealthEv?.stealthGlitchTilesAfter?.length).toBe(3);
+    const scanCrash = resZero.events.find((ev) => ev.bonusTags.includes('🔍 스캔 크래시! (+3·은신해제·잠금해방!)'));
+    expect(scanCrash).toBeDefined();
+    expect(resZero.enemy.stealthGlitchTiles).toEqual([]);
+    // End of turn locks player's most-used attack ('jab' used twice)!
+    expect(resZero.enemy.hackedMove).toBe('jab');
+
+    // 4. R90 Prometheus: attacks stack solarHeat, backstep cools to 0 & arms +3 Solar Blast!
+    const pPr = createPlayer();
+    const prom = createEnemy(TOWER_BOSSES[90]);
+    pPr.pos = 2;
+    prom.pos = 4;
+    const resPr = resolveExchange(pPr, prom, ['jab', 'jab', 'backstep'], ['guard', 'guard', 'guard'], [], undefined, () => 0.1);
+    expect(resPr.player.solarHeat).toBe(0);
+    expect(resPr.player.solarBurstReady).toBe(true);
+
+    // 5. R100 Alpha & Omega: P1 rangeInverted swaps Cross to 1~2 and Upper to 3~5!
+    const pAO = createPlayer();
+    const ao = createEnemy(TOWER_BOSSES[100]);
+    expect(ao.rangeInverted).toBe(true);
+    pAO.pos = 1;
+    ao.pos = 5; // dist 4 -> inverted Upper (3~5) HITS from 4 tiles away!
+    const resAO = resolveExchange(pAO, ao, ['upper', 'backstep', 'backstep'], ['guard', 'guard', 'guard'], [], undefined, () => 0.1);
+    const farUpper = resAO.events.find((ev) => ev.actor === 'player' && ev.move === 'upper');
+    expect(farUpper?.type).toBe('attack_hit');
+  });
+
+  it('100-Floor Ascension Tower invariant audit (31F~100F, all 14 Mutators, 0 crashes/NaN/OOB)', () => {
+    let seed = 1337;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    const pool = ['jab', 'cross', 'upper', 'hook', 'step_in', 'backstep', 'slip'] as const;
+
+    for (let floor = 31; floor <= 100; floor++) {
+      const cfg = getTowerFloorConfig(floor);
+      expect(cfg.floor).toBe(floor);
+      let player = createPlayer(['double_mark', 'vamp_rounds', 'chrono_mag']);
+      let enemy = createEnemy(cfg.archetype);
+      applyRoundStartEffects(player, enemy, cfg.mutators, ['relic_creator']);
+      const scout = createEnemyScoutState(2);
+
+      for (let turn = 1; turn <= 4; turn++) {
+        const ePlan = planEnemyBeats(cfg.archetype, enemy, player, turn, rng, scout, cfg.mutators);
+        expect(ePlan).toHaveLength(3);
+        const pPlan = [0, 1, 2].map(() => pool[Math.floor(rng() * pool.length)]);
+        const res = resolveExchange(
+          player,
+          enemy,
+          pPlan,
+          ePlan.map((b) => b.move),
+          ['double_mark', 'vamp_rounds', 'chrono_mag'],
+          ePlan.map((b) => Boolean(b.isFeint)),
+          rng,
+          undefined,
+          ['relic_creator'],
+          cfg.mutators,
+        );
+        player = res.player;
+        enemy = res.enemy;
+        expect(Number.isNaN(player.hp)).toBe(false);
+        expect(Number.isNaN(enemy.hp)).toBe(false);
+        expect(player.pos).toBeGreaterThanOrEqual(0);
+        expect(player.pos).toBeLessThanOrEqual(6);
+        expect(enemy.pos).toBeGreaterThanOrEqual(0);
+        expect(enemy.pos).toBeLessThanOrEqual(6);
+        expect(player.ammo).toBeGreaterThanOrEqual(0);
+        expect(enemy.ammo).toBeGreaterThanOrEqual(0);
+        if (res.winner) break;
+      }
+    }
   });
 });

@@ -780,6 +780,168 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     bootsDark: '#020617',
     eye: '#fef08a',
   },
+  // === R31~R100 ASCENSION TOWER TRANSCENDENT BOSSES ===
+  phantom_joker: {
+    ink: '#09040e',
+    skinHi: '#ffffff',
+    skin: '#f1f5f9', // pale porcelain mask
+    skinDark: '#cbd5e1',
+    hairHi: '#f0abfc',
+    hair: '#a855f7', // neon violet jester hair
+    gearHi: '#fde047',
+    gear: '#e879f9', // trickster magenta-gold
+    gearDark: '#701a75',
+    shorts: '#3b0764',
+    shortsDark: '#1e0436',
+    trim: '#f5b82e',
+    gloveHi: '#f8fafc',
+    glove: '#e11d48', // crimson spade gloves
+    gloveDark: '#881337',
+    steelHi: '#ffffff',
+    steel: '#e879f9',
+    steelDark: '#6b21a8',
+    boots: '#3b0764',
+    bootsDark: '#1e0436',
+    eye: '#e11d48',
+  },
+  magnum_emperor: {
+    ink: '#0d0704',
+    skinHi: '#f7d6b5',
+    skin: '#d9a47c',
+    skinDark: '#9e6b47',
+    hairHi: '#ffffff',
+    hair: '#fef08a',
+    gearHi: '#ffffff',
+    gear: '#f5b82e', // solid imperial gold
+    gearDark: '#92400e',
+    shorts: '#7f1d1d', // royal velvet crimson
+    shortsDark: '#450a0a',
+    trim: '#fde047',
+    gloveHi: '#fef08a',
+    glove: '#eab308',
+    gloveDark: '#854d0e',
+    steelHi: '#ffffff',
+    steel: '#fde047',
+    steelDark: '#b45309',
+    boots: '#451a03',
+    bootsDark: '#1f0a01',
+    eye: '#fde047',
+  },
+  leviathan: {
+    ink: '#020810',
+    skinHi: '#7dd3fc',
+    skin: '#0284c7', // deep-sea titanium hull
+    skinDark: '#0c4a6e',
+    hairHi: '#bae6fd',
+    hair: '#38bdf8',
+    gearHi: '#67e8f9',
+    gear: '#06b6d4', // abyssal cyan pressure core
+    gearDark: '#164e63',
+    shorts: '#0f172a',
+    shortsDark: '#020617',
+    trim: '#22d3ee',
+    gloveHi: '#7dd3fc',
+    glove: '#0369a1',
+    gloveDark: '#082f49',
+    steelHi: '#e0f2fe',
+    steel: '#38bdf8',
+    steelDark: '#075985',
+    boots: '#0f172a',
+    bootsDark: '#020617',
+    eye: '#67e8f9',
+  },
+  asura: {
+    ink: '#0c0304',
+    skinHi: '#fca5a5',
+    skin: '#b91c1c', // blazing crimson war-deity skin
+    skinDark: '#7f1d1d',
+    hairHi: '#fef08a',
+    hair: '#f97316', // raging flame mane
+    gearHi: '#fef08a',
+    gear: '#f59e0b', // sacred gold armlets
+    gearDark: '#92400e',
+    shorts: '#1c1917',
+    shortsDark: '#09090b',
+    trim: '#f59e0b',
+    gloveHi: '#fde047',
+    glove: '#dc2626',
+    gloveDark: '#7f1d1d',
+    steelHi: '#fef08a',
+    steel: '#f97316',
+    steelDark: '#9a3412',
+    boots: '#292524',
+    bootsDark: '#0c0a09',
+    eye: '#fef08a',
+  },
+  zero_day: {
+    ink: '#020804',
+    skinHi: '#bbf7d0',
+    skin: '#1e293b', // dark cyber hoodie mask
+    skinDark: '#020617',
+    hairHi: '#86efac',
+    hair: '#22c55e', // matrix neon green code!
+    gearHi: '#4ade80',
+    gear: '#16a34a',
+    gearDark: '#14532d',
+    shorts: '#090d16',
+    shortsDark: '#020408',
+    trim: '#4ade80',
+    gloveHi: '#86efac',
+    glove: '#15803d',
+    gloveDark: '#052e16',
+    steelHi: '#bbf7d0',
+    steel: '#22c55e',
+    steelDark: '#14532d',
+    boots: '#090d16',
+    bootsDark: '#020408',
+    eye: '#4ade80',
+  },
+  prometheus: {
+    ink: '#0e0502',
+    skinHi: '#fef08a',
+    skin: '#f97316', // radiant solar body
+    skinDark: '#c2410c',
+    hairHi: '#ffffff',
+    hair: '#fde047', // sunfire crown hair
+    gearHi: '#ffffff',
+    gear: '#facc15',
+    gearDark: '#b45309',
+    shorts: '#9a3412',
+    shortsDark: '#431407',
+    trim: '#fef08a',
+    gloveHi: '#ffffff',
+    glove: '#fb923c',
+    gloveDark: '#9a3412',
+    steelHi: '#ffffff',
+    steel: '#fde047',
+    steelDark: '#ca8a04',
+    boots: '#7c2d12',
+    bootsDark: '#431407',
+    eye: '#ffffff',
+  },
+  alpha_omega: {
+    ink: '#04020a',
+    skinHi: '#ffffff',
+    skin: '#e2e8f0', // cosmic alabaster entity
+    skinDark: '#64748b',
+    hairHi: '#ffffff',
+    hair: '#c084fc', // astral violet-gold aurora
+    gearHi: '#fef08a',
+    gear: '#a855f7',
+    gearDark: '#4c1d95',
+    shorts: '#0f0a24',
+    shortsDark: '#04020a',
+    trim: '#fde047',
+    gloveHi: '#ffffff',
+    glove: '#c084fc',
+    gloveDark: '#581c87',
+    steelHi: '#ffffff',
+    steel: '#fde047',
+    steelDark: '#7e22ce',
+    boots: '#1e1b4b',
+    bootsDark: '#09061a',
+    eye: '#fde047',
+  },
 };
 
 /**
@@ -1754,13 +1916,23 @@ export function drawFighterSprite(
     spriteId === 'lubu' ||
     spriteId === 'brutus' ||
     spriteId === 'omega_mkx' ||
-    spriteId === 'ares'
+    spriteId === 'ares' ||
+    spriteId === 'magnum_emperor' ||
+    spriteId === 'leviathan' ||
+    spriteId === 'asura'
       ? 13
-      : isSpartan || spriteId === 'tyson' || spriteId === 'chronos'
+      : isSpartan || spriteId === 'tyson' || spriteId === 'chronos' || spriteId === 'prometheus' || spriteId === 'alpha_omega'
         ? 11
         : 10;
   const torsoH =
-    isKing || spriteId === 'foreman' || spriteId === 'lubu' || spriteId === 'omega_mkx' || spriteId === 'ares'
+    isKing ||
+    spriteId === 'foreman' ||
+    spriteId === 'lubu' ||
+    spriteId === 'omega_mkx' ||
+    spriteId === 'ares' ||
+    spriteId === 'magnum_emperor' ||
+    spriteId === 'leviathan' ||
+    spriteId === 'asura'
       ? 13
       : 11;
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
@@ -1797,6 +1969,39 @@ export function drawFighterSprite(
     pxRect(ctx, px, torsoX - 6, torsoY - 8 + bob, 8, 2, '#2dd4bf'); // glowing clock hand
     box3(ctx, px, torsoX - 7, torsoY + 1, 8, 17, '#0f172a', ink, '#2dd4bf', ink);
     pxRect(ctx, px, torsoX - 7, torsoY + 16, 8, 2, '#f5b82e');
+  } else if (spriteId === 'phantom_joker') {
+    // Floating Trickster Playing Cards + Violet Swallowtail Coat!
+    const bob = pose === 'idle_b' ? -2 : 0;
+    box3(ctx, px, torsoX - 11, torsoY - 8 + bob, 5, 7, '#f8fafc', ink, '#ffffff', '#cbd5e1');
+    pxRect(ctx, px, torsoX - 9, torsoY - 5 + bob, 2, 2, '#e11d48'); // heart card!
+    box3(ctx, px, torsoX - 8, torsoY + 2, 8, 16, '#3b0764', ink, '#e879f9', '#1e0436');
+    pxRect(ctx, px, torsoX - 7, torsoY + 15, 6, 2, '#f5b82e');
+  } else if (spriteId === 'asura') {
+    // 4 Extra Blazing Spectral Arms fanned behind the Six-Armed War Deity!
+    const pulse = pose === 'idle_b' ? -1 : 0;
+    box3(ctx, px, torsoX - 11, torsoY - 6 + pulse, 10, 4, '#dc2626', ink, '#fde047', '#7f1d1d');
+    box3(ctx, px, torsoX - 13, torsoY + 2 - pulse, 11, 4, '#f97316', ink, '#fef08a', '#9a3412');
+    box3(ctx, px, torsoX + torsoW - 1, torsoY - 8 + pulse, 8, 4, '#f59e0b', ink, '#fef08a', '#92400e');
+  } else if (spriteId === 'zero_day') {
+    // Floating Neon-Green Matrix Glitch Panels behind the Ghost Hacker!
+    const jitter = pose === 'idle_b' ? 2 : 0;
+    box3(ctx, px, torsoX - 10, torsoY - 7 + jitter, 7, 10, '#052e16', ink, '#4ade80', '#020804');
+    pxRect(ctx, px, torsoX - 9, torsoY - 5 + jitter, 5, 1, '#4ade80');
+    pxRect(ctx, px, torsoX - 9, torsoY - 2 + jitter, 3, 1, '#86efac');
+    pxRect(ctx, px, torsoX - 8, torsoY + 1 + jitter, 4, 1, '#22c55e');
+  } else if (spriteId === 'prometheus') {
+    // Blazing Solar Sun-Disc Halo behind the Sun God!
+    const bob = pose === 'idle_b' ? -1 : 0;
+    box3(ctx, px, torsoX - 9, torsoY - 12 + bob, 18, 18, '#f97316', ink, '#fef08a', '#9a3412');
+    pxRect(ctx, px, torsoX - 6, torsoY - 9 + bob, 12, 12, '#fde047');
+    pxRect(ctx, px, torsoX - 4, torsoY - 7 + bob, 8, 8, '#ffffff');
+  } else if (spriteId === 'alpha_omega') {
+    // Cosmic Creator Twin Astral Rings (Gold Alpha + Violet Omega)!
+    const bob = pose === 'idle_b' ? -2 : 0;
+    box3(ctx, px, torsoX - 11, torsoY - 14 + bob, 22, 4, '#fde047', ink, '#ffffff', '#b45309');
+    box3(ctx, px, torsoX - 11, torsoY - 14 + bob, 4, 22, '#a855f7', ink, '#f5d0fe', '#4c1d95');
+    box3(ctx, px, torsoX - 8, torsoY + 2, 9, 17, '#0f0a24', ink, '#c084fc', '#04020a');
+    pxRect(ctx, px, torsoX - 7, torsoY + 16, 7, 2, '#fde047');
   } else if (
     isSpartan ||
     isKing ||
@@ -1805,7 +2010,8 @@ export function drawFighterSprite(
     spriteId === 'reaper' ||
     spriteId === 'ares' ||
     spriteId === 'musashi' ||
-    spriteId === 'kage'
+    spriteId === 'kage' ||
+    spriteId === 'magnum_emperor'
   ) {
     const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
     const capeCol = isRicochet || spriteId === 'kage' ? gear : shorts;
@@ -1998,6 +2204,38 @@ export function drawFighterSprite(
     pxRect(ctx, px, torsoX + 4, torsoY + 4, 3, 2, '#ffffff');
     pxRect(ctx, px, torsoX + 2, torsoY + 6, torsoW - 4, 2, '#f5b82e');
     pxRect(ctx, px, torsoX, torsoY + torsoH - 2, torsoW, 2, '#2dd4bf');
+  } else if (spriteId === 'phantom_joker') {
+    // Checkered Violet-Crimson Trickster Tuxedo + Golden Diamond Tie!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#3b0764', ink, '#a855f7', '#1e0436');
+    pxRect(ctx, px, torsoX + 2, torsoY + 1, 2, 2, '#e11d48');
+    pxRect(ctx, px, torsoX + 6, torsoY + 1, 2, 2, '#f8fafc');
+    pxRect(ctx, px, torsoX + 4, torsoY + 3, 2, 5, '#f5b82e');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 2, torsoW, 2, '#e879f9');
+  } else if (spriteId === 'magnum_emperor') {
+    // Solid Gold Imperial Cuirass + Crimson Royal Sash + Golden Revolver Crest!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#eab308', ink, '#fef08a', '#854d0e');
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, torsoW - 4, 3, '#b91c1c');
+    pxRect(ctx, px, torsoX + 5, torsoY + 5, 3, 3, '#ffffff');
+    box3(ctx, px, torsoX - 4, torsoY - 3, 6, 6, '#f5b82e', ink, '#ffffff', '#92400e');
+  } else if (spriteId === 'leviathan') {
+    // Abyssal Heavy Diving Mecha Hull + Glowing Cyan Pressure Reactor!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#0c4a6e', ink, '#38bdf8', '#020617');
+    box3(ctx, px, torsoX + 3, torsoY + 3, 7, 5, '#06b6d4', ink, '#e0f2fe', '#164e63');
+    pxRect(ctx, px, torsoX + 5, torsoY + 4, 3, 3, '#ffffff');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 3, torsoW, 3, '#22d3ee');
+  } else if (spriteId === 'zero_day') {
+    // Cyber Ghost Hacker Black Hoodie + Neon-Green Circuit Ribs!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#090d16', ink, '#1e293b', '#020408');
+    pxRect(ctx, px, torsoX + 2, torsoY + 2, torsoW - 4, 1, '#4ade80');
+    pxRect(ctx, px, torsoX + 3, torsoY + 4, torsoW - 6, 1, '#22c55e');
+    pxRect(ctx, px, torsoX + 2, torsoY + 6, torsoW - 4, 1, '#4ade80');
+    pxRect(ctx, px, torsoX + 4, torsoY + 2, 2, 6, '#86efac');
+  } else if (spriteId === 'alpha_omega') {
+    // Cosmic Creator White-Obsidian Celestial Robe + Alpha-Omega Golden Core!
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, '#1e1b4b', ink, '#c084fc', '#04020a');
+    pxRect(ctx, px, torsoX + 1, torsoY + 1, torsoW - 2, 2, '#fde047');
+    box3(ctx, px, torsoX + 3, torsoY + 4, 5, 4, '#ffffff', ink, '#fde047', '#a855f7');
+    pxRect(ctx, px, torsoX, torsoY + torsoH - 2, torsoW, 2, '#fde047');
   } else {
     // Muscular shirtless boxer torso (Player / Magnum King)
     box3(ctx, px, torsoX, torsoY, torsoW, torsoH, skin, ink, skinHi, skinDark);
@@ -2207,6 +2445,43 @@ export function drawFighterSprite(
         box3(ctx, px, hx - 2, hy - 6, headW + 4, 3, hair, ink, hairHi);
         pxRect(ctx, px, hx + 3, hy + 3, 2, 2, pal.eye);
         pxRect(ctx, px, hx + 6, hy + 3, 2, 2, pal.eye);
+      } else if (spriteId === 'phantom_joker') {
+        // Twin-Pointed Jester Crown Hat + Wicked Crimson Grin!
+        box3(ctx, px, hx - 3, hy - 5, 5, 5, '#a855f7', ink, '#f0abfc');
+        box3(ctx, px, hx + 5, hy - 5, 5, 5, '#e11d48', ink, '#fda4af');
+        pxRect(ctx, px, hx + 2, hy + 6, 5, 2, '#e11d48');
+      } else if (spriteId === 'magnum_emperor') {
+        // Tall Imperial 3-Spike Gold Crown + Glowing Eyes!
+        box3(ctx, px, hx - 2, hy - 7, headW + 4, 7, '#f5b82e', ink, '#ffffff', '#92400e');
+        pxRect(ctx, px, hx + 3, hy - 4, 3, 3, '#dc2626');
+        pxRect(ctx, px, hx + headW - 3, hy + 3, 2, 2, '#fde047');
+      } else if (spriteId === 'leviathan') {
+        // Deep-Sea Armored Diving Dome Helmet + Glowing Cyan Viewport!
+        box3(ctx, px, hx - 2, hy - 3, headW + 4, headH + 2, '#0284c7', ink, '#7dd3fc', '#0c4a6e');
+        box3(ctx, px, hx + 2, hy + 2, headW - 1, 4, '#083344', ink, '#67e8f9', '#020617');
+        pxRect(ctx, px, hx + 4, hy + 3, 4, 2, '#67e8f9');
+      } else if (spriteId === 'asura') {
+        // Blazing Flame Crown + 3rd Eye Forehead Mark!
+        box3(ctx, px, hx - 2, hy - 6, headW + 4, 5, '#f97316', ink, '#fef08a', '#9a3412');
+        pxRect(ctx, px, hx + 4, hy + 1, 2, 2, '#fef08a'); // 3rd eye!
+        pxRect(ctx, px, hx + 3, hy + 4, 2, 1, '#fef08a');
+        pxRect(ctx, px, hx + 6, hy + 4, 2, 1, '#fef08a');
+      } else if (spriteId === 'zero_day') {
+        // Hacker Cyber-Hood + Glowing Neon Green Matrix Visor (`[01]`)!
+        box3(ctx, px, hx - 2, hy - 3, headW + 4, headH + 2, '#0f172a', ink, '#334155', '#020408');
+        pxRect(ctx, px, hx + 1, hy + 2, headW, 4, '#020617');
+        pxRect(ctx, px, hx + 2, hy + 3, 3, 2, '#4ade80');
+        pxRect(ctx, px, hx + 6, hy + 3, 2, 2, '#86efac');
+      } else if (spriteId === 'prometheus') {
+        // Radiant Solar Flare Crown + Blinding White Eyes!
+        box3(ctx, px, hx - 2, hy - 7, headW + 4, 6, '#fde047', ink, '#ffffff', '#f97316');
+        pxRect(ctx, px, hx + 3, hy + 3, 2, 2, '#ffffff');
+        pxRect(ctx, px, hx + 6, hy + 3, 2, 2, '#ffffff');
+      } else if (spriteId === 'alpha_omega') {
+        // Celestial Floating Crown + Glowing Golden Third Eye!
+        box3(ctx, px, hx - 3, hy - 8, headW + 6, 3, '#fde047', ink, '#ffffff', '#b45309');
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 2, 4, '#0f0a24');
+        pxRect(ctx, px, hx + 4, hy + 3, 3, 2, '#fde047');
       }
     }
   }
@@ -2459,6 +2734,56 @@ export function moveIconSvg(moveId: string, color: string): string {
         `<rect x="2" y="1" width="8" height="2" fill="${color}"/>` +
           `<rect x="4" y="3" width="4" height="6" fill="#fef08a"/>` +
           `<rect x="2" y="9" width="8" height="2" fill="${color}"/>`,
+      );
+    case 'card_trick':
+    case 'joker_trap':
+      return s(
+        `<rect x="2" y="1" width="8" height="10" fill="#f8fafc"/>` +
+          `<rect x="4" y="3" width="4" height="4" fill="${color}"/>` +
+          `<rect x="5" y="7" width="2" height="2" fill="${color}"/>`,
+      );
+    case 'golden_cylinder':
+    case 'emperor_decree':
+      return s(
+        `<rect x="2" y="2" width="8" height="8" fill="${color}"/>` +
+          `<rect x="4" y="4" width="4" height="4" fill="#ffffff"/>` +
+          `<rect x="1" y="5" width="10" height="2" fill="#fef08a"/>`,
+      );
+    case 'harpoon_pull':
+    case 'tidal_wave':
+      return s(
+        `<rect x="0" y="6" width="12" height="4" fill="${color}"/>` +
+          `<rect x="2" y="3" width="8" height="3" fill="#bae6fd"/>` +
+          `<rect x="4" y="2" width="4" height="2" fill="#ffffff"/>`,
+      );
+    case 'asura_wrath':
+    case 'asura_palm':
+      return s(
+        `<rect x="1" y="2" width="4" height="3" fill="${color}"/>` +
+          `<rect x="7" y="2" width="4" height="3" fill="${color}"/>` +
+          `<rect x="3" y="5" width="6" height="5" fill="#fef08a"/>`,
+      );
+    case 'stealth_hack':
+    case 'malware_spike':
+      return s(
+        `<rect x="1" y="2" width="10" height="8" fill="#052e16"/>` +
+          `<rect x="2" y="4" width="3" height="2" fill="${color}"/>` +
+          `<rect x="6" y="4" width="4" height="1" fill="#86efac"/>` +
+          `<rect x="6" y="7" width="3" height="2" fill="${color}"/>`,
+      );
+    case 'solar_flare':
+    case 'phoenix_dive':
+      return s(
+        `<rect x="3" y="3" width="6" height="6" fill="${color}"/>` +
+          `<rect x="5" y="1" width="2" height="10" fill="#fef08a"/>` +
+          `<rect x="1" y="5" width="10" height="2" fill="#fef08a"/>`,
+      );
+    case 'rule_rewrite':
+    case 'omega_genesis':
+      return s(
+        `<rect x="2" y="2" width="8" height="8" fill="${color}"/>` +
+          `<rect x="4" y="4" width="4" height="4" fill="#fde047"/>` +
+          `<rect x="1" y="5" width="10" height="2" fill="#ffffff"/>`,
       );
     default:
       return s(

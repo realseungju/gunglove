@@ -55,6 +55,33 @@ export const RELICS: Record<RelicId, RelicDef> = {
     accent: '#2dd4bf',
     desc: '라운드당 1회 사망 시 시간 되감기로 HP 50% 자동 부활 & 풀탄창!',
   },
+  relic_emperor: {
+    id: 'relic_emperor',
+    leagueId: 'mythic',
+    bossName: '진·매그넘 엠퍼러 (50F)',
+    name: '황금 실린더',
+    icon: '🪙',
+    accent: '#f5b82e',
+    desc: '매 6번째 플레이어 공격마다 위빙 불가·가드 관통 황금탄(+4뎀) 발사!',
+  },
+  relic_asura: {
+    id: 'relic_asura',
+    leagueId: 'mythic',
+    bossName: '아수라 (70F)',
+    name: '아수라의 육완',
+    icon: '🔥',
+    accent: '#ef4444',
+    desc: '3-HIT 피니셔 발동 시 적의 모든 지속 실드 파괴 + 다음 타 적 빈틈 부여!',
+  },
+  relic_creator: {
+    id: 'relic_creator',
+    leagueId: 'mythic',
+    bossName: '알파 & 오메가 (100F)',
+    name: '창조주의 건글러브',
+    icon: '🌌',
+    accent: '#c084fc',
+    desc: '매 라운드 시작 시 오버드라이브 50% 충전 & 럭키 크리티컬 확률 +10%!',
+  },
 };
 
 export const RELIC_ORDER: RelicId[] = [
@@ -64,6 +91,9 @@ export const RELIC_ORDER: RelicId[] = [
   'relic_lubu',
   'relic_omega',
   'relic_chronos',
+  'relic_emperor',
+  'relic_asura',
+  'relic_creator',
 ];
 
 export function getRelicForLeague(leagueId: LeagueId): RelicId {

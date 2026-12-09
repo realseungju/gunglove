@@ -2209,6 +2209,117 @@ export class RingCanvas {
       this.spawnRing(x2, y2, isCollapse ? 46 : 28, '#f5b82e');
       this.spawnRing(x1, y1, 28, '#99f6e4');
       this.spawnParticles(x2, y2, 0, isCollapse ? 28 : 16, '#5eead4', 'spark');
+    } else if (move === 'card_trick' || move === 'joker_trap') {
+      // Phantom Joker Fan of Razor Playing Cards!
+      [-12, 0, 12].forEach((off, idx) => {
+        this.beams.push({
+          x1,
+          y1: y1 + off * 0.5,
+          x2,
+          y2: y2 + off,
+          color: idx === 1 ? '#e11d48' : '#e879f9',
+          coreColor: '#ffffff',
+          width: 4.5,
+          life: 0.24,
+          maxLife: 0.24,
+          delay: idx * 0.035,
+        });
+      });
+      this.spawnRing(x2, y2, 40, '#e879f9');
+      this.spawnParticles(x2, y2, dir, 14, '#f0abfc', 'spark');
+    } else if (move === 'golden_cylinder' || move === 'emperor_decree') {
+      // Magnum Emperor Solid-Gold Imperial Cylinder Blast!
+      const isDecree = move === 'emperor_decree';
+      this.beams.push({
+        x1,
+        y1,
+        x2: isDecree ? (dir > 0 ? this.width - 6 : 6) : x2,
+        y2,
+        color: '#f5b82e',
+        coreColor: '#ffffff',
+        width: isDecree ? 16 : 9,
+        life: isDecree ? 0.42 : 0.28,
+        maxLife: isDecree ? 0.42 : 0.28,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isDecree ? 66 : 38, '#fde047');
+      this.spawnParticles(x2, y2, dir, isDecree ? 28 : 14, '#fef08a', 'spark');
+    } else if (move === 'harpoon_pull' || move === 'tidal_wave') {
+      // Leviathan Abyssal Harpoon Chain & Towering Tsunami Wave!
+      const isWave = move === 'tidal_wave';
+      this.beams.push({
+        x1,
+        y1: isWave ? y1 + 8 : y1,
+        x2,
+        y2: isWave ? y2 + 8 : y2,
+        color: isWave ? '#0284c7' : '#38bdf8',
+        coreColor: '#e0f2fe',
+        width: isWave ? 18 : 6,
+        life: isWave ? 0.4 : 0.26,
+        maxLife: isWave ? 0.4 : 0.26,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isWave ? 62 : 34, '#38bdf8');
+      this.spawnParticles(x2, y2, dir, isWave ? 26 : 12, '#7dd3fc', 'spark');
+    } else if (move === 'asura_wrath' || move === 'asura_palm') {
+      // Asura Six-Armed Crimson-Gold Mandala Barrage!
+      const isWrath = move === 'asura_wrath';
+      this.spawnSlashArc(x2, y2, isWrath ? 54 : 38, -Math.PI * 0.9, Math.PI * 0.35, '#ef4444', '#fef08a', isWrath ? 11 : 8, 0.34);
+      this.spawnSlashArc(x2, y2, isWrath ? 46 : 32, Math.PI * 0.1, Math.PI * 1.25, '#f59e0b', '#ffffff', isWrath ? 10 : 7, 0.34);
+      this.spawnRing(x2, y2, isWrath ? 58 : 40, '#f97316');
+      this.spawnParticles(x2, y2, dir, isWrath ? 24 : 14, '#fde047', 'spark');
+    } else if (move === 'stealth_hack' || move === 'malware_spike') {
+      // Zero-Day Neon-Green Matrix Data Spike!
+      [-8, 0, 8].forEach((off, idx) => {
+        this.beams.push({
+          x1,
+          y1: y1 + off,
+          x2,
+          y2: y2 - off * 0.6,
+          color: '#22c55e',
+          coreColor: '#bbf7d0',
+          width: 4.5,
+          life: 0.26,
+          maxLife: 0.26,
+          delay: idx * 0.03,
+        });
+      });
+      this.spawnRing(x2, y2, 42, '#4ade80');
+      this.spawnParticles(x2, y2, dir, 16, '#4ade80', 'spark');
+    } else if (move === 'solar_flare' || move === 'phoenix_dive') {
+      // Prometheus Blazing Sun Pillar & Phoenix Meteor Dive!
+      const isDive = move === 'phoenix_dive';
+      this.beams.push({
+        x1: isDive ? x2 : x1,
+        y1: isDive ? 10 : y1,
+        x2,
+        y2: isDive ? this.floorY() + 4 : y2,
+        color: '#f97316',
+        coreColor: '#ffffff',
+        width: isDive ? 16 : 12,
+        life: 0.36,
+        maxLife: 0.36,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isDive ? 64 : 48, '#fde047');
+      this.spawnParticles(x2, y2, 0, 24, '#f97316', 'spark');
+    } else if (move === 'rule_rewrite' || move === 'omega_genesis') {
+      // Alpha & Omega Cosmic Genesis Ray!
+      this.beams.push({
+        x1,
+        y1,
+        x2: dir > 0 ? this.width - 6 : 6,
+        y2,
+        color: '#a855f7',
+        coreColor: '#fde047',
+        width: 16,
+        life: 0.42,
+        maxLife: 0.42,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, 68, '#fde047');
+      this.spawnRing(x2, y2, 46, '#c084fc');
+      this.spawnParticles(x2, y2, 0, 28, '#fef08a', 'spark');
     } else if (move === 'russian_roulette') {
       // High-caliber golden-crimson fateful round!
       this.beams.push({
@@ -2959,8 +3070,12 @@ export class RingCanvas {
         ctx.restore();
       }
 
-      // Ares Shrinking Lava Arena (T1~2: corners 0,6 -> T3+: tiles 0,1,5,6)!
-      if (this.enemyState?.spriteId === 'ares' && isAresLavaTile(t, this.enemyState.aresLavaDepth ?? 0)) {
+      // Ares / mut_lava Shrinking Lava Arena (T1~2: corners 0,6 -> T3+: tiles 0,1,5,6)!
+      if (
+        this.enemyState &&
+        (this.enemyState.spriteId === 'ares' || this.enemyState.aresLavaDepth !== undefined) &&
+        isAresLavaTile(t, this.enemyState.aresLavaDepth ?? 0)
+      ) {
         const fl = 0.45 + 0.32 * Math.sin(this.time * 15 + t * 2);
         ctx.save();
         ctx.fillStyle = `rgba(239, 68, 68, ${fl})`;
@@ -2975,6 +3090,32 @@ export class RingCanvas {
         ctx.fillText('🔥용암', x + tw / 2, fy - 2);
         ctx.restore();
       }
+
+      // R80 Zero-Day Stealth Glitch Tiles (3 pulsing neon-green ??? holograms!)
+      if (this.enemyState?.stealthGlitchTiles?.includes(t)) {
+        const gp = 0.38 + 0.32 * Math.sin(this.time * 16 + t * 2.1);
+        const gx = x + tw / 2;
+        ctx.save();
+        ctx.fillStyle = `rgba(34, 197, 94, ${gp})`;
+        ctx.fillRect(x + 2, fy + 2, tw - 4, 21);
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 2]);
+        ctx.strokeRect(x + 3, fy + 3, tw - 6, 19);
+        // Glitching ghostly Zero-Day hologram on each candidate tile!
+        const jitter = Math.sin(this.time * 40 + t * 3) * 3;
+        drawFighterSprite(ctx, 'zero_day', 'idle_a', gx + jitter, fy + 4, 3, true, false, 0.42 + gp * 0.25, 0, undefined, false, 1, '#4ade80');
+        ctx.fillStyle = '#052e16';
+        ctx.fillRect(gx - 18, fy - 56, 36, 14);
+        ctx.strokeStyle = '#4ade80';
+        ctx.setLineDash([]);
+        ctx.strokeRect(gx - 18, fy - 56, 36, 14);
+        ctx.fillStyle = '#86efac';
+        ctx.font = 'bold 10px "Galmuri11", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('???', gx, fy - 46);
+        ctx.restore();
+      }
     }
 
     // Persistent brass shell casings littering the boxing mat!
@@ -2985,19 +3126,22 @@ export class RingCanvas {
       ctx.fillRect(Math.round(s.x), Math.round(s.y), s.w, 2);
     }
 
-    // Distance pill
+    // Distance pill (masked to `?칸` when R80 Zero-Day is in Stealth Glitch!)
     if (this.playerState && this.enemyState) {
+      const isStealthed = (this.enemyState.stealthGlitchTiles?.length ?? 0) > 0;
       const dist = Math.abs(this.enemyState.pos - this.playerState.pos);
-      const midX = (this.tileCenterX(this.playerVisualPos) + this.tileCenterX(this.enemyVisualPos)) / 2;
+      const midX = isStealthed
+        ? this.width / 2
+        : (this.tileCenterX(this.playerVisualPos) + this.tileCenterX(this.enemyVisualPos)) / 2;
       ctx.fillStyle = '#140e16';
-      ctx.fillRect(midX - 26, fy + 27, 52, 13);
-      ctx.strokeStyle = '#f5b82e';
+      ctx.fillRect(midX - 28, fy + 27, 56, 13);
+      ctx.strokeStyle = isStealthed ? '#4ade80' : '#f5b82e';
       ctx.lineWidth = 1;
-      ctx.strokeRect(midX - 26, fy + 27, 52, 13);
-      ctx.fillStyle = '#f4ecd8';
+      ctx.strokeRect(midX - 28, fy + 27, 56, 13);
+      ctx.fillStyle = isStealthed ? '#86efac' : '#f4ecd8';
       ctx.font = 'bold 9px "Galmuri11", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`거리 ${dist}칸`, midX, fy + 36);
+      ctx.fillText(isStealthed ? '거리 ?칸' : `거리 ${dist}칸`, midX, fy + 36);
     }
 
     // 3. Sniper laser sight
@@ -3083,6 +3227,25 @@ export class RingCanvas {
           1,
           '#2dd4bf',
         );
+      }
+
+      // Player Overdrive Golden Aura when charged (100%) or active!
+      if ((this.playerState.overdriveActive || (this.playerState.overdrive ?? 0) >= 100) && !this.koChoreo) {
+        const active = Boolean(this.playerState.overdriveActive);
+        ctx.save();
+        ctx.globalAlpha = active ? 0.72 : 0.38 + 0.2 * Math.sin(this.time * 8);
+        ctx.strokeStyle = active ? '#fde047' : '#f5b82e';
+        ctx.lineWidth = active ? 3 : 2;
+        ctx.beginPath();
+        ctx.arc(px, py - 34, active ? 29 : 25, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < (active ? 6 : 3); i++) {
+          const sy = py - 12 - ((this.time * 54 + i * 14) % 58);
+          const sx = px + Math.sin(this.time * 9 + i * 2) * 16;
+          ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#f97316';
+          ctx.fillRect(Math.round(sx), Math.round(sy), 3, 4);
+        }
+        ctx.restore();
       }
 
       drawFighterSprite(
@@ -3299,21 +3462,24 @@ export class RingCanvas {
       const enemyScaleX =
         this.koChoreo && this.koChoreo.victim === 'enemy' ? this.koChoreo.victimScaleX : 1;
       const lubuDownForSoul = this.enemyState.spriteId === 'lubu' && this.lubuSoulTimer > 0.45;
-      drawFighterSprite(
-        ctx,
-        this.enemyState.spriteId,
-        lubuDownForSoul ? 'ko_down' : pose,
-        ex,
-        ey,
-        3,
-        true,
-        this.enemyFlash > 0,
-        1,
-        this.koChoreo ? 0 : this.enemyTiltRad,
-        fy + 4,
-        enemyHeadOff,
-        enemyScaleX,
-      );
+      const zeroDayStealthed = (this.enemyState.stealthGlitchTiles?.length ?? 0) > 0 && !this.koChoreo;
+      if (!zeroDayStealthed) {
+        drawFighterSprite(
+          ctx,
+          this.enemyState.spriteId,
+          lubuDownForSoul ? 'ko_down' : pose,
+          ex,
+          ey,
+          3,
+          true,
+          this.enemyFlash > 0,
+          1,
+          this.koChoreo ? 0 : this.enemyTiltRad,
+          fy + 4,
+          enemyHeadOff,
+          enemyScaleX,
+        );
+      }
 
       // Lu Bu Soul Rebirth 3-Act Spirit Animation: rises above fallen body -> screams -> dives back in!
       if (lubuDownForSoul) {
@@ -3843,8 +4009,35 @@ export class RingCanvas {
     }
     if (f.chronosPhase && f.chronosPhase >= 2) {
       badges.push({ label: f.chronosPhase === 3 ? '⏸️시간정지' : '⏪시간역행', bg: '#2dd4bf' });
-    } else if (f.spriteId === 'chronos' && f.tempoReversedBeat !== undefined) {
+    } else if (f.tempoReversedBeat !== undefined) {
       badges.push({ label: `⏳B${f.tempoReversedBeat + 1}역전`, bg: '#5eead4' });
+    }
+    if (f.overdriveActive) {
+      badges.push({ label: '🔥OVERDRIVE!', bg: '#fde047' });
+    }
+    if (f.spriteId === 'magnum_emperor' && f.cylinderChamber !== undefined) {
+      badges.push({
+        label: f.cylinderChamber >= 6 ? '👑황금탄장전!' : `🪙탄창 ${f.cylinderChamber}/6`,
+        bg: f.cylinderChamber >= 6 ? '#fde047' : '#f5b82e',
+      });
+    }
+    if (f.spriteId === 'asura' && (f.asuraSealedArms ?? 0) > 0) {
+      badges.push({ label: `🔥팔봉인 ${f.asuraSealedArms}/3`, bg: '#f59e0b' });
+    }
+    if ((f.stealthGlitchTiles?.length ?? 0) > 0) {
+      badges.push({ label: '💻시야은신 ???', bg: '#4ade80' });
+    }
+    if ((f.solarHeat ?? 0) > 0) {
+      badges.push({
+        label: `☀️태양열 ${f.solarHeat}/4`,
+        bg: (f.solarHeat ?? 0) >= 3 ? '#ef4444' : '#f97316',
+      });
+    }
+    if (f.solarBurstReady) {
+      badges.push({ label: '☀️폭발탄+3!', bg: '#fde047' });
+    }
+    if (f.rangeInverted) {
+      badges.push({ label: '👁️사거리반전!', bg: '#c084fc' });
     }
     if (f.enraged) badges.push({ label: '각성!', bg: '#f5b82e' });
     if (f.counterReady) badges.push({ label: '카운터!', bg: '#4ade80' });

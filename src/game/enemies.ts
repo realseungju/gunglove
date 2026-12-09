@@ -6,6 +6,7 @@ import type {
   FighterState,
   LeagueId,
   MoveId,
+  MutatorId,
   PlannedBeat,
 } from './types';
 
@@ -24,6 +25,7 @@ const SHIELD_MOVES = new Set<MoveId>([
   'booster_jump',
   'ares_aegis',
   'chrono_freeze',
+  'rule_rewrite',
 ]);
 
 const ADVANCE_MOVES = new Set<MoveId>([
@@ -43,6 +45,9 @@ const ADVANCE_MOVES = new Set<MoveId>([
   'musou_rampage',
   'ares_aegis',
   'war_stomp',
+  'asura_wrath',
+  'phoenix_dive',
+  'emperor_decree',
 ]);
 
 export const ENEMIES: EnemyArchetype[] = [
@@ -929,6 +934,20 @@ function pickFeintDisguise(move: MoveId, archetype: EnemyArchetype): MoveId | nu
       return 'peekaboo_upper';
     case 'ali':
       return 'butterfly_sting';
+    case 'phantom_joker':
+      return 'card_trick';
+    case 'magnum_emperor':
+      return 'golden_cylinder';
+    case 'leviathan':
+      return 'harpoon_pull';
+    case 'asura':
+      return 'asura_palm';
+    case 'zero_day':
+      return 'malware_spike';
+    case 'prometheus':
+      return 'solar_flare';
+    case 'alpha_omega':
+      return 'omega_genesis';
     default:
       return 'hook';
   }
@@ -986,6 +1005,7 @@ function applyScoutVisibility(
   turnNumber: number,
   scoutState?: EnemyScoutState,
   rng = Math.random,
+  mutators?: MutatorId[],
 ): PlannedBeat[] {
   if (!scoutState) {
     const beats: PlannedBeat[] = moves.map((move) => ({ move, hidden: false }));
@@ -1029,6 +1049,11 @@ function applyScoutVisibility(
       openCount = 0;
       hintCount = 1;
     }
+  }
+
+  if (mutators?.includes('mut_fog')) {
+    openCount = 0;
+    hintCount = Math.min(1, hintCount);
   }
 
   const order = shuffleIndices(rng);
@@ -1141,6 +1166,12 @@ function repairAmmoForPattern(
         fallback = 'dual_iaido';
       } else if (archetype.id === 'chronos') {
         fallback = 'chrono_freeze';
+      } else if (archetype.id === 'phantom_joker') {
+        fallback = 'joker_trap';
+      } else if (archetype.id === 'zero_day') {
+        fallback = 'stealth_hack';
+      } else if (archetype.id === 'alpha_omega') {
+        fallback = (enemy.alphaPhase ?? 1) === 1 ? 'rule_rewrite' : 'guard';
       } else if (archetype.id === 'spartan') {
         fallback = 'phalanx_march';
       } else if (archetype.id === 'philosopher') {
@@ -1176,6 +1207,7 @@ export function planEnemyBeats(
   turnNumber: number,
   rng = Math.random,
   scoutState?: EnemyScoutState,
+  mutators?: MutatorId[],
 ): PlannedBeat[] {
   const dist = Math.abs(enemy.pos - player.pos);
   const recentPlayerMoves = scoutState?.recentPlayerMoves ?? [];
@@ -1218,7 +1250,7 @@ export function planEnemyBeats(
     }
 
     if (scoutState) scoutState.lastPatternKey = moves.join(',');
-    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
+    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng, mutators);
   }
 
   // Special Musashi dynamic Dual-Iaido planner!
@@ -1253,7 +1285,7 @@ export function planEnemyBeats(
     }
 
     if (scoutState) scoutState.lastPatternKey = moves.join(',');
-    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
+    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng, mutators);
   }
 
   // Special Kage AI: aggressively stacks Shadow Clones (up to 3) via backstep + clone + shuriken pokes!
@@ -1282,7 +1314,7 @@ export function planEnemyBeats(
       }
     }
     if (scoutState) scoutState.lastPatternKey = moves.join(',');
-    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng);
+    return applyScoutVisibility(moves, archetype, turnNumber, scoutState, rng, mutators);
   }
 
   // Special Mirror-09 Copy AI: Turn 2+ copies player's EXACT previous 3-beat plan AND reveals 2 copied beats visibly!
@@ -1327,16 +1359,19 @@ export function planEnemyBeats(
     }
   }
 
-  // Standard, Phase 2, and Chronos Phase 3 patterns!
+  // Standard, Phase 2, and Chronos / Alpha & Omega Phase 3 patterns!
   const basePool =
-    archetype.id === 'chronos' && (enemy.chronosPhase ?? 1) >= 3 && archetype.phase3Patterns
+    ((archetype.id === 'chronos' && (enemy.chronosPhase ?? 1) >= 3) ||
+      (archetype.id === 'alpha_omega' && (enemy.alphaPhase ?? 1) >= 3)) &&
+    archetype.phase3Patterns
       ? archetype.phase3Patterns
       : (archetype.id === 'king' ||
             archetype.id === 'ricochet_boss' ||
             archetype.id === 'ali' ||
             archetype.id === 'lubu' ||
             archetype.id === 'omega_mkx' ||
-            archetype.id === 'chronos') &&
+            archetype.id === 'chronos' ||
+            archetype.id === 'alpha_omega') &&
           enemy.enraged &&
           archetype.phase2Patterns
         ? archetype.phase2Patterns
@@ -1408,8 +1443,16 @@ export function planEnemyBeats(
     }
   }
 
+  // Mutator: Mirror Room — Beat 3 copies player's previous Beat 1 move!
+  if (mutators?.includes('mut_mirror') && turnNumber >= 2 && recentPlayerMoves.length >= 3) {
+    const prevB1 = recentPlayerMoves[recentPlayerMoves.length - 3];
+    if (prevB1 && MOVES[prevB1]) {
+      chosen[2] = prevB1;
+    }
+  }
+
   const repaired = repairAmmoForPattern(chosen, archetype, enemy, dist, rng);
   if (scoutState) scoutState.lastPatternKey = repaired.join(',');
 
-  return applyScoutVisibility(repaired, archetype, turnNumber, scoutState, rng);
+  return applyScoutVisibility(repaired, archetype, turnNumber, scoutState, rng, mutators);
 }

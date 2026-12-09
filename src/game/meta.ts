@@ -142,6 +142,35 @@ export function createDefaultGymMeta(): GymMetaState {
     unlockedRelics: [],
     equippedRelic: null,
     bossEncounters: {},
+    highestTowerFloor: 31,
+  };
+}
+
+export const TOWER_CHECKPOINTS = [31, 41, 51, 61, 71, 81, 91] as const;
+
+export function recordTowerProgress(
+  meta: GymMetaState,
+  clearedFloor: number,
+  unlockedRelic?: RelicId | null,
+): { nextMeta: GymMetaState; earnedPt: number } {
+  const prevBest = meta.highestTowerFloor ?? 31;
+  const nextBest = Math.max(prevBest, Math.min(100, clearedFloor + 1));
+  const isBossFloor = clearedFloor % 10 === 0;
+  const earnedPt = isBossFloor ? (clearedFloor >= 90 ? 4 : clearedFloor >= 60 ? 3 : 2) : 0;
+  const prevRelics = meta.unlockedRelics ?? [];
+  const nextRelics =
+    unlockedRelic && !prevRelics.includes(unlockedRelic)
+      ? [...prevRelics, unlockedRelic]
+      : prevRelics;
+  return {
+    earnedPt,
+    nextMeta: {
+      ...meta,
+      points: meta.points + earnedPt,
+      totalEarned: meta.totalEarned + earnedPt,
+      highestTowerFloor: nextBest,
+      unlockedRelics: nextRelics,
+    },
   };
 }
 
@@ -435,6 +464,10 @@ export function loadGymMeta(): GymMetaState {
               ),
             )
           : {},
+      highestTowerFloor:
+        typeof parsed.highestTowerFloor === 'number'
+          ? Math.max(31, Math.min(100, Math.floor(parsed.highestTowerFloor)))
+          : 31,
     };
   } catch {
     return createDefaultGymMeta();

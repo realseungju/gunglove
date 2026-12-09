@@ -2,13 +2,32 @@ export type Side = 'player' | 'enemy';
 
 export type LeagueId = 'arena' | 'western' | 'legends' | 'martial' | 'cyber' | 'mythic';
 
+export type MutatorId =
+  | 'mut_tempo'
+  | 'mut_lava'
+  | 'mut_mines'
+  | 'mut_emp'
+  | 'mut_shield'
+  | 'mut_roulette'
+  | 'mut_wind'
+  | 'mut_blood'
+  | 'mut_fog'
+  | 'mut_ammo'
+  | 'mut_mirror'
+  | 'mut_sudden'
+  | 'mut_thorns'
+  | 'mut_sniper_ring';
+
 export type RelicId =
   | 'relic_king'
   | 'relic_ricochet'
   | 'relic_ali'
   | 'relic_lubu'
   | 'relic_omega'
-  | 'relic_chronos';
+  | 'relic_chronos'
+  | 'relic_emperor'
+  | 'relic_asura'
+  | 'relic_creator';
 
 export interface RelicDef {
   id: RelicId;
@@ -56,7 +75,15 @@ export type FighterSpriteId =
   | 'ares'
   | 'musashi'
   | 'old_bolt'
-  | 'chronos';
+  | 'chronos'
+  // R31~R100 Ascension Tower Transcendent Bosses (7)
+  | 'phantom_joker'
+  | 'magnum_emperor'
+  | 'leviathan'
+  | 'asura'
+  | 'zero_day'
+  | 'prometheus'
+  | 'alpha_omega';
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -148,7 +175,22 @@ export type MoveId =
   | 'chrono_pulse'
   | 'time_rift'
   | 'chrono_freeze'
-  | 'chrono_collapse';
+  | 'chrono_collapse'
+  // R31~R100 Ascension Tower Transcendent Boss Moves
+  | 'card_trick'
+  | 'joker_trap'
+  | 'golden_cylinder'
+  | 'emperor_decree'
+  | 'harpoon_pull'
+  | 'tidal_wave'
+  | 'asura_wrath'
+  | 'asura_palm'
+  | 'stealth_hack'
+  | 'malware_spike'
+  | 'solar_flare'
+  | 'phoenix_dive'
+  | 'rule_rewrite'
+  | 'omega_genesis';
 
 export type PerkId =
   // Sniper Build (6)
@@ -179,7 +221,16 @@ export type PerkId =
   | 'overclock_trio'
   | 'speed_demon'
   | 'adrenaline_reload'
-  // Mythic Fusions (10)
+  // Wildcard & Outboxing Perks (8 new!)
+  | 'vamp_rounds'
+  | 'pierce_scope'
+  | 'shadow_step'
+  | 'last_chamber'
+  | 'double_nothing'
+  | 'thorn_shield'
+  | 'chrono_mag'
+  | 'executioner'
+  // Mythic Fusions (10 base + 6 Transcendent = 16!)
   | 'railgun_cannon'
   | 'quick_ricochet'
   | 'inferno_hammer'
@@ -189,9 +240,15 @@ export type PerkId =
   | 'gunboxing_sonata'
   | 'flash_breaker'
   | 'deadeye_time'
-  | 'iron_champ';
+  | 'iron_champ'
+  | 'blood_reaper'
+  | 'jackpot_revolver'
+  | 'aegis_reflector'
+  | 'phase_step'
+  | 'zero_nova'
+  | 'godslayer_rail';
 
-export type PerkBuild = 'sniper' | 'brawler' | 'tech' | 'combo' | 'mythic';
+export type PerkBuild = 'sniper' | 'brawler' | 'tech' | 'combo' | 'wildcard' | 'mythic';
 
 export type GymSkillId = 'jab' | 'cross' | 'upper' | 'hook' | 'step_in' | 'backstep' | 'slip';
 
@@ -206,6 +263,7 @@ export interface GymMetaState {
   unlockedRelics: RelicId[];
   equippedRelic: RelicId | null;
   bossEncounters: Partial<Record<FighterSpriteId, number>>;
+  highestTowerFloor?: number; // Highest reached Ascension Tower floor (31..100)
 }
 
 export interface MoveDef {
@@ -294,7 +352,23 @@ export interface FighterState {
   chronosPhase?: 1 | 2 | 3; // Chronos 3-phase boss tracker
   chronosRewindUsed?: boolean; // Chronos P2 1-time Time Rewind
   chronosEchoTiles?: number[]; // Chronos P2 past-turn echo tiles that detonate!
-  tempoReversedBeat?: number; // Chronos P1/P2 beat index where speed priority is reversed (0..2)
+  tempoReversedBeat?: number; // Chronos / mut_tempo beat index where speed priority is reversed (0..2)
+  // Overdrive & Ascension Tower Transcendent Boss states!
+  overdrive?: number; // Player Overdrive gauge 0..100
+  overdriveActive?: boolean; // Player toggled Overdrive ON for this turn!
+  attackCount?: number; // Tracks player total attacks (for Relic Emperor 6th Golden Bullet!)
+  phaseStepReady?: boolean; // Phase Step fusion (+4 dmg & guaranteed crit on next hit!)
+  jokerBeatIndex?: number; // R40 Phantom Joker trap beat (0..2)
+  cylinderChamber?: number; // R50 Magnum Emperor 1..6 golden bullet chamber!
+  asuraSealedArms?: number; // R70 Asura 0..3 permanently sealed arm pairs (-1 dmg each)
+  asuraAuras?: ('red' | 'blue' | 'gold')[]; // R70 Asura 3-beat color auras
+  stealthGlitchTiles?: number[]; // R80 Zero-Day Hacker hidden position tiles!
+  playerMoveUsage?: Partial<Record<MoveId, number>>; // R80 Zero-Day tracks most-used player attack!
+  solarHeat?: number; // R90 Prometheus bidirectional player solar heat (0..4)
+  solarBurstReady?: boolean; // R90 Prometheus cooled heat converted into +3 Solar Blast!
+  rangeInverted?: boolean; // R100 Alpha & Omega P1: swaps close/long ranges!
+  alphaPhase?: 1 | 2 | 3; // R100 Alpha & Omega 3-phase tracker!
+  mutatorTurnCount?: number; // Tracks turns elapsed for mut_lava / mut_sudden!
   luckyGutsUsed?: boolean; // Player: 1-per-round clutch 1HP survival trigger
   relicKingUsed?: boolean; // Relic King: 1-per-round HP<=50% refill
   relicChronosUsed?: boolean; // Relic Chronos: 1-per-round time rewind revive
@@ -389,6 +463,11 @@ export interface BeatEvent {
   boltTrialAfter?: 'one_two' | 'slip_dodge' | 'hook_break' | 'combo_3';
   chronosEchoTilesAfter?: number[];
   chronosPhaseAfter?: 1 | 2 | 3;
+  overdriveAfter?: number;
+  stealthGlitchTilesAfter?: number[];
+  cylinderChamberAfter?: number;
+  solarHeatAfter?: number;
+  rangeInvertedAfter?: boolean;
   isLubuSoulRebirth?: boolean;
   isLucky?: boolean;
   cutInText?: string;
