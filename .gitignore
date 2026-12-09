@@ -1,6 +1,16 @@
 node_modules/
 dist/
-android/
 ios/
 .DS_Store
 *.log
+
+# Android build artifacts & secrets (keep android/ config & manifest versioned!)
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+*.keystore
+*.jks

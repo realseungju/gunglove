@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GUNGLOVE</string>
+    <string name="title_activity_main">GUNGLOVE</string>
+    <string name="package_name">com.gunglove.game</string>
+    <string name="custom_url_scheme">com.gunglove.game</string>
+</resources>

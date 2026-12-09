@@ -19,7 +19,9 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
+  touch-action: manipulation;
 }
 
 html,
@@ -30,8 +32,9 @@ body {
   height: 100dvh;
   background: radial-gradient(circle at 50% 10%, #2a1826 0%, #100b11 72%);
   color: var(--bone);
-  font-family: 'Galmuri11', 'Pretendard', monospace, sans-serif;
+  font-family: 'Galmuri11', 'Malgun Gothic', 'Apple SD Gothic Neo', monospace, sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
 }
 
 #app {
@@ -68,6 +71,8 @@ body {
     border: none;
     border-radius: 0;
     box-shadow: none;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }
 
@@ -1794,4 +1799,31 @@ body {
   border-color: #fef08a;
   color: #ffffff;
   font-weight: 900;
+}
+
+.native-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(14px);
+  background: rgba(14, 10, 18, 0.94);
+  border: 2px solid var(--brass);
+  color: var(--bone);
+  font-size: 11px;
+  font-weight: 900;
+  padding: 8px 14px;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  white-space: nowrap;
+}
+
+.native-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.onboarding-list {
+  margin: 6px 0 10px;
 }

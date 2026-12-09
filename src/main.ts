@@ -1,4 +1,7 @@
 import './style.css';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import { sfx } from './audio/sfx';
 import {
   createEnemyScoutState,
@@ -129,6 +132,8 @@ interface GameSession {
   showGym: boolean;
   showFusion: boolean;
   showLeagues: boolean;
+  showOnboarding: boolean;
+  toastText: string | null;
   pendingSwapPerk: PerkId | null;
   lastClearReward: { earned: number; isFirstClear: boolean; unlockedRelic: RelicId | null } | null;
   reviveUsedThisRun: boolean;
@@ -260,6 +265,8 @@ class GungloveApp {
   private state: GameSession;
   private meta: GymMetaState;
   private replayToken = 0;
+  private lastBackPressMs = 0;
+  private toastTimer: number | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -267,8 +274,100 @@ class GungloveApp {
     this.state = this.createFreshRun(0);
     this.mountShell();
     this.bindKeyboard();
+    void this.initNativeShell();
     this.renderUI();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
+  }
+
+  private showToast(msg: string): void {
+    this.state.toastText = msg;
+    const el = this.root.querySelector<HTMLElement>('#native-toast');
+    if (el) {
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      this.state.toastText = null;
+      const t = this.root.querySelector<HTMLElement>('#native-toast');
+      if (t) t.classList.remove('show');
+    }, 2000);
+  }
+
+  private async initNativeShell(): Promise<void> {
+    await adService.init();
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      await StatusBar.setOverlaysWebView({ overlay: false });
+      await StatusBar.setStyle({ style: Style.Dark });
+      await StatusBar.setBackgroundColor({ color: '#120c14' });
+    } catch {
+      // Ignore on unsupported devices
+    }
+    try {
+      await CapApp.addListener('backButton', () => {
+        const s = this.state;
+        if (s.showOnboarding) {
+          this.dismissOnboarding();
+          return;
+        }
+        if (s.gymPopupRelic) {
+          s.gymPopupRelic = null;
+          this.renderModal();
+          return;
+        }
+        if (s.showHelp || s.showGym || s.showFusion || s.showLeagues) {
+          s.showHelp = false;
+          s.showGym = false;
+          s.showFusion = false;
+          s.showLeagues = false;
+          s.confirmWipeSave = false;
+          this.renderUI();
+          return;
+        }
+        if (s.inspectedEnemyBeat !== null || s.inspectedPerk || s.inspectedRelic) {
+          s.inspectedEnemyBeat = null;
+          s.inspectedPerk = null;
+          s.inspectedRelic = null;
+          this.ringCanvas?.setRangePreview(null);
+          this.renderUI();
+          return;
+        }
+        if (s.mode === 'playing' && s.playerPlan.length > 0) {
+          this.popMove();
+          return;
+        }
+        const now = Date.now();
+        if (now - this.lastBackPressMs < 2000) {
+          void CapApp.exitApp();
+        } else {
+          this.lastBackPressMs = now;
+          this.showToast('한 번 더 누르면 게임이 종료됩니다');
+        }
+      });
+    } catch {
+      // Ignore if App plugin unavailable
+    }
+  }
+
+  private hasSeenOnboarding(): boolean {
+    try {
+      return typeof window !== 'undefined' && window.localStorage?.getItem('gunglove_onboarded_v1') === '1';
+    } catch {
+      return true;
+    }
+  }
+
+  private dismissOnboarding(): void {
+    try {
+      window.localStorage?.setItem('gunglove_onboarded_v1', '1');
+    } catch {
+      // Ignore storage errors
+    }
+    sfx.unlock();
+    sfx.playRoundBell();
+    this.state.showOnboarding = false;
+    this.renderUI();
   }
 
   private getCurrentEnemies(): EnemyArchetype[] {
@@ -322,6 +421,8 @@ class GungloveApp {
       showGym: false,
       showFusion: false,
       showLeagues: false,
+      showOnboarding: !this.hasSeenOnboarding(),
+      toastText: null,
       pendingSwapPerk: null,
       lastClearReward: null,
       reviveUsedThisRun: false,
@@ -384,6 +485,7 @@ class GungloveApp {
         <section class="planner" id="planner"></section>
 
         <div id="modal-slot"></div>
+        <div class="native-toast" id="native-toast"></div>
       </div>
     `;
 
@@ -2114,6 +2216,25 @@ class GungloveApp {
     const slot = this.root.querySelector('#modal-slot');
     if (!slot) return;
     const s = this.state;
+
+    if (s.showOnboarding) {
+      slot.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal-card">
+            <h2 class="modal-title" style="color:var(--brass)">🥊 GUNGLOVE · 링 입장!</h2>
+            <p class="modal-sub">7칸 픽셀 링 위에서 펼치는 3박자 총기 복싱 로그라이트</p>
+            <ul class="help-list onboarding-list">
+              <li><strong>1. 3박자 선택 → FIGHT:</strong> 턴마다 공격·이동·위빙 3개 기술을 순서대로 골라 격발합니다.</li>
+              <li><strong>2. ⚡ 많을수록 선공:</strong> <strong>⚡⚡⚡⚡ 위빙</strong> → <strong>⚡⚡⚡ 잽·스텝</strong> → <strong>⚡⚡ 훅</strong> → <strong>⚡ 라이트·어퍼</strong> (동속은 내 선공!)</li>
+              <li><strong>3. 핵심 공략:</strong> 적 방패는 <strong>훅으로 일괄 파쇄</strong>, 적 강타는 <strong>위빙(+2탄·카운터)</strong>, 연속 타격 시 <strong>3연타 피니셔</strong>!</li>
+            </ul>
+            <button class="fight-btn" id="btn-start-ring" style="width:100%;padding:12px">🔔 링 입장! (START)</button>
+          </div>
+        </div>
+      `;
+      slot.querySelector('#btn-start-ring')?.addEventListener('click', () => this.dismissOnboarding());
+      return;
+    }
 
     if (s.showLeagues) {
       const cardsHtml = LEAGUE_ORDER.map((id, idx) => {
