@@ -1,4 +1,5 @@
-import type { GymLevels, GymMetaState, GymSkillId, LeagueId, MoveId } from './types';
+import { hasPerk } from './perks';
+import type { GymLevels, GymMetaState, GymSkillId, LeagueId, MoveId, PerkId } from './types';
 
 export const GYM_STORAGE_KEY = 'gunglove_meta_v1';
 export const GYM_MAX_LEVEL = 3;
@@ -213,6 +214,7 @@ export interface AttackAccuracyInput {
   hadStepInSetup: boolean;
   hadBackstepSetup: boolean;
   comboChain?: number; // 0=1st hit, 1=2nd consecutive attack, 2+=3rd hit finisher!
+  playerPerks?: PerkId[];
   gymLevels: GymLevels;
 }
 
@@ -277,6 +279,9 @@ export function getPlayerAttackAccuracy(input: AttackAccuracyInput): {
   }
   if (input.hadBackstepSetup && lv.backstep > 0) {
     chance += 0.1;
+  }
+  if (input.playerPerks && hasPerk(input.playerPerks, 'hawk_eye') && input.distAfterAdvance >= 3) {
+    chance += 0.15;
   }
 
   // Clamp cleanly (far-edge upper capped at 0.90 max even with footwork boosts)

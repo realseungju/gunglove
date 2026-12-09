@@ -19,6 +19,15 @@ import {
   evaluateTurnHighlight,
 } from './highlights';
 import {
+  fusePerks,
+  getAvailableFusions,
+  getFusionHintForCandidate,
+  hasPerk,
+  MAX_PERK_SLOTS,
+  pickRandomPerks,
+  replacePerkAt,
+} from './perks';
+import {
   awardLeagueClearPoints,
   createDefaultGymMeta,
   getEffectiveGymLevels,
@@ -831,5 +840,70 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(farJab?.bonusTags).toContain('3칸↑ 난사 중단 불가!');
     expect(farB1Enemy?.type).toBe('attack_hit'); // Barrage NOT cancelled at dist 3!
     expect(farB3Broken).toBeDefined(); // After step_in (dist 2), B3 Hook cancels barrage!
+  });
+
+  it('5-slot Perk cap, Swap, 12 new perks, and Mythic Fusions (2->1 slot compression + full inheritance + mythic bonus)', () => {
+    // 1. 5-slot cap & replacement
+    let owned: any[] = ['double_mark', 'ap_railgun', 'iron_gloves', 'rhythm_engine', 'overclock_trio'];
+    expect(owned).toHaveLength(MAX_PERK_SLOTS);
+    expect(getAvailableFusions(owned).map((r) => r.result)).toContain('railgun_cannon');
+    expect(getAvailableFusions(owned).map((r) => r.result)).toContain('gunboxing_sonata');
+
+    // Fusion compresses 2 slots -> 1 slot and inherits BOTH ingredients via hasPerk!
+    owned = fusePerks(owned, 'railgun_cannon');
+    expect(owned).toHaveLength(4);
+    expect(owned).toContain('railgun_cannon');
+    expect(hasPerk(owned, 'double_mark')).toBe(true);
+    expect(hasPerk(owned, 'ap_railgun')).toBe(true);
+    // Excluded from future rolls once absorbed into Mythic Fusion
+    const rolled = pickRandomPerks(owned, 30, () => 0.5);
+    expect(rolled).not.toContain('double_mark');
+    expect(rolled).not.toContain('ap_railgun');
+
+    // Candidate hint detects fusion partner!
+    expect(getFusionHintForCandidate(['iron_gloves'], 'adrenaline_reload')?.result).toBe('iron_champ');
+    const swapped = replacePerkAt(['jab' as any, 'hook' as any], 0, 'hawk_eye');
+    expect(swapped[0]).toBe('hawk_eye');
+
+    // 2. Combat test: Railgun Cannon (double_mark + ap_railgun) + Iron Gloves (turn-start shield)
+    const p1 = createPlayer(['railgun_cannon', 'iron_gloves']);
+    const e1 = createEnemy(ENEMIES[4]);
+    p1.pos = 2;
+    e1.pos = 4;
+    const resRail = resolveExchange(
+      p1,
+      e1,
+      ['jab', 'jab', 'cross'],
+      ['guard', 'guard', 'guard'],
+      ['railgun_cannon', 'iron_gloves'],
+      undefined,
+      () => 0.1,
+    );
+    expect(resRail.player.shield).toBeGreaterThanOrEqual(1); // Iron Gloves gave player persistent shield!
+    const railCross = resRail.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
+    expect(railCross?.bonusTags).toContain('레일건 캐논 +2!');
+    expect(railCross?.bonusTags).toContain('가드 관통!');
+    // 3 base + 6 double mark + 2 railgun cannon + 3 (3-HIT FINISHER) = 14 dmg piercing guard!
+    expect(railCross?.damage).toBe(14);
+
+    // 3. Combat test: Shield Eater (guard_crusher + infight_rush) absorbs enemy shield & refills full ammo!
+    const p2 = createPlayer(['shield_eater']);
+    p2.pos = 2;
+    p2.ammo = 1;
+    const spartan = createEnemy(ENEMIES[1]);
+    spartan.pos = 4; // B1 phalanx_march -> 3 (dist 1, shield = 2)
+    const resEater = resolveExchange(
+      p2,
+      spartan,
+      ['hook', 'backstep', 'backstep'],
+      ['phalanx_march', 'backstep', 'backstep'],
+      ['shield_eater'],
+      undefined,
+      () => 0.1,
+    );
+    const eaterHook = resEater.events.find((ev) => ev.actor === 'player' && ev.move === 'hook');
+    expect(eaterHook?.bonusTags).toContain('실드 흡수·풀탄!');
+    expect(eaterHook?.actorAmmoAfter).toBe(p2.maxAmmo);
+    expect(resEater.player.shield).toBe(2);
   });
 });

@@ -56,23 +56,47 @@ export type MoveId =
   | 'butterfly_sting';
 
 export type PerkId =
-  // Sniper Build
+  // Sniper Build (6)
   | 'double_mark'
   | 'quick_draw'
   | 'ap_railgun'
   | 'ricochet'
-  // Brawler Build
+  | 'hawk_eye'
+  | 'mag_recycle'
+  // Brawler Build (6)
   | 'dragons_breath'
   | 'hammer_hook'
   | 'guard_crusher'
   | 'infight_rush'
-  // Technician Build
+  | 'iron_gloves'
+  | 'break_storm'
+  // Technician Build (6)
   | 'counter_gloves'
   | 'phantom_backstep'
   | 'clinch_punish'
-  | 'drum_mag';
+  | 'drum_mag'
+  | 'bullet_time'
+  | 'trap_step'
+  // Combo Master Build (6)
+  | 'rhythm_engine'
+  | 'chaining_jab'
+  | 'crush_finish'
+  | 'overclock_trio'
+  | 'speed_demon'
+  | 'adrenaline_reload'
+  // Mythic Fusions (10)
+  | 'railgun_cannon'
+  | 'quick_ricochet'
+  | 'inferno_hammer'
+  | 'shield_eater'
+  | 'phantom_counter'
+  | 'reaper_pursuit'
+  | 'gunboxing_sonata'
+  | 'flash_breaker'
+  | 'deadeye_time'
+  | 'iron_champ';
 
-export type PerkBuild = 'sniper' | 'brawler' | 'tech';
+export type PerkBuild = 'sniper' | 'brawler' | 'tech' | 'combo' | 'mythic';
 
 export type GymSkillId = 'jab' | 'cross' | 'upper' | 'hook' | 'step_in' | 'backstep' | 'slip';
 
@@ -122,6 +146,8 @@ export interface PerkDef {
   tag: string;
   desc: string;
   accent: string;
+  isFusion?: boolean;
+  ingredients?: [PerkId, PerkId];
 }
 
 export interface FighterState {
@@ -150,6 +176,9 @@ export interface FighterState {
   enraged: boolean; // Magnum King Phase 2 (+1 all dmg)
   stepGuardActive?: boolean; // Step-in Gym Lv3: 1-hit -1 damage reduction
   backstepBonusUsed?: boolean; // Backstep Gym Lv3: once-per-turn +2 ammo reload
+  breakStormReady?: boolean; // Break Storm perk: next attack speed promoted to 3
+  trapStepReady?: boolean; // Trap Step perk: next attack +3 dmg after inducing whiff via step
+  phantomPriority?: boolean; // Phantom Counter fusion: next attack speed promoted to 4!
   lastHitMove: MoveId | null;
   lastMove: MoveId | null;
   spriteId: FighterSpriteId;

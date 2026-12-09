@@ -1151,6 +1151,133 @@ body {
   box-shadow: 0 0 0 1px var(--brass);
 }
 
+.perk-chip.mythic {
+  background: linear-gradient(135deg, #3b2a10 0%, #2a1738 100%);
+  color: #fde047;
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.45);
+}
+
+.perk-slot-counter {
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--muted);
+  padding: 2px 4px;
+  background: #120c14;
+  border: 1px solid #35283a;
+}
+
+.fusion-trigger-btn {
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 6px;
+  background: linear-gradient(180deg, #f5b82e 0%, #d97706 100%);
+  color: #09060a;
+  border: 1.5px solid #fef08a;
+  cursor: pointer;
+  animation: barragePulse 1.3s ease-in-out infinite;
+}
+
+.fusion-book-btn {
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 5px;
+  background: #1b1422;
+  color: #fde047;
+  border: 1px solid #46374b;
+  cursor: pointer;
+}
+
+.fusion-hint-choice {
+  border-color: #f5b82e !important;
+  box-shadow: 0 3px 0 var(--ink), inset 0 0 0 1px rgba(250, 204, 21, 0.4) !important;
+}
+
+.fusion-hint-pill {
+  margin-top: 4px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #fde047;
+  background: #2f2318;
+  border: 1px solid #854d0e;
+  padding: 2px 5px;
+  display: inline-block;
+}
+
+.swap-remove-choice {
+  border-color: #9f1239 !important;
+}
+
+.fusion-card {
+  background: #231829;
+  border: 2px solid #f5b82e;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fusion-recipe-line {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.fusion-do-btn {
+  padding: 6px;
+  font-size: 11px;
+}
+
+.fusion-book-title {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--brass);
+  border-bottom: 1px solid #35283a;
+  padding-bottom: 3px;
+}
+
+.fusion-book-row {
+  background: #140e16;
+  border: 1px solid #2e2234;
+  padding: 5px 7px;
+  font-size: 9.5px;
+}
+
+.fusion-book-row.partial {
+  border-color: #854d0e;
+  background: #1f1916;
+}
+
+.fusion-book-row.owned {
+  border-color: #166534;
+  background: #112218;
+}
+
+.fusion-book-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.fusion-ing-tags {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.fusion-ing-tags .has-ing {
+  color: #4ade80;
+  font-weight: 900;
+}
+
+.fusion-book-desc {
+  font-size: 9px;
+  color: #b7a9ba;
+  line-height: 1.3;
+}
+
 /* Arcade Modals */
 .modal-backdrop {
   position: absolute;

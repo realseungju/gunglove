@@ -1,3 +1,4 @@
+import { hasPerk } from './perks';
 import type { MoveDef, MoveId, PerkId } from './types';
 
 export const RING_MIN = 0;
@@ -640,15 +641,15 @@ export function getEffectiveMoveStats(moveId: MoveId, perks: PerkId[], isPlayer:
   let wallSlamBonus = 2;
 
   if (isPlayer) {
-    if (moveId === 'cross' && perks.includes('ap_railgun')) {
+    if (moveId === 'cross' && hasPerk(perks, 'ap_railgun')) {
       guardPierce = true;
       ignoreCornerRecoil = true;
     }
-    if (moveId === 'upper' && perks.includes('dragons_breath')) {
+    if (moveId === 'upper' && hasPerk(perks, 'dragons_breath')) {
       damage += 1;
       wallSlamBonus += 2;
     }
-    if (moveId === 'hook' && perks.includes('hammer_hook')) {
+    if (moveId === 'hook' && hasPerk(perks, 'hammer_hook')) {
       knockback = Math.max(knockback, 1);
     }
   }

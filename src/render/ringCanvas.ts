@@ -1,5 +1,6 @@
 import { sfx } from '../audio/sfx';
 import { RING_TILES } from '../game/moves';
+import { hasPerk as hasPerkEffect } from '../game/perks';
 import type { BeatEvent, FighterState, MoveId, PerkId, Side } from '../game/types';
 import {
   drawFighterSprite,
@@ -380,8 +381,8 @@ export class RingCanvas {
     const dir = isPlayer ? 1 : -1;
 
     if (move === 'cross') {
-      const hasRail = isPlayer && this.playerPerks.includes('ap_railgun');
-      const hasQuickDraw = isPlayer && targetMarked && this.playerPerks.includes('quick_draw');
+      const hasRail = isPlayer && hasPerkEffect(this.playerPerks, 'ap_railgun');
+      const hasQuickDraw = isPlayer && targetMarked && hasPerkEffect(this.playerPerks, 'quick_draw');
       this.laser = {
         x1: ax + dir * 20,
         y1: chestY,
@@ -409,10 +410,10 @@ export class RingCanvas {
       }
     } else if (move === 'upper') {
       this.spawnDust(ax, this.floorY(), -dir, 6);
-      if (isPlayer && this.playerPerks.includes('dragons_breath')) {
+      if (isPlayer && hasPerkEffect(this.playerPerks, 'dragons_breath')) {
         this.spawnParticles(ax + dir * 10, chestY + 6, dir, 6, '#f97316', 'spark');
       }
-    } else if (move === 'hook' && isPlayer && this.playerPerks.includes('hammer_hook')) {
+    } else if (move === 'hook' && isPlayer && hasPerkEffect(this.playerPerks, 'hammer_hook')) {
       // Gravity charge ring around gauntlet before Hammer Hook!
       this.spawnRing(ax + dir * 14, chestY - 2, 26, '#a78bfa');
     }
@@ -430,7 +431,7 @@ export class RingCanvas {
       this.playerPerks = [...options.playerPerks];
     }
     const perks = this.playerPerks;
-    const hasPerk = (p: PerkId) => actorIsPlayer && perks.includes(p);
+    const hasPerk = (p: PerkId) => actorIsPlayer && hasPerkEffect(perks, p);
 
     const prevActorX = this.tileCenterX(ev.actorPosBefore);
     const prevTargetX = this.tileCenterX(ev.targetPosBefore);
@@ -922,6 +923,23 @@ export class RingCanvas {
       this.spawnPopup(actorX, chestY - 46, '3-HIT FINISHER! +1탄', '#fde047', 1.2);
     } else if (is2Hit) {
       this.spawnPopup(actorX, chestY - 44, '2-HIT COMBO!', '#38bdf8', 1.05);
+    }
+
+    // Mythic Fusion golden starburst accents!
+    const mythicTag = ev.bonusTags.find(
+      (t) =>
+        t.includes('레일건 캐논') ||
+        t.includes('실드 흡수') ||
+        t.includes('아이언챔프') ||
+        t.includes('소나타') ||
+        t.includes('플래시') ||
+        t.includes('데드아이') ||
+        t.includes('사신의 추격'),
+    );
+    if (mythicTag) {
+      this.spawnRing(targetX, chestY, 58, '#fde047');
+      this.spawnParticles(targetX, chestY, dir, 14, '#fde047', 'spark');
+      this.spawnPopup(targetX, chestY - 72, `✨ ${mythicTag}`, '#fde047', 1.18);
     }
 
     if (ev.type === 'wall_slam') {
@@ -2485,6 +2503,9 @@ export class RingCanvas {
         playerScaleX,
       );
       if (this.playerState.markStacks > 0) this.drawCrosshair(ctx, px, py - 34, this.playerState.markStacks);
+      if (this.playerState.shield > 0) {
+        this.drawPersistentShieldAura(ctx, px + 22, py - 36, this.playerState.shield, false, false);
+      }
       if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'player') {
         const starX = this.koChoreo.dizzyStanding ? px - 12 : px - 28;
         const starY = this.koChoreo.dizzyStanding ? py - 74 : fy - 18;
@@ -2541,7 +2562,7 @@ export class RingCanvas {
       );
       if (this.enemyState.markStacks > 0) this.drawCrosshair(ctx, ex, ey - 34, this.enemyState.markStacks);
       if (this.enemyState.shield > 0) {
-        this.drawPersistentShieldAura(ctx, ex - 22, ey - 36, this.enemyState.shield, this.enemyState.shieldReflect);
+        this.drawPersistentShieldAura(ctx, ex - 22, ey - 36, this.enemyState.shield, this.enemyState.shieldReflect, true);
       }
       if (this.koChoreo?.dizzyActive && this.koChoreo.victim === 'enemy') {
         const starX = this.koChoreo.dizzyStanding ? ex + 12 : ex + 28;
@@ -2854,23 +2875,29 @@ export class RingCanvas {
     y: number,
     stacks: number,
     reflect: boolean,
+    facingLeft = true,
   ): void {
     const pulse = 0.65 + 0.25 * Math.sin(this.time * 6.5);
     const baseColor = reflect ? '#facc15' : '#38bdf8';
     const coreColor = reflect ? '#fef08a' : '#bae6fd';
+    const arcStart = facingLeft ? Math.PI * 0.68 : -Math.PI * 0.32;
+    const arcEnd = facingLeft ? Math.PI * 1.32 : Math.PI * 0.32;
+    const cx = facingLeft ? x + 8 : x - 8;
+    const cxOuter = facingLeft ? x + 4 : x - 4;
+    const pipX = facingLeft ? x - 19 : x + 13;
     ctx.save();
     ctx.globalAlpha = pulse;
     ctx.strokeStyle = baseColor;
     ctx.lineWidth = stacks >= 2 ? 3.5 : 2.5;
     ctx.beginPath();
-    ctx.arc(x + 8, y, 24, Math.PI * 0.68, Math.PI * 1.32);
+    ctx.arc(cx, y, 24, arcStart, arcEnd);
     ctx.stroke();
 
     if (stacks >= 2) {
       ctx.strokeStyle = coreColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(x + 4, y, 27, Math.PI * 0.72, Math.PI * 1.28);
+      ctx.arc(cxOuter, y, 27, arcStart + 0.04, arcEnd - 0.04);
       ctx.stroke();
     }
 
@@ -2879,9 +2906,9 @@ export class RingCanvas {
     for (let i = 0; i < stacks; i++) {
       const py = y - (stacks - 1) * 5 + i * 10;
       ctx.fillStyle = '#09060a';
-      ctx.fillRect(Math.round(x - 19), Math.round(py - 3), 6, 6);
+      ctx.fillRect(Math.round(pipX), Math.round(py - 3), 6, 6);
       ctx.fillStyle = coreColor;
-      ctx.fillRect(Math.round(x - 18), Math.round(py - 2), 4, 4);
+      ctx.fillRect(Math.round(pipX + 1), Math.round(py - 2), 4, 4);
     }
     ctx.restore();
   }

@@ -12,7 +12,14 @@ import {
 } from './engine';
 import { createZeroGymLevels } from './meta';
 import { MOVES } from './moves';
-import { pickRandomPerks } from './perks';
+import {
+  fusePerks,
+  getAvailableFusions,
+  getFusionHintForCandidate,
+  hasPerk,
+  MAX_PERK_SLOTS,
+  pickRandomPerks,
+} from './perks';
 import type { FighterState, GymLevels, LeagueId, MoveId, PerkId, PlannedBeat } from './types';
 
 export type BotStrategy = 'cross_slip_cheese' | 'jab_combo' | 'infighter' | 'smart_reader';
@@ -292,7 +299,7 @@ export function simulateStrategy(
       const arch = roster[r];
       let enemy = createEnemy(arch);
       if (r > 0) {
-        const nextMaxAmmo = perks.includes('drum_mag') ? 6 : 4;
+        const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
         // Cornerman logic: heal +8 if below 70% HP, else tune maxHp +3 & heal +3
         const needHeal = player.hp < player.maxHp * 0.7;
         const nextMaxHp = needHeal ? player.maxHp : player.maxHp + 3;
@@ -346,7 +353,24 @@ export function simulateStrategy(
           clears++;
         } else {
           const choices = pickRandomPerks(perks, 3, rng);
-          if (choices.length > 0) perks.push(choices[0]);
+          if (choices.length > 0) {
+            // Prefer a choice that completes a Mythic Fusion!
+            const fusionPick = choices.find((c) => getFusionHintForCandidate(perks, c) !== null);
+            const chosenPerk = fusionPick ?? choices[0];
+            if (perks.length < MAX_PERK_SLOTS) {
+              perks.push(chosenPerk);
+            } else if (fusionPick) {
+              // Replace a non-ingredient slot when full
+              const recipe = getFusionHintForCandidate(perks, fusionPick)!;
+              const swapIdx = perks.findIndex((id) => !recipe.ingredients.includes(id));
+              if (swapIdx >= 0) perks[swapIdx] = fusionPick;
+            }
+            const ready = getAvailableFusions(perks);
+            if (ready.length > 0) {
+              const fused = fusePerks(perks, ready[0].result);
+              perks.splice(0, perks.length, ...fused);
+            }
+          }
         }
       } else {
         break;

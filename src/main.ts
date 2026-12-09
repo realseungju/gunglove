@@ -44,7 +44,17 @@ import {
   PLAYER_FOOTWORK_MOVES,
   speedLabel,
 } from './game/moves';
-import { PERKS, pickRandomPerks } from './game/perks';
+import {
+  FUSION_RECIPES,
+  fusePerks,
+  getAvailableFusions,
+  getFusionHintForCandidate,
+  hasPerk,
+  MAX_PERK_SLOTS,
+  PERKS,
+  pickRandomPerks,
+  replacePerkAt,
+} from './game/perks';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -102,6 +112,8 @@ interface GameSession {
   logLine: string;
   showHelp: boolean;
   showGym: boolean;
+  showFusion: boolean;
+  pendingSwapPerk: PerkId | null;
   lastClearReward: { earned: number; isFirstClear: boolean } | null;
   reviveUsedThisRun: boolean;
   perkRerolledThisRound: boolean;
@@ -224,6 +236,8 @@ class GungloveApp {
       logLine: shortRoundTip(enemyArch),
       showHelp: false,
       showGym: false,
+      showFusion: false,
+      pendingSwapPerk: null,
       lastClearReward: null,
       reviveUsedThisRun: false,
       perkRerolledThisRound: false,
@@ -341,7 +355,7 @@ class GungloveApp {
     };
 
     window.addEventListener('keydown', (e) => {
-      if (this.state.showHelp || this.state.showGym) return;
+      if (this.state.showHelp || this.state.showGym || this.state.showFusion) return;
       if (this.state.mode === 'ko_replay' && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         void this.finishKoReplay();
@@ -933,9 +947,8 @@ class GungloveApp {
     void this.runHighlightReel(0, true);
   }
 
-  private choosePerk(perkId: PerkId): void {
-    sfx.playClick();
-    this.state.perks.push(perkId);
+  private advanceRoundWithPerks(extraSkipHeal = 0): void {
+    this.state.pendingSwapPerk = null;
     this.state.roundIndex += 1;
     this.state.turnNumber = 1;
     this.state.roundHighlights = [];
@@ -943,10 +956,10 @@ class GungloveApp {
     this.state.inspectedPerk = null;
 
     const arch = this.getCurrentEnemies()[this.state.roundIndex];
-    const nextMaxAmmo = this.state.perks.includes('drum_mag') ? 6 : 4;
+    const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
     const prevMaxHp = this.state.player.maxHp;
     const nextMaxHp = this.state.cornerChoice === 'tune' ? prevMaxHp + 3 : prevMaxHp;
-    const healAmount = this.state.cornerChoice === 'tune' ? 3 : 8;
+    const healAmount = (this.state.cornerChoice === 'tune' ? 3 : 8) + extraSkipHeal;
 
     this.state.player = {
       ...createPlayer(this.state.perks),
@@ -971,6 +984,47 @@ class GungloveApp {
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
     sfx.playRoundBell();
+    this.renderUI();
+  }
+
+  private choosePerk(perkId: PerkId): void {
+    sfx.playClick();
+    if (this.state.perks.length >= MAX_PERK_SLOTS) {
+      this.state.pendingSwapPerk = perkId;
+      this.renderModal();
+      return;
+    }
+    this.state.perks.push(perkId);
+    this.advanceRoundWithPerks(0);
+  }
+
+  private confirmSwapPerk(replaceIdx: number): void {
+    if (!this.state.pendingSwapPerk) return;
+    sfx.playClick();
+    this.state.perks = replacePerkAt(this.state.perks, replaceIdx, this.state.pendingSwapPerk);
+    this.advanceRoundWithPerks(0);
+  }
+
+  private skipPerkForHeal(): void {
+    sfx.playClick();
+    this.advanceRoundWithPerks(4);
+  }
+
+  private applyFusion(fusionId: PerkId): void {
+    const next = fusePerks(this.state.perks, fusionId);
+    if (next === this.state.perks) return;
+    sfx.unlock();
+    sfx.playRoundBell();
+    this.state.perks = next;
+    this.state.inspectedPerk = null;
+    this.state.pendingSwapPerk = null;
+    const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
+    this.state.player.maxAmmo = nextMaxAmmo;
+    this.state.player.ammo = Math.min(nextMaxAmmo, this.state.player.ammo);
+    this.state.logLine = `✨ 신화 결합 완성! [${PERKS[fusionId].name}] (빈 슬롯 1칸 확보!)`;
+    if (getAvailableFusions(this.state.perks).length === 0 && this.state.mode === 'perk') {
+      this.state.showFusion = false;
+    }
     this.renderUI();
   }
 
@@ -1018,7 +1072,7 @@ class GungloveApp {
 
     if (carryOverPerks) {
       const perks = [...this.state.perks];
-      const nextMaxAmmo = perks.includes('drum_mag') ? 6 : 4;
+      const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
       const arch = LEAGUES[leagueId].enemies[0];
       const player = {
         ...createPlayer(perks),
@@ -1466,7 +1520,7 @@ class GungloveApp {
       const getPlannedSpeed = (moveId: MoveId, prevMove: MoveId | null, targetMarked: boolean): { speed: number; boosted: boolean } => {
         const base = MOVES[moveId].speed;
         if ((moveId === 'upper' || moveId === 'hook') && prevMove === 'jab') return { speed: 3, boosted: true };
-        if (moveId === 'cross' && targetMarked && s.perks.includes('quick_draw')) {
+        if (moveId === 'cross' && targetMarked && hasPerk(s.perks, 'quick_draw')) {
           return { speed: 3, boosted: true };
         }
         return { speed: base, boosted: false };
@@ -1537,6 +1591,7 @@ class GungloveApp {
           hadStepInSetup: prevQueued === 'step_in',
           hadBackstepSetup: prevQueued === 'backstep',
           comboChain: plannedAttackStreak,
+          playerPerks: s.perks,
           gymLevels: effGym,
         });
         const accPct = Math.round(accPreview.chance * 100);
@@ -1596,7 +1651,7 @@ class GungloveApp {
             ? '회피'
             : moveId === 'step_in'
               ? '앞1칸'
-              : s.perks.includes('phantom_backstep')
+              : hasPerk(s.perks, 'phantom_backstep')
                 ? '뒤1·잔상'
                 : '뒤1칸';
         const backstepBonusNow =
@@ -1621,14 +1676,23 @@ class GungloveApp {
         `;
       };
 
+      const availFusions = getAvailableFusions(s.perks);
       const ownedHtml =
         s.perks.length > 0
-          ? `<div class="owned-perks">${s.perks
-              .map(
-                (id) =>
-                  `<button type="button" class="perk-chip ${s.inspectedPerk === id ? 'active' : ''}" data-owned-perk="${id}" style="border-color:${PERKS[id].accent}">${PERKS[id].name}</button>`,
-              )
-              .join('')}</div>`
+          ? `<div class="owned-perks">
+              <span class="perk-slot-counter">${s.perks.length}/${MAX_PERK_SLOTS}</span>
+              ${s.perks
+                .map(
+                  (id) =>
+                    `<button type="button" class="perk-chip ${PERKS[id].isFusion ? 'mythic' : ''} ${s.inspectedPerk === id ? 'active' : ''}" data-owned-perk="${id}" style="border-color:${PERKS[id].accent}">${PERKS[id].name}</button>`,
+                )
+                .join('')}
+              ${
+                availFusions.length > 0
+                  ? `<button type="button" class="fusion-trigger-btn" id="btn-open-fusion">✨ 결합 (${availFusions.length})</button>`
+                  : `<button type="button" class="fusion-book-btn" id="btn-open-fusion" title="신화 결합 도감">✨도감</button>`
+              }
+            </div>`
           : '';
 
       plannerEl.innerHTML = `
@@ -1658,6 +1722,12 @@ class GungloveApp {
 
       plannerEl.querySelectorAll<HTMLButtonElement>('[data-owned-perk]').forEach((btn) => {
         btn.addEventListener('click', () => this.toggleInspectPerk(btn.dataset.ownedPerk as PerkId));
+      });
+      plannerEl.querySelector('#btn-open-fusion')?.addEventListener('click', () => {
+        sfx.unlock();
+        sfx.playClick();
+        this.state.showFusion = true;
+        this.renderUI();
       });
 
       plannerEl.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((btn) => {
@@ -1708,6 +1778,69 @@ class GungloveApp {
     const slot = this.root.querySelector('#modal-slot');
     if (!slot) return;
     const s = this.state;
+
+    if (s.showFusion) {
+      const avail = getAvailableFusions(s.perks);
+      const readyHtml =
+        avail.length > 0
+          ? avail
+              .map((r) => {
+                const res = PERKS[r.result];
+                const a = PERKS[r.ingredients[0]];
+                const b = PERKS[r.ingredients[1]];
+                return `
+                  <div class="fusion-card ready">
+                    <div class="fusion-recipe-line">${a.name} + ${b.name} → <strong style="color:#fde047">${res.name}</strong></div>
+                    <div class="perk-choice-desc">${res.desc}</div>
+                    <button type="button" class="fight-btn fusion-do-btn" data-fuse="${r.result}">✨ 지금 결합! (2슬롯 → 1슬롯 압축)</button>
+                  </div>
+                `;
+              })
+              .join('')
+          : `<p class="modal-sub">현재 보유 특전(${s.perks.length}/${MAX_PERK_SLOTS})으로 바로 결합할 수 있는 레시피가 없습니다.<br/>아래 도감에서 재료를 모아 보세요!</p>`;
+
+      const bookHtml = FUSION_RECIPES.map((r) => {
+        const res = PERKS[r.result];
+        const [idA, idB] = r.ingredients;
+        const hasA = s.perks.includes(idA);
+        const hasB = s.perks.includes(idB);
+        const ownedRes = s.perks.includes(r.result);
+        return `
+          <div class="fusion-book-row ${ownedRes ? 'owned' : hasA || hasB ? 'partial' : ''}">
+            <div class="fusion-book-head">
+              <span style="color:${ownedRes ? '#4ade80' : '#fde047'};font-weight:900">${res.name}${ownedRes ? ' (보유)' : ''}</span>
+              <span class="fusion-ing-tags">
+                <span class="${hasA ? 'has-ing' : ''}">${PERKS[idA].name}</span> +
+                <span class="${hasB ? 'has-ing' : ''}">${PERKS[idB].name}</span>
+              </span>
+            </div>
+            <div class="fusion-book-desc">${res.desc}</div>
+          </div>
+        `;
+      }).join('');
+
+      slot.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal-card gym-modal">
+            <h2 class="modal-title">✨ 신화 스킬 결합 (FUSION)</h2>
+            <p class="modal-sub">재료 특전 2개를 1개의 신화 특전으로 합체! 두 효과를 계승하고 빈 슬롯 1칸이 열립니다.</p>
+            ${readyHtml}
+            <div class="fusion-book-title">신화 결합 도감 (10종)</div>
+            <div class="gym-list">${bookHtml}</div>
+            <button class="primary-btn" id="btn-close-fusion">닫기</button>
+          </div>
+        </div>
+      `;
+      slot.querySelectorAll<HTMLButtonElement>('[data-fuse]').forEach((btn) => {
+        btn.addEventListener('click', () => this.applyFusion(btn.dataset.fuse as PerkId));
+      });
+      slot.querySelector('#btn-close-fusion')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.state.showFusion = false;
+        this.renderUI();
+      });
+      return;
+    }
 
     if (s.showGym) {
       const spent = getTotalSpentPoints(this.meta.upgrades);
@@ -1823,26 +1956,74 @@ class GungloveApp {
     }
 
     if (s.mode === 'perk') {
+      const availFusions = getAvailableFusions(s.perks);
+      if (s.pendingSwapPerk) {
+        const incoming = PERKS[s.pendingSwapPerk];
+        const ownedButtons = s.perks
+          .map((id, idx) => {
+            const p = PERKS[id];
+            return `
+              <button class="perk-choice swap-remove-choice" data-swap-idx="${idx}">
+                <div class="perk-choice-top">
+                  <span class="perk-choice-name" style="color:${p.accent}">${p.name}</span>
+                  <span class="perk-choice-tag" style="color:#fb7185">제거 후 교체</span>
+                </div>
+                <div class="perk-choice-desc">${p.desc}</div>
+              </button>
+            `;
+          })
+          .join('');
+        slot.innerHTML = `
+          <div class="modal-backdrop">
+            <div class="modal-card">
+              <h2 class="modal-title">보유 특전 가득 참 (${MAX_PERK_SLOTS}/${MAX_PERK_SLOTS})</h2>
+              <p class="modal-sub">새 특전을 장착하려면 기존 특전 1개를 제거하세요!</p>
+              <div class="fusion-card ready">
+                <div class="perk-choice-top">
+                  <span class="perk-choice-name" style="color:${incoming.accent}">NEW · ${incoming.name}</span>
+                  <span class="perk-choice-tag" style="color:${incoming.accent}">${incoming.tag}</span>
+                </div>
+                <div class="perk-choice-desc">${incoming.desc}</div>
+              </div>
+              ${ownedButtons}
+              <button class="primary-btn" id="btn-cancel-swap">← 다른 특전 고르기</button>
+            </div>
+          </div>
+        `;
+        slot.querySelectorAll<HTMLButtonElement>('[data-swap-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => this.confirmSwapPerk(Number(btn.dataset.swapIdx)));
+        });
+        slot.querySelector('#btn-cancel-swap')?.addEventListener('click', () => {
+          sfx.playClick();
+          this.state.pendingSwapPerk = null;
+          this.renderModal();
+        });
+        return;
+      }
+
       const choicesHtml = s.perkChoices
         .map((id) => {
           const p = PERKS[id];
+          const fHint = getFusionHintForCandidate(s.perks, id);
           return `
-            <button class="perk-choice" data-perk="${id}">
+            <button class="perk-choice ${fHint ? 'fusion-hint-choice' : ''}" data-perk="${id}">
               <div class="perk-choice-top">
                 <span class="perk-choice-name" style="color:${p.accent}">${p.name}</span>
                 <span class="perk-choice-tag" style="color:${p.accent}">${p.tag}</span>
               </div>
               <div class="perk-choice-desc">${p.desc}</div>
+              ${fHint ? `<div class="fusion-hint-pill">✨ 보유 특전과 결합 가능 → ${PERKS[fHint.result].name}</div>` : ''}
             </button>
           `;
         })
         .join('');
 
+      const isFull = s.perks.length >= MAX_PERK_SLOTS;
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
             <h2 class="modal-title">ROUND ${s.roundIndex + 1} K.O. 승리!</h2>
-            <p class="modal-sub">1. 코너맨 정비를 고른 뒤, 2. 탄종 개조를 선택하세요</p>
+            <p class="modal-sub">1. 코너맨 정비 → 2. 특전 선택 (보유 ${s.perks.length}/${MAX_PERK_SLOTS}${isFull ? ' · 선택 시 기존 1개 교체' : ''})</p>
             <div class="cornerman-row">
               <button class="corner-opt ${s.cornerChoice === 'heal' ? 'selected' : ''}" id="corner-heal">
                 응급 처치<br/><strong>HP +8 회복</strong>
@@ -1851,7 +2032,17 @@ class GungloveApp {
                 글러브 튜닝<br/><strong>최대 HP +3 · 회복 +3</strong>
               </button>
             </div>
+            ${
+              availFusions.length > 0
+                ? `<button class="fight-btn" id="btn-reward-fusion">✨ 지금 스킬 결합하기! (${availFusions.length}종 가능 · 슬롯 1칸 확보)</button>`
+                : ''
+            }
             ${choicesHtml}
+            ${
+              isFull
+                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지 (스킵 · HP +4 추가 회복)</button>`
+                : ''
+            }
             ${
               !s.perkRerolledThisRound
                 ? `<button class="reward-btn" id="btn-reroll">광고 보고 탄종 리롤 (${adService.isNative ? 'AdMob' : '웹 테스트'})</button>`
@@ -1870,6 +2061,12 @@ class GungloveApp {
         this.state.cornerChoice = 'tune';
         this.renderModal();
       });
+      slot.querySelector('#btn-reward-fusion')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.state.showFusion = true;
+        this.renderUI();
+      });
+      slot.querySelector('#btn-skip-perk')?.addEventListener('click', () => this.skipPerkForHeal());
       slot.querySelectorAll<HTMLButtonElement>('[data-perk]').forEach((btn) => {
         btn.addEventListener('click', () => this.choosePerk(btn.dataset.perk as PerkId));
       });

@@ -1,5 +1,6 @@
 import { createZeroGymLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
+import { hasPerk } from './perks';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -13,7 +14,7 @@ import type {
 } from './types';
 
 export function createPlayer(perks: PerkId[] = []): FighterState {
-  const maxAmmo = perks.includes('drum_mag') ? 6 : 4;
+  const maxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
   return {
     side: 'player',
     name: '키드 볼트',
@@ -183,6 +184,10 @@ function getEffectiveSpeed(
   playerPerks: PerkId[],
 ): number {
   const base = MOVES[moveId].speed;
+  if (actor.side === 'player' && MOVES[moveId].kind === 'attack') {
+    if (actor.phantomPriority) return 4;
+    if (actor.breakStormReady) return Math.max(base, 3);
+  }
   if ((moveId === 'upper' || moveId === 'hook') && actor.lastHitMove === 'jab') {
     return 3;
   }
@@ -190,7 +195,7 @@ function getEffectiveSpeed(
     actor.side === 'player' &&
     moveId === 'cross' &&
     target.markStacks > 0 &&
-    playerPerks.includes('quick_draw')
+    hasPerk(playerPerks, 'quick_draw')
   ) {
     return 3;
   }
@@ -212,8 +217,9 @@ export function getSlipSuccessChance(
   if (slipUsesThisTurn >= 2) {
     chance -= slipLv >= 3 ? 0.1 : 0.2;
   }
-  if (defenderIsPlayer && defenderPerks.includes('counter_gloves')) chance += 0.08;
-  return Math.max(0.35, Math.min(0.96, Math.round(chance * 100) / 100));
+  if (defenderIsPlayer && hasPerk(defenderPerks, 'counter_gloves')) chance += 0.08;
+  if (defenderIsPlayer && hasPerk(defenderPerks, 'bullet_time')) chance += 0.1;
+  return Math.max(0.35, Math.min(0.98, Math.round(chance * 100) / 100));
 }
 
 function getUpperFarTaunt(spriteId: FighterState['spriteId']): string {
@@ -257,11 +263,22 @@ export function resolveExchange(
   const enemy = cloneFighter(initialEnemy);
   player.stepGuardActive = false;
   player.backstepBonusUsed = false;
+  player.breakStormReady = false;
+  player.trapStepReady = false;
+  player.phantomPriority = false;
+  if (hasPerk(playerPerks, 'iron_gloves')) {
+    player.shield = Math.min(2, player.shield + 1);
+  }
+  const hasOverclockTrio =
+    hasPerk(playerPerks, 'overclock_trio') &&
+    playerPlan.length === 3 &&
+    new Set(playerPlan).size === 3;
   const events: BeatEvent[] = [];
   let winner: Side | null = null;
 
   const beatCount = Math.min(playerPlan.length, enemyPlan.length);
   let prevBeatPlayerBackstep = false;
+  let prevBeatPlayerStepped = false;
   let playerSlipUses = 0;
   let enemySlipUses = 0;
   let playerComboHits = 0;
@@ -270,6 +287,7 @@ export function resolveExchange(
     if (winner) break;
 
     let playerBacksteppedMoved = false;
+    let playerSteppedMoved = false;
     const beatHitReceived: Record<Side, boolean> = { player: false, enemy: false };
 
     // Reset per-beat active flags (NOTE: iaidoCharge & adaptedMoves & enraged persist!)
@@ -306,6 +324,7 @@ export function resolveExchange(
             { actor: player, target: enemy, move: pMove },
           ];
 
+    const beatFirstActor: Side = order[0].actor.side;
     for (const step of order) {
       if (winner) break;
       const { actor, target, move } = step;
@@ -639,6 +658,10 @@ export function resolveExchange(
         if (stats.recoilAfter > 0) shiftFighter(actor, target, -stats.recoilAfter);
         if (isPlayer && move === 'backstep' && actor.pos < actorPosBefore) {
           playerBacksteppedMoved = true;
+          playerSteppedMoved = true;
+        }
+        if (isPlayer && move === 'step_in' && actor.pos > actorPosBefore) {
+          playerSteppedMoved = true;
         }
         let extraBackstepAmmo = false;
         if (isPlayer && move === 'backstep' && effectiveGym.backstep >= 3 && !actor.backstepBonusUsed) {
@@ -740,12 +763,26 @@ export function resolveExchange(
         if (
           !isPlayer &&
           target.side === 'player' &&
-          playerPerks.includes('phantom_backstep') &&
+          hasPerk(playerPerks, 'phantom_backstep') &&
           (playerPlan[beatIndex] === 'backstep' || prevBeatPlayerBackstep)
         ) {
           target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
           target.counterReady = true;
           whiffTags.push('잔상 +2탄·카운터!');
+          if (hasPerk(playerPerks, 'phantom_counter')) {
+            target.phantomPriority = true;
+            whiffTags.push('팬텀 최우선!');
+          }
+        }
+        // Perk: Trap Step — inducing whiff via step_in/backstep grants +3 dmg on next player attack!
+        if (
+          !isPlayer &&
+          target.side === 'player' &&
+          hasPerk(playerPerks, 'trap_step') &&
+          (playerSteppedMoved || prevBeatPlayerStepped)
+        ) {
+          target.trapStepReady = true;
+          whiffTags.push('트랩 스텝 +3!');
         }
 
         events.push({
@@ -775,7 +812,7 @@ export function resolveExchange(
         !isPlayer &&
         !stats.unslippable &&
         target.side === 'player' &&
-        playerPerks.includes('phantom_backstep') &&
+        hasPerk(playerPerks, 'phantom_backstep') &&
         playerBacksteppedMoved &&
         dist === effectiveMaxRange
       ) {
@@ -785,6 +822,12 @@ export function resolveExchange(
         actor.lastMove = move;
         target.counterReady = true;
         target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
+        const phantomTags = ['잔상 회피 +2탄!', '카운터 장전'];
+        if (hasPerk(playerPerks, 'phantom_counter')) {
+          target.hp = Math.min(target.maxHp, target.hp + 2);
+          target.phantomPriority = true;
+          phantomTags.push('HP +2', '팬텀 최우선!');
+        }
 
         events.push({
           beatIndex,
@@ -793,7 +836,7 @@ export function resolveExchange(
           move,
           type: 'attack_dodged',
           damage: 0,
-          bonusTags: ['잔상 회피 +2탄!', '카운터 장전'],
+          bonusTags: phantomTags,
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -911,7 +954,7 @@ export function resolveExchange(
             target.ammo = Math.min(target.maxAmmo, target.ammo + 2);
 
             const dodgeTags = ['SLIP +2탄!', '카운터 장전'];
-            if (target.side === 'player' && playerPerks.includes('counter_gloves')) {
+            if (target.side === 'player' && hasPerk(playerPerks, 'counter_gloves')) {
               target.hp = Math.min(target.maxHp, target.hp + 2);
               dodgeTags.push('HP +2');
             }
@@ -1012,6 +1055,7 @@ export function resolveExchange(
           hadStepInSetup,
           hadBackstepSetup,
           comboChain: playerComboHits,
+          playerPerks,
           gymLevels: effectiveGym,
         });
         if (acc.chance < 1 && rng() >= acc.chance) {
@@ -1116,13 +1160,30 @@ export function resolveExchange(
         bonusTags.push('각성 +1');
       }
 
-      // Synergy 1: 1-2 Snipe (Jab markStacks -> Cross: +3 per stack!)
-      if (move === 'cross' && target.markStacks > 0) {
-        const snipeBonus = target.markStacks * 3;
+      // Consume one-shot priority boosts when player lands a hit
+      if (isPlayer) {
+        actor.breakStormReady = false;
+        actor.phantomPriority = false;
+      }
+
+      // Synergy 1: 1-2 Snipe (Jab markStacks -> Cross: +3 per stack! Deadeye Time also triggers on Counter!)
+      const triggerDeadeyeSnipe =
+        isPlayer && move === 'cross' && target.markStacks === 0 && wasCounter && hasPerk(playerPerks, 'deadeye_time');
+      if (move === 'cross' && (target.markStacks > 0 || triggerDeadeyeSnipe)) {
+        const stacksUsed = Math.max(1, target.markStacks);
+        const snipeBonus = stacksUsed * 3;
         damage += snipeBonus;
         knockback = Math.max(knockback, 1);
-        target.markStacks = 0;
-        bonusTags.push(`원-투 스나이프 +${snipeBonus}`);
+        target.markStacks = isPlayer && hasPerk(playerPerks, 'quick_ricochet') ? 1 : 0;
+        bonusTags.push(triggerDeadeyeSnipe ? '데드아이 원-투 +3!' : `원-투 스나이프 +${snipeBonus}`);
+        if (isPlayer && stacksUsed >= 2 && hasPerk(playerPerks, 'railgun_cannon')) {
+          damage += 2;
+          bonusTags.push('레일건 캐논 +2!');
+        }
+        if (isPlayer && hasPerk(playerPerks, 'mag_recycle')) {
+          actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+          bonusTags.push('리사이클 +1탄');
+        }
       }
 
       // Synergy 2: Setup Shotgun (Jab -> Uppercut)
@@ -1135,26 +1196,84 @@ export function resolveExchange(
       if (isPlayer && move === 'hook' && hadJabSetup) {
         actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
         bonusTags.push('인파이트 연타 (+1탄)');
+        if (hasPerk(playerPerks, 'chaining_jab')) {
+          target.exposed = true;
+          bonusTags.push('체이닝 빈틈!');
+        }
+        if (hasPerk(playerPerks, 'flash_breaker')) {
+          damage += 2;
+          if (target.ammo > 0) target.ammo = Math.max(0, target.ammo - 1);
+          bonusTags.push('플래시 +2·-1탄!');
+        }
       }
 
       // Synergy 2c: Body-Head Break (Hook -> Uppercut: +2 dmg & guard pierce!)
+      let bodyHeadExtraWall = 0;
       if (isPlayer && move === 'upper' && hadHookSetup) {
         damage += 2;
         pierceGuard = true;
         bonusTags.push('바디-헤드 (+2·관통)');
+        if (hasPerk(playerPerks, 'crush_finish')) {
+          knockback = Math.max(knockback, 2);
+          bodyHeadExtraWall += 2;
+          bonusTags.push('크러시 넉백2!');
+        }
+        if (hasPerk(playerPerks, 'inferno_hammer')) {
+          bodyHeadExtraWall += 2;
+        }
       }
 
-      // Boxing Combo Chain (Player consecutive hits in a turn: 2-HIT +1, 3-HIT FINISHER +3 & pierce & +1 ammo!)
+      // Boxing Combo Chain (Player consecutive hits in a turn: 2-HIT +1/+2, 3-HIT FINISHER +3/+5/+6 & pierce & +1/+2 ammo!)
       if (isPlayer) {
         playerComboHits += 1;
         if (playerComboHits === 2) {
-          damage += 1;
-          bonusTags.push('2-HIT COMBO (+1)');
+          const hit2Bonus = hasPerk(playerPerks, 'rhythm_engine') ? 2 : 1;
+          damage += hit2Bonus;
+          bonusTags.push(`2-HIT COMBO (+${hit2Bonus})`);
         } else if (playerComboHits >= 3) {
-          damage += 3;
+          const hit3Bonus = hasPerk(playerPerks, 'gunboxing_sonata')
+            ? 6
+            : hasPerk(playerPerks, 'rhythm_engine')
+              ? 5
+              : 3;
+          damage += hit3Bonus;
           pierceGuard = true;
           actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
-          bonusTags.push('3-HIT FINISHER!! (+3·+1탄)');
+          bonusTags.push(`3-HIT FINISHER!! (+${hit3Bonus}·+1탄)`);
+          if (hasPerk(playerPerks, 'adrenaline_reload')) {
+            const healAmt = hasPerk(playerPerks, 'iron_champ') ? 3 : 2;
+            actor.hp = Math.min(actor.maxHp, actor.hp + healAmt);
+            actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+            if (hasPerk(playerPerks, 'iron_champ')) {
+              actor.shield = Math.min(3, actor.shield + 2);
+              bonusTags.push('아이언챔프 HP+3·실드+2!');
+            } else {
+              bonusTags.push('아드레날린 HP+2·+1탄');
+            }
+          }
+        }
+      }
+
+      // New Base & Fusion Perks: Hawk Eye, Speed Demon, Trap Step, Overclock Trio
+      if (isPlayer && dist >= 3 && hasPerk(playerPerks, 'hawk_eye')) {
+        damage += 1;
+        bonusTags.push('호크 아이 +1');
+      }
+      if (isPlayer && beatFirstActor === 'player' && hasPerk(playerPerks, 'speed_demon')) {
+        damage += 1;
+        bonusTags.push('스피드 데몬 +1');
+      }
+      if (isPlayer && actor.trapStepReady) {
+        damage += 3;
+        actor.trapStepReady = false;
+        bonusTags.push('트랩 스텝 +3!');
+      }
+      if (isPlayer && hasOverclockTrio && beatIndex === 2) {
+        damage += 3;
+        bonusTags.push('오버클럭 +3!');
+        if (hasPerk(playerPerks, 'gunboxing_sonata')) {
+          target.exposed = true;
+          bonusTags.push('소나타 빈틈!');
         }
       }
 
@@ -1180,40 +1299,52 @@ export function resolveExchange(
         isPlayer &&
         hadStepInSetup &&
         (move === 'upper' || move === 'hook') &&
-        playerPerks.includes('infight_rush')
+        hasPerk(playerPerks, 'infight_rush')
       ) {
         damage += 2;
         bonusTags.push('인파이트 +2');
       }
 
-      // Perk: Ricochet (jab/cross vs corner enemy +2)
+      // Perk: Ricochet (jab/cross vs corner enemy +2) & Fusion Quick Ricochet (cross anywhere +2!)
       if (
         isPlayer &&
         (move === 'jab' || move === 'cross') &&
         target.pos === RING_MAX &&
-        playerPerks.includes('ricochet')
+        hasPerk(playerPerks, 'ricochet')
       ) {
         damage += 2;
         bonusTags.push('도탄 +2');
+      } else if (
+        isPlayer &&
+        move === 'cross' &&
+        target.pos !== RING_MAX &&
+        hasPerk(playerPerks, 'quick_ricochet')
+      ) {
+        damage += 2;
+        bonusTags.push('퀵 리코셰 +2');
       }
 
       // Synergy 3: Slip Counter
       if (actor.counterReady) {
         const counterBonus =
-          isPlayer && playerPerks.includes('counter_gloves') ? 4 : 2;
+          isPlayer && hasPerk(playerPerks, 'counter_gloves') ? 4 : 2;
         damage += counterBonus;
         pierceGuard = true;
         actor.counterReady = false;
         bonusTags.push(`COUNTER +${counterBonus}`);
       }
 
-      // Synergy 4: Whiff Punish (Exposed target)
+      // Synergy 4: Whiff Punish (Exposed target) + Fusion Reaper Pursuit (+2 ammo!)
       if (target.exposed) {
         const punishBonus =
-          isPlayer && playerPerks.includes('clinch_punish') ? 4 : 2;
+          isPlayer && hasPerk(playerPerks, 'clinch_punish') ? 4 : 2;
         damage += punishBonus;
         target.exposed = false;
         bonusTags.push(`헛침 추격 +${punishBonus}`);
+        if (isPlayer && hasPerk(playerPerks, 'reaper_pursuit')) {
+          actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 2);
+          bonusTags.push('사신의 추격 +2탄');
+        }
       }
 
       // Guard, Persistent Shield & Spartan Reflect interaction
@@ -1242,7 +1373,15 @@ export function resolveExchange(
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
             bonusTags.push('실드회수 +1탄');
           }
-          if (isPlayer && playerPerks.includes('guard_crusher')) {
+          if (isPlayer && hasPerk(playerPerks, 'break_storm')) {
+            actor.breakStormReady = true;
+            bonusTags.push('브레이크 선공↑');
+          }
+          if (isPlayer && hasPerk(playerPerks, 'shield_eater')) {
+            actor.ammo = actor.maxAmmo;
+            actor.shield = Math.min(3, actor.shield + shatteredStacks);
+            bonusTags.push('실드 흡수·풀탄!');
+          } else if (isPlayer && hasPerk(playerPerks, 'guard_crusher')) {
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 2);
             bonusTags.push('가드크러셔 +2탄');
           }
@@ -1286,7 +1425,15 @@ export function resolveExchange(
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
             bonusTags.push('실드회수 +1탄');
           }
-          if (isPlayer && playerPerks.includes('guard_crusher')) {
+          if (isPlayer && hasPerk(playerPerks, 'break_storm')) {
+            actor.breakStormReady = true;
+            bonusTags.push('브레이크 선공↑');
+          }
+          if (isPlayer && hasPerk(playerPerks, 'shield_eater')) {
+            actor.ammo = actor.maxAmmo;
+            actor.shield = Math.min(3, actor.shield + 1);
+            bonusTags.push('실드 흡수·풀탄!');
+          } else if (isPlayer && hasPerk(playerPerks, 'guard_crusher')) {
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 2);
             bonusTags.push('가드크러셔 +2탄');
           }
@@ -1369,11 +1516,17 @@ export function resolveExchange(
         damage = Math.max(1, Math.floor(damage / 2) - grazeMitigation);
         knockback = 0;
         bonusTags.push('위빙 스침! (피해 반감)');
+        if (!isPlayer && target.side === 'player' && hasPerk(playerPerks, 'bullet_time')) {
+          target.ammo = Math.min(target.maxAmmo, target.ammo + 1);
+          bonusTags.push('불릿타임 +1탄');
+        }
       }
 
       // Knockback & Corner Wall Slam
       const wallSlamBonus =
-        stats.wallSlamBonus + (isPlayer && move === 'upper' && effectiveGym.upper >= 3 ? 1 : 0);
+        stats.wallSlamBonus +
+        (isPlayer && move === 'upper' && effectiveGym.upper >= 3 ? 1 : 0) +
+        bodyHeadExtraWall;
       let wallSlammed = false;
       if (knockback > 0) {
         const { hitWall } = shiftFighter(target, actor, -knockback);
@@ -1408,7 +1561,7 @@ export function resolveExchange(
 
       // Apply Jab mark (up to 2 stacks with Double Mark perk!)
       if (stats.marksTarget) {
-        const maxStacks = isPlayer && playerPerks.includes('double_mark') ? 2 : 1;
+        const maxStacks = isPlayer && hasPerk(playerPerks, 'double_mark') ? 2 : 1;
         target.markStacks = Math.min(maxStacks, target.markStacks + 1);
         bonusTags.push(target.markStacks > 1 ? `표식 x${target.markStacks}` : '표식');
       }
@@ -1624,6 +1777,7 @@ export function resolveExchange(
     }
 
     prevBeatPlayerBackstep = playerBacksteppedMoved;
+    prevBeatPlayerStepped = playerSteppedMoved;
   }
 
   // Clear beat-temporary states between turns (persist iaidoCharge, adaptedMoves, enraged, markStacks, counterReady!)
@@ -1692,7 +1846,7 @@ export function detectPlannedCombos(
       const effSpd =
         (plan[i] === 'upper' || plan[i] === 'hook') && prevM === 'jab'
           ? 3
-          : plan[i] === 'cross' && perks.includes('quick_draw')
+          : plan[i] === 'cross' && hasPerk(perks, 'quick_draw')
             ? 3
             : MOVES[plan[i]].speed;
       const distAtHit =
@@ -1730,7 +1884,7 @@ export function detectPlannedCombos(
     }
     if (i < plan.length - 1) {
       if (plan[i] === 'jab' && plan[i + 1] === 'cross') {
-        tags.push(perks.includes('quick_draw') ? '원-투·퀵드로우' : '원-투 스나이프 (+3)');
+        tags.push(hasPerk(perks, 'quick_draw') ? '원-투·퀵드로우' : '원-투 스나이프 (+3)');
       }
       if (plan[i] === 'jab' && plan[i + 1] === 'upper') {
         tags.push('셋업 샷건 (선공·확정·넉백2)');
@@ -1747,7 +1901,7 @@ export function detectPlannedCombos(
       if (
         plan[i] === 'step_in' &&
         (plan[i + 1] === 'upper' || plan[i + 1] === 'hook') &&
-        perks.includes('infight_rush')
+        hasPerk(perks, 'infight_rush')
       ) {
         tags.push('인파이트 러시 (+2)');
       }
