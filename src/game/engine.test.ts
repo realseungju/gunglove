@@ -673,22 +673,25 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     // 1. Meta point awards (5-stage clear exclusive), purchase, free reset, pureMode
     let meta = createDefaultGymMeta();
     const r1 = awardLeagueClearPoints(meta, 'arena');
-    expect(r1.earned).toBe(5); // 3 base + 2 first clear
+    expect(r1.earned).toBe(2); // 1 base + 1 first clear
     expect(r1.isFirstClear).toBe(true);
     meta = r1.nextMeta;
     const r2 = awardLeagueClearPoints(meta, 'arena');
-    expect(r2.earned).toBe(3); // repeat clear
+    expect(r2.earned).toBe(1); // repeat clear
     meta = r2.nextMeta;
-    expect(meta.points).toBe(8);
+    const r3 = awardLeagueClearPoints(meta, 'mythic');
+    expect(r3.earned).toBe(6); // 4 base + 2 first clear
+    meta = r3.nextMeta;
+    expect(meta.points).toBe(9);
 
     meta = purchaseGymUpgrade(meta, 'jab'); // -1 PT -> Lv1
     meta = purchaseGymUpgrade(meta, 'jab'); // -2 PT -> Lv2
     meta = purchaseGymUpgrade(meta, 'jab'); // -3 PT -> Lv3
     expect(meta.upgrades.jab).toBe(3);
-    expect(meta.points).toBe(2);
+    expect(meta.points).toBe(3);
     expect(getEffectiveGymLevels({ ...meta, pureMode: true }).jab).toBe(0);
     meta = resetGymUpgrades(meta);
-    expect(meta.points).toBe(8);
+    expect(meta.points).toBe(9);
     expect(meta.upgrades.jab).toBe(0);
 
     // 2. Lv0 Jab misses at rng = 0.95 (80% base) WITHOUT unfair Exposed penalty
@@ -913,11 +916,11 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
   });
 
   it('League 2 Western & Noir bosses: Billy reload exposure, Rose +3 slip ammo, Deadshot laser lock & 1-tile blindspot, Wicks gunkata parry, Ricochet corner bounce & roulette', () => {
-    // 0. Gym reward for Western clear (+4 base + 2 first clear = 6 PT)
+    // 0. Gym reward for Western clear (+1 base + 1 first clear = 2 PT)
     const wReward = awardLeagueClearPoints(createDefaultGymMeta(), 'western');
-    expect(wReward.earned).toBe(6);
+    expect(wReward.earned).toBe(2);
     expect(wReward.isFirstClear).toBe(true);
-    expect(awardLeagueClearPoints(wReward.nextMeta, 'western').earned).toBe(4);
+    expect(awardLeagueClearPoints(wReward.nextMeta, 'western').earned).toBe(1);
 
     // 1. Billy the Quick: six_reload fills 6 ammo & leaves Billy Exposed for next beat punish!
     const p1 = createPlayer();

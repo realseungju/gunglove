@@ -1063,8 +1063,8 @@ class GungloveApp {
         this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
         this.state.cornerChoice = 'heal';
         this.state.perkRerolledThisRound = false;
-        // 20% Round Clear Lucky Jackpot (+1 PT & +4 bonus heal!)
-        if (Math.random() < 0.2) {
+        // 10% Round Clear Lucky Jackpot (+1 PT & +4 bonus heal!)
+        if (Math.random() < 0.1) {
           this.meta = {
             ...this.meta,
             points: this.meta.points + 1,
@@ -2239,7 +2239,7 @@ class GungloveApp {
               <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
               <span class="gym-clear-meta">총 클리어 ${Object.values(this.meta.clearsByLeague).reduce((a, b) => a + b, 0)}회 · 유물 ${this.meta.unlockedRelics.length}/6</span>
             </div>
-            <p class="modal-sub">각 리그 5R 보스 격파 시 포인트(+3~+10 PT) & 보스 유물 해금! 유물을 눌러 효과 확인 및 1종 장착</p>
+            <p class="modal-sub">각 리그 5R 보스 격파 시 포인트(+1~+4 PT · 첫 클리어 보너스) & 보스 유물 해금! 유물을 눌러 효과 확인 및 1종 장착</p>
             <div class="relic-selector-row">
               ${RELIC_ORDER.map((rid) => {
                 const r = RELICS[rid];

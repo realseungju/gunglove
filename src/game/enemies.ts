@@ -781,7 +781,7 @@ export const LEAGUES: Record<
     name: '리그 1 · 이종 격투장',
     shortLabel: '리그 1',
     subtitle: 'R1~R5 · 루키·스파르타·사무라이·철학자·매그넘 킹',
-    clearPt: 3,
+    clearPt: 1,
     enemies: ENEMIES,
   },
   western: {
@@ -789,7 +789,7 @@ export const LEAGUES: Record<
     name: '리그 2 · 서부 & 느와르',
     shortLabel: '서부·느와르',
     subtitle: 'R6~R10 · 식스건·마담 로즈·데드샷·존 윅스·리코셰',
-    clearPt: 4,
+    clearPt: 1,
     enemies: WESTERN_ENEMIES,
   },
   legends: {
@@ -797,7 +797,7 @@ export const LEAGUES: Record<
     name: '리그 3 · 전설 복싱 챔피언',
     shortLabel: '복싱 전설',
     subtitle: 'R11~R15 · 플로이드·팩맨·포어맨·아이언 타이거·알리안',
-    clearPt: 5,
+    clearPt: 2,
     enemies: BOXING_LEGENDS_ENEMIES,
   },
   martial: {
@@ -805,7 +805,7 @@ export const LEAGUES: Record<
     name: '리그 4 · 세계 무술 & 고대 무인',
     shortLabel: '고대 무술',
     subtitle: 'R16~R20 · 테무진·소림 무승·라그나르·카게·여포',
-    clearPt: 6,
+    clearPt: 2,
     enemies: MARTIAL_ENEMIES,
   },
   cyber: {
@@ -813,7 +813,7 @@ export const LEAGUES: Record<
     name: '리그 5 · 사이버 중화기 & 메카',
     shortLabel: '사이버 메카',
     subtitle: 'R21~R25 · 브루투스·테슬라·미러-09·발키리·오메가 MK-X',
-    clearPt: 7,
+    clearPt: 3,
     enemies: CYBER_ENEMIES,
   },
   mythic: {
@@ -821,7 +821,7 @@ export const LEAGUES: Record<
     name: '리그 6 · 신화 & 레전드 파이널',
     shortLabel: '신화 파이널',
     subtitle: 'R26~R30 · 리퍼·아레스·무사시·올드 볼트·크로노스',
-    clearPt: 10,
+    clearPt: 4,
     enemies: MYTHIC_ENEMIES,
   },
 };

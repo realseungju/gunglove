@@ -211,8 +211,8 @@ export function resolveActiveRelics(
 
 /**
  * Awards Champion Points exclusively upon clearing a 5-stage league boss.
- * - Arena (R5): +3 PT (+2 PT first-clear bonus = 5 PT)
- * - Legends (L5): +5 PT (+3 PT first-clear bonus = 8 PT)
+ * Tuned so a single 30-stage pass yields ~20 PT (out of 42 PT full-max),
+ * keeping Gym builds meaningful instead of maxing every skill before R30.
  */
 export function awardLeagueClearPoints(
   meta: GymMetaState,
@@ -221,20 +221,20 @@ export function awardLeagueClearPoints(
   const prevClears = meta.clearsByLeague[leagueId] ?? 0;
   const isFirstClear = prevClears === 0;
   const baseTable: Record<LeagueId, number> = {
-    arena: 3,
-    western: 4,
-    legends: 5,
-    martial: 6,
-    cyber: 7,
-    mythic: 10,
+    arena: 1,
+    western: 1,
+    legends: 2,
+    martial: 2,
+    cyber: 3,
+    mythic: 4,
   };
   const firstBonusTable: Record<LeagueId, number> = {
-    arena: 2,
-    western: 2,
-    legends: 3,
-    martial: 3,
-    cyber: 3,
-    mythic: 5,
+    arena: 1,
+    western: 1,
+    legends: 1,
+    martial: 1,
+    cyber: 1,
+    mythic: 2,
   };
   const earned = baseTable[leagueId] + (isFirstClear ? firstBonusTable[leagueId] : 0);
   const leagueRelic = getRelicForLeague(leagueId);
