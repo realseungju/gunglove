@@ -1674,9 +1674,30 @@ export function resolveExchange(
         continue;
       }
 
+      // One-Two Stepback Snipe: Jab/Mark setup Cross at point-blank dist === 1 steps back 1 tile before firing
+      // (replaces post-shot recoil so it doesn't double-recoil). If pinned in corner, fires a 70% emergency shot!
+      let usedOneTwoStepback = false;
+      let pointBlankCrossFalloff = false;
+      if (
+        isPlayer &&
+        move === 'cross' &&
+        stats.minRange >= 2 &&
+        Math.abs(actor.pos - target.pos) === 1 &&
+        (target.markStacks > 0 || actor.lastHitMove === 'jab' || actor.lastMove === 'jab')
+      ) {
+        const preBackPos = actor.pos;
+        shiftFighter(actor, target, -1);
+        if (actor.pos !== preBackPos) {
+          usedOneTwoStepback = true;
+        } else {
+          pointBlankCrossFalloff = true;
+        }
+      }
+
       const dist = Math.abs(actor.pos - target.pos);
       const omegaSniperExt =
         actor.spriteId === 'omega_mkx' && actor.omegaProtocol === 'sniper' ? 1 : 0;
+      const effectiveMinRange = pointBlankCrossFalloff ? 1 : stats.minRange;
       const effectiveMaxRange =
         (move === 'cross' && target.markStacks > 0 ? stats.maxRange + 1 : stats.maxRange) +
         omegaSniperExt;
@@ -1684,7 +1705,7 @@ export function resolveExchange(
       const isBombLocked = move === 'splash_missile' && (actor.bombTiles?.length ?? 0) > 0;
       const inRange = isBombLocked
         ? Boolean(actor.bombTiles?.includes(target.pos))
-        : dist >= stats.minRange && dist <= effectiveMaxRange;
+        : dist >= effectiveMinRange && dist <= effectiveMaxRange;
       if (move === 'splash_missile') {
         actor.bombTiles = [];
         actor.airborne = false;
@@ -1694,7 +1715,7 @@ export function resolveExchange(
         stats.ignoreCornerRecoil ||
         (isPlayer && move === 'cross' && (effectiveGym.cross >= 3 || target.markStacks > 0));
       const applyRecoil = (): boolean => {
-        if (stats.recoilAfter > 0) {
+        if (stats.recoilAfter > 0 && !usedOneTwoStepback) {
           const { hitWall } = shiftFighter(actor, target, -stats.recoilAfter);
           if (hitWall && move === 'cross' && !ignoreCornerRecoil) {
             actor.exposed = true;
@@ -2538,6 +2559,9 @@ export function resolveExchange(
       let pierceGuard = stats.guardPierce || isRelicGoldenBullet;
       const wasCounter = actor.counterReady;
       const bonusTags: string[] = [];
+      if (usedOneTwoStepback) {
+        bonusTags.push('🔫 원-투 스텝백!');
+      }
       let customCutInText: string | undefined =
         move === 'magnum_barrage' && beatIndex > 0 ? undefined : stats.cutInText;
       let customCutInColor: string | undefined = stats.cutInColor;
@@ -3388,7 +3412,10 @@ export function resolveExchange(
       }
 
       // === DISTANCE FALLOFF: Uppercut 2-tile spread (70%, Gym Lv3 85%) & Jab/Cross max-range falloff chance! ===
-      if (move === 'upper' && dist >= 2 && !(isPlayer && enemy.rangeInverted) && damage > 0) {
+      if (pointBlankCrossFalloff && damage > 0) {
+        damage = Math.max(1, Math.round(damage * 0.7));
+        bonusTags.push('💨 코너 영거리 감쇠(70%)');
+      } else if (move === 'upper' && dist >= 2 && !(isPlayer && enemy.rangeInverted) && damage > 0) {
         const mult = isPlayer && effectiveGym.upper >= 3 ? 0.85 : 0.7;
         damage = Math.max(1, Math.round(damage * mult));
         bonusTags.push(mult >= 0.85 ? '💨 2칸 산탄 감쇠(85%)' : '💨 2칸 산탄 감쇠(70%)');

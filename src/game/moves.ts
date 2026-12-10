@@ -44,7 +44,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: true,
     accent: '#38bdf8',
-    desc: '느림 · 2~4칸(표식 5칸) · 피해 3 · 3칸↑ 저격+1 (끝사거리=35% 감쇠)',
+    desc: '느림 · 2~4칸(표식 5칸 · 원투 1칸 시 스텝백 발사!) · 피해 3 · 3칸↑ 저격+1 (끝사거리=35% 감쇠)',
   },
   upper: {
     id: 'upper',

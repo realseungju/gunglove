@@ -1973,4 +1973,61 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const lubuUpper = resLubuUpper.events.find((e) => e.actor === 'player' && e.move === 'upper');
     expect(lubuUpper?.bonusTags.some((t) => t.includes('실드 -2'))).toBe(true);
   });
+
+  it('One-Two Stepback Snipe: Jab->Cross from dist 2 steps back 1 tile cleanly without double recoil; corner fallback 70%; raw dist-1 Cross still whiffs', () => {
+    // 1. Mid-ring dist 2: B1 Jab advances 2->3 (dist 1) -> B2 Cross auto-steps back 3->2 (dist 2) and fires without double recoil!
+    const p1 = createPlayer();
+    p1.pos = 2;
+    const e1 = createEnemy(ENEMIES[0]);
+    e1.pos = 4; // dist 2
+    const res1 = resolveExchange(
+      p1,
+      e1,
+      ['jab', 'cross', 'backstep'],
+      ['guard', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+    );
+    const cross1 = res1.events.find((e) => e.actor === 'player' && e.move === 'cross');
+    expect(cross1?.type).toBe('attack_hit');
+    expect(cross1?.bonusTags).toContain('🔫 원-투 스텝백!');
+    expect(cross1?.bonusTags).toContain('원-투 스나이프 +3');
+    expect(cross1?.actorPosAfter).toBe(2); // Stepped back 3->2 once (NO double recoil to 1!)
+
+    // 2. Cornered at pos 0 vs pos 1: Jab->Cross cannot step back -> fires 70% point-blank emergency shot instead of whiffing!
+    const p2 = createPlayer();
+    p2.pos = 0;
+    const e2 = createEnemy(ENEMIES[0]);
+    e2.pos = 1; // dist 1, pinned at left wall
+    const res2 = resolveExchange(
+      p2,
+      e2,
+      ['jab', 'cross', 'backstep'],
+      ['guard', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+    );
+    const cross2 = res2.events.find((e) => e.actor === 'player' && e.move === 'cross');
+    expect(cross2?.type).toBe('attack_hit');
+    expect(cross2?.bonusTags).toContain('💨 코너 영거리 감쇠(70%)');
+
+    // 3. Raw unmarked Cross at dist 1 STILL whiffs (keeps sniper blindspot identity!)
+    const p3 = createPlayer();
+    p3.pos = 2;
+    const e3 = createEnemy(ENEMIES[0]);
+    e3.pos = 3; // dist 1, no mark / no jab
+    const res3 = resolveExchange(
+      p3,
+      e3,
+      ['cross', 'backstep', 'backstep'],
+      ['guard', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+    );
+    const cross3 = res3.events.find((e) => e.actor === 'player' && e.move === 'cross');
+    expect(cross3?.type).toBe('attack_whiff');
+  });
 });
