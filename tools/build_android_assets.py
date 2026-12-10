@@ -73,12 +73,19 @@ def make_radial_vignette_rgba(src: Image.Image, inner_ratio: float = 0.70, outer
     return rgba
 
 
+def pixelize_icon(icon_src: Image.Image, grid: int = 128, colors: int = 48) -> Image.Image:
+    """Snap icon artwork onto a crisp retro pixel grid and upscale with NEAREST."""
+    small = icon_src.convert("RGB").resize((grid, grid), Image.Resampling.BOX)
+    quant = small.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    return quant.resize((512, 512), Image.Resampling.NEAREST)
+
+
 def make_adaptive_foreground(icon_src: Image.Image, size: int) -> Image.Image:
     """Place the icon cleanly inside the 72/108 Android adaptive icon safe zone."""
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     faded = make_radial_vignette_rgba(icon_src, inner_ratio=0.72, outer_ratio=0.98)
     inner_size = int(round(size * 0.72))
-    resized = faded.resize((inner_size, inner_size), Image.Resampling.LANCZOS)
+    resized = faded.resize((inner_size, inner_size), Image.Resampling.NEAREST)
     offset = (size - inner_size) // 2
     canvas.alpha_composite(resized, (offset, offset))
     return canvas
@@ -88,7 +95,7 @@ def make_legacy_square(icon_src: Image.Image, size: int) -> Image.Image:
     canvas = Image.new("RGBA", (size, size), BG_HEX + (255,))
     faded = make_radial_vignette_rgba(icon_src, inner_ratio=0.78, outer_ratio=1.0)
     inner = int(round(size * 0.96))
-    resized = faded.resize((inner, inner), Image.Resampling.LANCZOS)
+    resized = faded.resize((inner, inner), Image.Resampling.NEAREST)
     off = (size - inner) // 2
     canvas.alpha_composite(resized, (off, off))
     # Subtle rounded square mask for legacy Android launchers
@@ -104,7 +111,7 @@ def make_legacy_round(icon_src: Image.Image, size: int) -> Image.Image:
     canvas = Image.new("RGBA", (size, size), BG_HEX + (255,))
     faded = make_radial_vignette_rgba(icon_src, inner_ratio=0.74, outer_ratio=0.98)
     inner = int(round(size * 0.92))
-    resized = faded.resize((inner, inner), Image.Resampling.LANCZOS)
+    resized = faded.resize((inner, inner), Image.Resampling.NEAREST)
     off = (size - inner) // 2
     canvas.alpha_composite(resized, (off, off))
     mask = Image.new("L", (size, size), 0)
@@ -118,8 +125,8 @@ def make_playstore_icon_512(icon_src: Image.Image) -> Image.Image:
     """512x512 opaque RGB PNG for Google Play Console (Google applies its own corner mask)."""
     canvas = Image.new("RGBA", (512, 512), BG_HEX + (255,))
     faded = make_radial_vignette_rgba(icon_src, inner_ratio=0.78, outer_ratio=1.0)
-    resized = faded.resize((492, 492), Image.Resampling.LANCZOS)
-    canvas.alpha_composite(resized, (10, 10))
+    resized = faded.resize((512, 512), Image.Resampling.NEAREST)
+    canvas.alpha_composite(resized, (0, 0))
     return canvas.convert("RGB")
 
 
@@ -261,7 +268,7 @@ def make_splash(icon_src: Image.Image, w: int, h: int) -> Image.Image:
     short_side = min(w, h)
     emblem_size = int(round(short_side * (0.46 if h >= w else 0.50)))
     faded = make_radial_vignette_rgba(icon_src, inner_ratio=0.70, outer_ratio=0.98)
-    emblem = faded.resize((emblem_size, emblem_size), Image.Resampling.LANCZOS)
+    emblem = faded.resize((emblem_size, emblem_size), Image.Resampling.NEAREST)
 
     emblem_x = (w - emblem_size) // 2
     emblem_y = int(round(h * 0.44)) - emblem_size // 2
@@ -295,7 +302,7 @@ def main() -> None:
     store_dir.mkdir(parents=True, exist_ok=True)
     public_dir.mkdir(parents=True, exist_ok=True)
 
-    icon_src = Image.open(icon_path).convert("RGB")
+    icon_src = pixelize_icon(Image.open(icon_path).convert("RGB"), grid=128, colors=48)
     feature_src = Image.open(feature_path).convert("RGB")
 
     # 1. Google Play Store assets
