@@ -850,38 +850,41 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   boss_alpha_omega: {
     id: 'boss_alpha_omega',
     title: '알파 & 오메가 (100F)',
-    subtitle: 'Genesis & Finale',
+    subtitle: 'Cathedral of Genesis & Finale',
     isBoss: true,
-    bpm: 160,
+    bpm: 108,
     leadVoice: 'organ',
-    bassVoice: 'rock',
-    arpVoice: 'pluck',
+    bassVoice: 'sub',
+    arpVoice: 'bell',
     leadGain: 0.25,
+    bassGain: 0.34,
+    arpGain: 0.1,
+    drumGain: 0.26,
     lead:
-      'E4 - . D#4 E4 . F#4 . | G4 - . F#4 E4 . B3 . | ' +
-      'C4 - . B3 A3 . B3 . | D#4 - - . B3 - . . | ' +
-      'E4 . F#4 . G4 . B4 - | C5 - . B4 A4 . G4 . | ' +
-      'F#4 . G4 . A4 . B4 . | E5 - . D#5 E5 - . .',
+      'E4 - - - F#4 - G4 - | B4 - - - A4 - G4 - | ' +
+      'C5 - - - B4 - A4 - | B4 - - - D#4 - - . | ' +
+      'E4 - - - G4 - B4 - | C5 - - - B4 - G4 - | ' +
+      'A4 - - - F#4 - D#4 - | E4 - - - - - . .',
     bass:
-      'E2 E2 B2 E2 E2 E2 B2 E2 | G2 G2 D3 G2 E2 E2 B2 E2 | ' +
-      'C2 C2 G2 C2 A1 A1 E2 A1 | B1 B1 F#2 B1 B1 B1 D#2 F#2 | ' +
-      'C2 C2 G2 C2 D2 D2 A2 D2 | E2 E2 B2 E2 G2 G2 D3 G2 | ' +
-      'A1 A1 E2 A1 B1 B1 F#2 B1 | E2 E2 B2 E2 E2 - . .',
+      'E2 - - - E2 - B1 - | G2 - - - E2 - B1 - | ' +
+      'C2 - - - A1 - E2 - | B1 - - - B1 - F#1 - | ' +
+      'C2 - - - D2 - - - | E2 - - - G2 - D2 - | ' +
+      'A1 - - - B1 - - - | E2 - - - B1 - E2 .',
     arp:
-      'E2 G2 B2 E3 B2 G2 E2 B1 | G2 B2 D3 G3 E2 G2 B2 E3 | ' +
-      'C2 E2 G2 C3 A1 C2 E2 A2 | B1 D#2 F#2 B2 D#3 B2 F#2 D#2 | ' +
-      'C2 E2 G2 C3 D2 F#2 A2 D3 | E2 G2 B2 E3 G2 B2 D3 G3 | ' +
-      'A1 C2 E2 A2 B1 D#2 F#2 B2 | E2 G2 B2 E3 G3 B3 E4 .',
+      'E3 . B3 . E4 . B3 . | G3 . B3 . E4 . B3 . | ' +
+      'C3 . G3 . A3 . E4 . | B3 . F#4 . D#4 . B3 . | ' +
+      'C3 . G3 . D3 . A3 . | E3 . B3 . G3 . D4 . | ' +
+      'A3 . E4 . B3 . F#4 . | E3 . B3 . E4 - . .',
     harmony:
-      'G3 - . F#3 G3 . A3 . | B3 - . A3 G3 . E3 . | ' +
-      'E3 - . D3 C3 . D3 . | F#3 - - . D#3 - . . | ' +
-      'G3 . A3 . B3 . E4 - | E4 - . D#4 C4 . B3 . | ' +
-      'A3 . B3 . C4 . D#4 . | G4 - . F#4 G4 - . .',
+      'B3 - - - D#4 - E4 - | G4 - - - F#4 - E4 - | ' +
+      'E4 - - - D4 - C4 - | F#4 - - - B3 - - . | ' +
+      'G3 - - - B3 - D4 - | E4 - - - D4 - B3 - | ' +
+      'C4 - - - B3 - A3 - | B3 - - - - - . .',
     drums:
-      'KKH.S.H.KKH.S.H.|KKH.S.H.KKK.S.O.|' +
-      'KKH.B.H.KKH.B.H.|KKH.B.K.K.S.S.O.|' +
-      'KKH.B.H.KKH.B.H.|KKK.B.H.KKK.B.O.|' +
-      'KKK.B.K.KKK.B.K.|KKK.S.S.K.S.S.O.',
+      'T.......D.......|T...K...D...M...|' +
+      'T.......D.......|T...K...D.M.T.M.|' +
+      'T...H...D...H...|T..KH...D...M.O.|' +
+      'T...K...D...K...|T.T.D.D.T...T...',
   },
 };
 
