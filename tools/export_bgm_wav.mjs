@@ -140,33 +140,33 @@ function synthLead(left, right, voice, hz, startSec, dur, vol) {
       cutoff = t < 0.045 ? hz * 2.2 + (hz * 4.3 * t) / 0.045 : hz * 3.2 + hz * 3.0 * Math.exp(-t * 6);
     } else if (voice === 'pluck') {
       p1 += hz / SR;
-      s = oscSample('sawtooth', p1) * 1.1;
-      cutoff = Math.max(420, hz * 1.4 + hz * 7.5 * Math.exp(-t * 14));
+      s = oscSample('sawtooth', p1) * 1.05;
+      cutoff = Math.max(340, Math.min(3400, hz * 1.3 + hz * 4.0 * Math.exp(-t * 14)));
     } else if (voice === 'whistle') {
       const f = hz * (1 + 0.012 * Math.sin(2 * Math.PI * 5.8 * t)) * (t < 0.045 ? 0.96 + (0.04 * t) / 0.045 : 1);
       p1 += f / SR;
       s = oscSample('triangle', p1) * 1.15;
-      cutoff = 4200;
+      cutoff = 3600;
     } else if (voice === 'organ') {
       p1 += hz / SR;
       s =
-        0.55 * oscSample('square', p1) +
-        0.35 * oscSample('triangle', p1 * 2) +
-        0.2 * oscSample('sine', p1 * 1.5);
-      cutoff = 3400;
+        0.62 * oscSample('square', p1) +
+        0.18 * oscSample('triangle', p1 * 2) +
+        0.16 * oscSample('sine', p1 * 1.5);
+      cutoff = 2400;
     } else if (voice === 'bell') {
-      const modIdx = 1.4 * Math.exp(-t * 10);
+      const modIdx = 0.85 * Math.exp(-t * 10);
       p1 += hz / SR;
       s = Math.sin(2 * Math.PI * p1 + modIdx * Math.sin(2 * Math.PI * p1 * 2.0));
-      cutoff = 7000;
+      cutoff = 4200;
     } else if (voice === 'saw') {
       p1 += hz / SR;
       s = oscSample('sawtooth', p1);
-      cutoff = 3800;
+      cutoff = 3200;
     } else {
       p1 += hz / SR;
       s = oscSample('square', p1);
-      cutoff = 2800;
+      cutoff = 2600;
     }
 
     return { sample: s * env * vol, cutoff };

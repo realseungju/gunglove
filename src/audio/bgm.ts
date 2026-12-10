@@ -168,10 +168,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       'C3 G3 C4 G3 C3 G3 E4 G3 | D3 A3 D4 A3 D3 A3 F#4 A3 | ' +
       'C3 G3 E4 G3 D3 A3 F#4 A3 | E3 B3 E4 G4 B4 G4 E4 B3',
     harmony:
-      'G4 . B4 . C5 . E5 - | . . . . B4 - . . | ' +
-      'G4 . B4 . D5 . F#5 - | . E5 D5 C5 D5 - . . | ' +
-      'E5 . D5 . C5 . B4 - | C5 . B4 . A4 - G4 . | ' +
-      'B4 . C5 . D5 . F#5 . | G5 - F#5 D5 B4 - . .',
+      'G3 . B3 . C4 . E4 - | . . . . B3 - . . | ' +
+      'G3 . B3 . D4 . F#4 - | . E4 D4 C4 D4 - . . | ' +
+      'E4 . D4 . C4 . B3 - | C4 . B3 . A3 - G3 . | ' +
+      'B3 . C4 . D4 . F#4 . | G4 - F#4 D4 B3 - . .',
     drums:
       'K.H.S.H.K.K.S.H.|K.H.S.H.K.H.S.O.|' +
       'K.H.S.H.K.K.S.H.|K.H.S.H.K.S.K.O.|' +
@@ -191,25 +191,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     arpVoice: 'chip',
     leadGain: 0.25,
     lead:
-      'D5 . A4 . F4 . A4 . | D5 . E5 . F5 . E5 D5 | ' +
-      'C5 . G4 . E4 . G4 . | C5 . D5 . E5 - D5 C5 | ' +
-      'Bb4 . D5 . F5 . D5 . | A4 . C#5 . E5 . G5 F5 | ' +
-      'E5 . D5 . C#5 . A4 . | D5 . A4 . D5 - . .',
+      'D4 . A3 . F3 . A3 . | D4 . E4 . F4 . E4 D4 | ' +
+      'C4 . G3 . E3 . G3 . | C4 . D4 . E4 - D4 C4 | ' +
+      'Bb3 . D4 . F4 . D4 . | A3 . C#4 . E4 . G4 F4 | ' +
+      'E4 . D4 . C#4 . A3 . | D4 . A3 . D4 - . .',
     bass:
       'D2 D2 A2 D2 F2 D2 A2 D2 | D2 D2 A2 D2 F2 G2 A2 D2 | ' +
       'C2 C2 G2 C2 E2 C2 G2 C2 | C2 C2 G2 C2 E2 G2 A2 G2 | ' +
       'Bb1 Bb1 F2 Bb1 D2 Bb1 F2 Bb1 | A1 A1 E2 A1 C#2 A1 E2 A1 | ' +
       'G2 G2 D3 G2 A2 A2 E3 A2 | D2 D2 A2 D2 D2 . A1 .',
     arp:
-      'D4 F4 A4 D5 A4 F4 D4 A3 | D4 F4 A4 D5 F5 D5 A4 F4 | ' +
-      'C4 E4 G4 C5 G4 E4 C4 G3 | C4 E4 G4 C5 E5 C5 G4 E4 | ' +
-      'Bb3 D4 F4 Bb4 F4 D4 Bb3 F3 | A3 C#4 E4 A4 E4 C#4 A3 E3 | ' +
-      'G3 Bb3 D4 G4 A3 C#4 E4 A4 | D4 F4 A4 D5 F5 D5 A4 F4',
+      'D3 F3 A3 D4 A3 F3 D3 A2 | D3 F3 A3 D4 F4 D4 A3 F3 | ' +
+      'C3 E3 G3 C4 G3 E3 C3 G2 | C3 E3 G3 C4 E4 C4 G3 E3 | ' +
+      'Bb2 D3 F3 Bb3 F3 D3 Bb2 F2 | A2 C#3 E3 A3 E3 C#3 A2 E2 | ' +
+      'G2 Bb2 D3 G3 A2 C#3 E3 A3 | D3 F3 A3 D4 F4 D4 A3 F3',
     harmony:
-      'F5 . D5 . A4 . D5 . | F5 . G5 . A5 . G5 F5 | ' +
-      'E5 . C5 . G4 . C5 . | E5 . F5 . G5 - F5 E5 | ' +
-      'D5 . F5 . Bb5 . F5 . | C#5 . E5 . A5 . Bb5 A5 | ' +
-      'G5 . F5 . E5 . C#5 . | F5 . D5 . F5 - . .',
+      'F4 . D4 . A3 . D4 . | F4 . G4 . A4 . G4 F4 | ' +
+      'E4 . C4 . G3 . C4 . | E4 . F4 . G4 - F4 E4 | ' +
+      'D4 . F4 . Bb4 . F4 . | C#4 . E4 . A4 . Bb4 A4 | ' +
+      'G4 . F4 . E4 . C#4 . | F4 . D4 . F4 - . .',
     drums:
       'K.H.S.H.K.K.S.W.|K.H.S.H.K.K.S.O.|' +
       'K.H.S.H.K.K.S.W.|K.H.S.K.K.S.W.O.|' +
@@ -228,10 +228,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'funk',
     arpVoice: 'chip',
     lead:
-      'G4 - . G4 Bb4 . C5 . | D5 - . C5 Bb4 . G4 . | ' +
-      'F4 - . G4 Bb4 . G4 . | F4 - . . D4 - . . | ' +
-      'G4 - . Bb4 C5 . D5 . | F5 - . D5 C5 . Bb4 . | ' +
-      'C5 . Bb4 . G4 . F4 . | G4 - - . . . . .',
+      'G3 - . G3 Bb3 . C4 . | D4 - . C4 Bb3 . G3 . | ' +
+      'F3 - . G3 Bb3 . G3 . | F3 - . . D3 - . . | ' +
+      'G3 - . Bb3 C4 . D4 . | F4 - . D4 C4 . Bb3 . | ' +
+      'C4 . Bb3 . G3 . F3 . | G3 - - . . . . .',
     bass:
       'G2 . . G2 . G2 Bb2 . | G2 . D2 . F2 . G2 . | ' +
       'F2 . . F2 . F2 G2 . | D2 . . D2 F2 . D2 . | ' +
@@ -243,10 +243,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       '. Eb3 G3 Bb3 . Eb3 G3 Bb3 | . F3 A3 C4 . F3 A3 C4 | ' +
       '. C3 Eb3 G3 . D3 F3 A3 | . G3 Bb3 D4 . G3 Bb3 .',
     harmony:
-      'Bb4 - . Bb4 D5 . Eb5 . | F5 - . Eb5 D5 . Bb4 . | ' +
-      'A4 - . Bb4 D5 . Bb4 . | A4 - . . F4 - . . | ' +
-      'Bb4 - . D5 Eb5 . F5 . | G5 - . F5 Eb5 . D5 . | ' +
-      'Eb5 . D5 . Bb4 . A4 . | Bb4 - - . . . . .',
+      'Bb3 - . Bb3 D4 . Eb4 . | F4 - . Eb4 D4 . Bb3 . | ' +
+      'A3 - . Bb3 D4 . Bb3 . | A3 - . . F3 - . . | ' +
+      'Bb3 - . D4 Eb4 . F4 . | G4 - . F4 Eb4 . D4 . | ' +
+      'Eb4 . D4 . Bb3 . A3 . | Bb3 - - . . . . .',
     drums:
       'K.H.S.H.H.K.S.H.|K.K.S.H.H.K.S.O.|' +
       'K.H.S.H.H.K.S.H.|K.H.S.K.K.S.H.O.|' +
@@ -264,25 +264,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'taiko',
     arpVoice: 'pluck',
     lead:
-      'A4 . B4 . C5 - E5 . | F5 . E5 . C5 - B4 . | ' +
-      'A4 . C5 . E5 - F5 . | E5 - . . C5 . B4 . | ' +
-      'E5 . F5 . A5 - F5 . | E5 . C5 . B4 - A4 . | ' +
-      'C5 . B4 . A4 . E4 . | A4 - - . . . . .',
+      'A3 . B3 . C4 - E4 . | F4 . E4 . C4 - B3 . | ' +
+      'A3 . C4 . E4 - F4 . | E4 - . . C4 . B3 . | ' +
+      'E4 . F4 . A4 - F4 . | E4 . C4 . B3 - A3 . | ' +
+      'C4 . B3 . A3 . E3 . | A3 - - . . . . .',
     bass:
       'A2 - . A2 E2 . A2 . | A2 - . E2 A2 . E2 . | ' +
       'F2 - . F2 C2 . F2 . | E2 - . E2 B2 . E2 . | ' +
       'D2 - . D2 A2 . D2 . | C2 - . C2 G2 . C2 . | ' +
       'E2 - . E2 B2 . E2 . | A2 . E2 . A2 - . .',
     arp:
-      'A3 E4 A4 E4 C4 E4 A4 E4 | A3 E4 C5 E4 A3 E4 B4 E4 | ' +
-      'F3 C4 F4 C4 A3 C4 F4 C4 | E3 B3 E4 B3 E3 B3 G#4 B3 | ' +
-      'D3 A3 D4 A3 F3 A3 D4 A3 | C3 G3 C4 G3 E3 G3 C4 G3 | ' +
-      'E3 B3 E4 B3 E3 B3 G#4 B3 | A3 E4 A4 C5 E5 C5 A4 E4',
+      'A2 E3 A3 E3 C3 E3 A3 E3 | A2 E3 C4 E3 A2 E3 B3 E3 | ' +
+      'F2 C3 F3 C3 A2 C3 F3 C3 | E2 B2 E3 B2 E2 B2 G#3 B2 | ' +
+      'D2 A2 D3 A2 F2 A2 D3 A2 | C2 G2 C3 G2 E2 G2 C3 G2 | ' +
+      'E2 B2 E3 B2 E2 B2 G#3 B2 | A2 E3 A3 C4 E4 C4 A3 E3',
     harmony:
-      'E5 . F5 . A5 - C6 . | B5 . A5 . E5 - C5 . | ' +
-      'C5 . E5 . A5 - B5 . | A5 - . . E5 . C5 . | ' +
-      'A5 . B5 . C6 - B5 . | A5 . E5 . F5 - E5 . | ' +
-      'E5 . F5 . E5 . B4 . | C5 - - . . . . .',
+      'E4 . F4 . A4 - C5 . | B4 . A4 . E4 - C4 . | ' +
+      'C4 . E4 . A4 - B4 . | A4 - . . E4 . C4 . | ' +
+      'A4 . B4 . C5 - B4 . | A4 . E4 . F4 - E4 . | ' +
+      'E4 . F4 . E4 . B3 . | C4 - - . . . . .',
     drums:
       'T.M.T.M.T.T.D.M.|T.M.T.M.M.T.D.M.|' +
       'T.M.T.M.T.T.D.M.|T.M.D.M.T.M.D.T.|' +
@@ -300,25 +300,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'synth',
     arpVoice: 'chip',
     lead:
-      'F#4 - . A4 B4 . C#5 . | E5 - . C#5 B4 - A4 . | ' +
-      'F#4 - . A4 C#5 . B4 . | A4 - . G#4 F#4 - . . | ' +
-      'D5 - . C#5 B4 . A4 . | C#5 - . B4 A4 . G#4 . | ' +
-      'A4 . B4 . C#5 . E5 . | F#5 - . E5 C#5 - . .',
+      'F#3 - . A3 B3 . C#4 . | E4 - . C#4 B3 - A3 . | ' +
+      'F#3 - . A3 C#4 . B3 . | A3 - . G#3 F#3 - . . | ' +
+      'D4 - . C#4 B3 . A3 . | C#4 - . B3 A3 . G#3 . | ' +
+      'A3 . B3 . C#4 . E4 . | F#4 - . E4 C#4 - . .',
     bass:
       'F#2 F#2 F#3 F#2 F#2 F#2 F#3 F#2 | F#2 F#2 F#3 F#2 E2 E2 E3 E2 | ' +
       'D2 D2 D3 D2 D2 D2 D3 D2 | C#2 C#2 C#3 C#2 C#2 C#2 C#3 C#2 | ' +
       'D2 D2 D3 D2 D2 D2 D3 D2 | E2 E2 E3 E2 E2 E2 E3 E2 | ' +
       'B1 B1 B2 B1 C#2 C#2 C#3 C#2 | F#2 F#2 F#3 F#2 F#2 . C#2 .',
     arp:
-      'F#3 C#4 F#4 A4 F#3 C#4 F#4 A4 | F#3 C#4 F#4 A4 E3 B3 E4 G#4 | ' +
-      'D3 A3 D4 F#4 D3 A3 D4 F#4 | C#3 G#3 C#4 F4 C#3 G#3 C#4 F4 | ' +
-      'D3 A3 D4 F#4 D3 A3 D4 F#4 | E3 B3 E4 G#4 E3 B3 E4 G#4 | ' +
-      'B2 F#3 B3 D4 C#3 G#3 C#4 F4 | F#3 C#4 F#4 A4 C#5 A4 F#4 C#4',
+      'F#2 C#3 F#3 A3 F#2 C#3 F#3 A3 | F#2 C#3 F#3 A3 E2 B2 E3 G#3 | ' +
+      'D2 A2 D3 F#3 D2 A2 D3 F#3 | C#2 G#2 C#3 F3 C#2 G#2 C#3 F3 | ' +
+      'D2 A2 D3 F#3 D2 A2 D3 F#3 | E2 B2 E3 G#3 E2 B2 E3 G#3 | ' +
+      'B1 F#2 B2 D3 C#2 G#2 C#3 F3 | F#2 C#3 F#3 A3 C#4 A3 F#3 C#3',
     harmony:
-      'A4 - . C#5 D5 . E5 . | F#5 - . E5 D5 - C#5 . | ' +
-      'A4 - . C#5 E5 . D5 . | C#5 - . B4 A4 - . . | ' +
-      'F#5 - . E5 D5 . C#5 . | E5 - . D5 C#5 . B4 . | ' +
-      'C#5 . D5 . E5 . G#5 . | A5 - . G#5 F#5 - . .',
+      'A3 - . C#4 D4 . E4 . | F#4 - . E4 D4 - C#4 . | ' +
+      'A3 - . C#4 E4 . D4 . | C#4 - . B3 A3 - . . | ' +
+      'F#4 - . E4 D4 . C#4 . | E4 - . D4 C#4 . B3 . | ' +
+      'C#4 . D4 . E4 . G#4 . | A4 - . G#4 F#4 - . .',
     drums:
       'K.H.S.H.K.H.S.H.|K.H.S.H.K.K.S.O.|' +
       'K.H.S.H.K.H.S.H.|K.H.S.K.K.S.S.O.|' +
@@ -336,25 +336,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'rock',
     arpVoice: 'pluck',
     lead:
-      'C5 - . B4 C5 . D5 . | Eb5 - . D5 C5 - G4 . | ' +
-      'Ab4 - . G4 F4 . G4 . | B4 - - . G4 - . . | ' +
-      'C5 - . D5 Eb5 . F5 . | G5 - . F5 Eb5 . D5 . | ' +
-      'Eb5 . D5 . C5 . B4 . | C5 - - . . . . .',
+      'C4 - . B3 C4 . D4 . | Eb4 - . D4 C4 - G3 . | ' +
+      'Ab3 - . G3 F3 . G3 . | B3 - - . G3 - . . | ' +
+      'C4 - . D4 Eb4 . F4 . | G4 - . F4 Eb4 . D4 . | ' +
+      'Eb4 . D4 . C4 . B3 . | C4 - - . . . . .',
     bass:
       'C2 C2 C3 C2 C2 C2 G2 C2 | C2 C2 C3 C2 Eb2 Eb2 G2 Eb2 | ' +
       'Ab1 Ab1 Ab2 Ab1 F2 F2 C3 F2 | G1 G1 G2 G1 G1 G1 B1 D2 | ' +
       'C2 C2 C3 C2 Eb2 Eb2 Bb2 Eb2 | F2 F2 C3 F2 G2 G2 D3 G2 | ' +
       'Ab1 Ab1 Eb2 Ab1 G1 G1 D2 G1 | C2 C2 G2 C2 C2 - . .',
     arp:
-      'C4 Eb4 G4 C5 G4 Eb4 C4 G3 | C4 Eb4 G4 C5 G4 Eb4 C4 G3 | ' +
-      'Ab3 C4 Eb4 Ab4 F3 Ab3 C4 F4 | G3 B3 D4 G4 F4 D4 B3 G3 | ' +
-      'C4 Eb4 G4 C5 Eb4 G4 Bb4 Eb5 | F4 Ab4 C5 F5 G4 B4 D5 G5 | ' +
-      'Ab4 Eb4 C4 Ab3 G4 D4 B3 G3 | C4 Eb4 G4 C5 Eb5 C5 G4 Eb4',
+      'C3 Eb3 G3 C4 G3 Eb3 C3 G2 | C3 Eb3 G3 C4 G3 Eb3 C3 G2 | ' +
+      'Ab2 C3 Eb3 Ab3 F2 Ab2 C3 F3 | G2 B2 D3 G3 F3 D3 B2 G2 | ' +
+      'C3 Eb3 G3 C4 Eb3 G3 Bb3 Eb4 | F3 Ab3 C4 F4 G3 B3 D4 G4 | ' +
+      'Ab3 Eb3 C3 Ab2 G3 D3 B2 G2 | C3 Eb3 G3 C4 Eb4 C4 G3 Eb3',
     harmony:
-      'Eb5 - . D5 Eb5 . F5 . | G5 - . F5 Eb5 - C5 . | ' +
-      'C5 - . Bb4 Ab4 . Bb4 . | D5 - - . B4 - . . | ' +
-      'Eb5 - . F5 G5 . Ab5 . | B5 - . Ab5 G5 . F5 . | ' +
-      'G5 . F5 . Eb5 . D5 . | Eb5 - - . . . . .',
+      'Eb4 - . D4 Eb4 . F4 . | G4 - . F4 Eb4 - C4 . | ' +
+      'C4 - . Bb3 Ab3 . Bb3 . | D4 - - . B3 - . . | ' +
+      'Eb4 - . F4 G4 . Ab4 . | B4 - . Ab4 G4 . F4 . | ' +
+      'G4 . F4 . Eb4 . D4 . | Eb4 - - . . . . .',
     drums:
       'KKH.S.H.KKH.S.H.|KKH.S.H.KKK.S.O.|' +
       'KKH.S.H.KKH.S.H.|KKH.S.K.K.S.S.O.|' +
@@ -372,25 +372,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'synth',
     arpVoice: 'bell',
     lead:
-      'B4 . D5 . F#5 - E5 . | D5 . B4 . A4 - F#4 . | ' +
-      'G4 . B4 . D5 - C#5 . | B4 - . . F#4 - . . | ' +
-      'B4 . C#5 . D5 . F#5 . | A5 - . G5 F#5 - D5 . | ' +
-      'E5 . D5 . C#5 . A4 . | B4 - - . . . . .',
+      'B3 . D4 . F#4 - E4 . | D4 . B3 . A3 - F#3 . | ' +
+      'G3 . B3 . D4 - C#4 . | B3 - . . F#3 - . . | ' +
+      'B3 . C#4 . D4 . F#4 . | A4 - . G4 F#4 - D4 . | ' +
+      'E4 . D4 . C#4 . A3 . | B3 - - . . . . .',
     bass:
       'B1 . B2 . B1 . F#2 . | B1 . B2 . A1 . A2 . | ' +
       'G1 . G2 . G1 . D2 . | F#1 . F#2 . F#1 . C#2 . | ' +
       'G1 . G2 . A1 . A2 . | B1 . B2 . D2 . D3 . | ' +
       'E2 . E3 . F#2 . F#3 . | B1 . F#2 . B1 - . .',
     arp:
-      'B3 F#4 B4 D5 F#4 B4 D5 F#5 | B3 F#4 B4 D5 A3 E4 A4 C#5 | ' +
-      'G3 D4 G4 B4 D4 G4 B4 D5 | F#3 C#4 F#4 A#4 C#4 F#4 A#4 C#5 | ' +
-      'G3 D4 G4 B4 A3 E4 A4 C#5 | B3 F#4 B4 D5 F#4 B4 D5 F#5 | ' +
-      'E3 B3 E4 G4 F#3 C#4 F#4 A#4 | B3 F#4 B4 D5 B4 F#4 D4 B3',
+      'B2 F#3 B3 D4 F#3 B3 D4 F#4 | B2 F#3 B3 D4 A2 E3 A3 C#4 | ' +
+      'G2 D3 G3 B3 D3 G3 B3 D4 | F#2 C#3 F#3 A#3 C#3 F#3 A#3 C#4 | ' +
+      'G2 D3 G3 B3 A2 E3 A3 C#4 | B2 F#3 B3 D4 F#3 B3 D4 F#4 | ' +
+      'E2 B2 E3 G3 F#2 C#3 F#3 A#3 | B2 F#3 B3 D4 B3 F#3 D3 B2',
     harmony:
-      'D5 . F#5 . B5 - A5 . | F#5 . D5 . C#5 - A4 . | ' +
-      'B4 . D5 . G5 - F#5 . | D5 - . . A#4 - . . | ' +
-      'D5 . E5 . F#5 . B5 . | C#6 - . B5 A5 - F#5 . | ' +
-      'G5 . F#5 . E5 . C#5 . | D5 - - . . . . .',
+      'D4 . F#4 . B4 - A4 . | F#4 . D4 . C#4 - A3 . | ' +
+      'B3 . D4 . G4 - F#4 . | D4 - . . A#3 - . . | ' +
+      'D4 . E4 . F#4 . B4 . | C#5 - . B4 A4 - F#4 . | ' +
+      'G4 . F#4 . E4 . C#4 . | D4 - - . . . . .',
     drums:
       'K.H.S.H.K.H.S.H.|K.H.S.H.K.K.S.O.|' +
       'K.H.S.H.K.H.S.H.|K.H.S.H.K.S.H.O.|' +
@@ -412,25 +412,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     arpVoice: 'chip',
     leadGain: 0.24,
     lead:
-      'E4 - F4 . G#4 - B4 . | C5 - B4 G#4 B4 - . . | ' +
-      'E5 - D5 . C5 - B4 . | G#4 - F4 E4 F4 - . . | ' +
-      'E4 . G#4 . B4 . E5 - | F5 - E5 D5 C5 - B4 . | ' +
-      'A4 - G#4 . F4 - G#4 . | E4 - - . B4 . E5 .',
+      'E3 - F3 . G#3 - B3 . | C4 - B3 G#3 B3 - . . | ' +
+      'E4 - D4 . C4 - B3 . | G#3 - F3 E3 F3 - . . | ' +
+      'E3 . G#3 . B3 . E4 - | F4 - E4 D4 C4 - B3 . | ' +
+      'A3 - G#3 . F3 - G#3 . | E3 - - . B3 . E4 .',
     bass:
       'E2 E2 E2 G#2 E2 E2 B2 E2 | F2 F2 F2 C3 E2 E2 B2 E2 | ' +
       'A2 A2 A2 E3 G2 G2 D3 G2 | F2 F2 F2 C3 E2 E2 B2 E2 | ' +
       'E2 E2 G#2 B2 E2 E2 G#2 B2 | F2 F2 A2 C3 D2 D2 A2 D2 | ' +
       'C2 C2 G2 C2 B1 B1 F#2 B1 | E2 E2 E2 E2 B1 . E2 .',
     arp:
-      'E3 G#3 B3 E4 E3 G#3 B3 E4 | F3 A3 C4 F4 E3 G#3 B3 E4 | ' +
-      'A3 C4 E4 A4 G3 B3 D4 G4 | F3 A3 C4 F4 E3 G#3 B3 E4 | ' +
-      'E3 B3 E4 G#4 E3 B3 E4 G#4 | F3 C4 F4 A4 D3 A3 D4 F4 | ' +
-      'C3 G3 C4 E4 B2 F#3 B3 D#4 | E3 G#3 B3 E4 G#4 B4 E5 .',
+      'E2 G#2 B2 E3 E2 G#2 B2 E3 | F2 A2 C3 F3 E2 G#2 B2 E3 | ' +
+      'A2 C3 E3 A3 G2 B2 D3 G3 | F2 A2 C3 F3 E2 G#2 B2 E3 | ' +
+      'E2 B2 E3 G#3 E2 B2 E3 G#3 | F2 C3 F3 A3 D2 A2 D3 F3 | ' +
+      'C2 G2 C3 E3 B1 F#2 B2 D#3 | E2 G#2 B2 E3 G#3 B3 E4 .',
     harmony:
-      'G#4 - A4 . B4 - E5 . | F5 - E5 B4 E5 - . . | ' +
-      'G#5 - F5 . E5 - D5 . | B4 - A4 G#4 A4 - . . | ' +
-      'G#4 . B4 . E5 . G#5 - | A5 - G#5 F5 E5 - D5 . | ' +
-      'C5 - B4 . A4 - B4 . | G#4 - - . E5 . G#5 .',
+      'G#3 - A3 . B3 - E4 . | F4 - E4 B3 E4 - . . | ' +
+      'G#4 - F4 . E4 - D4 . | B3 - A3 G#3 A3 - . . | ' +
+      'G#3 . B3 . E4 . G#4 - | A4 - G#4 F4 E4 - D4 . | ' +
+      'C4 - B3 . A3 - B3 . | G#3 - - . E4 . G#4 .',
     drums:
       'K.H.S.H.K.K.S.H.|K.K.S.H.K.H.S.O.|' +
       'X.H.B.H.K.K.B.H.|X.K.B.H.K.S.S.O.|' +
@@ -450,10 +450,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     arpVoice: 'pluck',
     leadGain: 0.25,
     lead:
-      'A4 . C5 . E5 . A5 . | G#5 . E5 . C5 . B4 . | ' +
-      'A4 . B4 . C5 . D5 . | E5 - . D5 C5 . B4 . | ' +
-      'F5 . E5 . D5 . C5 . | E5 . D5 . C5 . B4 . | ' +
-      'A4 . C5 . E5 . G#5 . | A5 - . E5 A5 - . .',
+      'A3 . C4 . E4 . A4 . | G#4 . E4 . C4 . B3 . | ' +
+      'A3 . B3 . C4 . D4 . | E4 - . D4 C4 . B3 . | ' +
+      'F4 . E4 . D4 . C4 . | E4 . D4 . C4 . B3 . | ' +
+      'A3 . C4 . E4 . G#4 . | A4 - . E4 A4 - . .',
     bass:
       'A1 A1 E2 A1 C2 A1 E2 A1 | E1 E1 B1 E1 G#1 E1 B1 E1 | ' +
       'F1 F1 C2 F1 D2 D2 A2 D2 | E1 E1 B1 E1 G#1 B1 E2 B1 | ' +
@@ -465,10 +465,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       'F3 A3 C4 F4 A4 F4 C4 A3 | E3 G#3 B3 E4 G#4 E4 B3 G#3 | ' +
       'D3 F3 A3 D4 E3 G#3 B3 E4 | A3 C4 E4 A4 C5 A4 E4 C4',
     harmony:
-      'C5 . E5 . A5 . C6 . | B5 . G#5 . E5 . D5 . | ' +
-      'C5 . D5 . E5 . F5 . | G#5 - . F5 E5 . D5 . | ' +
-      'A5 . G#5 . F5 . E5 . | G#5 . F5 . E5 . D5 . | ' +
-      'C5 . E5 . A5 . B5 . | C6 - . A5 C6 - . .',
+      'C4 . E4 . A4 . C5 . | B4 . G#4 . E4 . D4 . | ' +
+      'C4 . D4 . E4 . F4 . | G#4 - . F4 E4 . D4 . | ' +
+      'A4 . G#4 . F4 . E4 . | G#4 . F4 . E4 . D4 . | ' +
+      'C4 . E4 . A4 . B4 . | C5 - . A4 C5 - . .',
     drums:
       'K.H.S.W.K.K.S.H.|K.K.S.W.K.H.S.O.|' +
       'X.H.B.W.K.K.B.H.|X.K.B.W.K.S.S.O.|' +
@@ -487,10 +487,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'funk',
     arpVoice: 'chip',
     lead:
-      'C5 . Eb5 . F5 . G5 - | . F5 Eb5 C5 Bb4 . G4 . | ' +
-      'C5 . Eb5 . G5 . Bb5 - | . A5 G5 F5 G5 - . . | ' +
-      'F5 . Eb5 . C5 . Bb4 . | C5 . Eb5 . F5 - G5 . | ' +
-      'Bb5 - . A5 G5 . F5 Eb5 | C5 - . G4 C5 - . .',
+      'C4 . Eb4 . F4 . G4 - | . F4 Eb4 C4 Bb3 . G3 . | ' +
+      'C4 . Eb4 . G4 . Bb4 - | . A4 G4 F4 G4 - . . | ' +
+      'F4 . Eb4 . C4 . Bb3 . | C4 . Eb4 . F4 - G4 . | ' +
+      'Bb4 - . A4 G4 . F4 Eb4 | C4 - . G3 C4 - . .',
     bass:
       'C2 . C3 . . Bb2 G2 . | C2 . G2 . Bb2 . G2 . | ' +
       'C2 . C3 . . G2 Bb2 . | F2 . . F2 G2 . Bb2 . | ' +
@@ -502,10 +502,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       '. F3 Ab3 C4 . F3 A3 C4 | . Eb3 G3 Bb3 . G3 Bb3 D4 | ' +
       '. Ab3 C4 Eb4 . Bb3 D4 F4 | . C4 Eb4 G4 . C4 G4 .',
     harmony:
-      'Eb5 . G5 . A5 . Bb5 - | . A5 G5 Eb5 D5 . Bb4 . | ' +
-      'Eb5 . G5 . Bb5 . D6 - | . C6 Bb5 A5 Bb5 - . . | ' +
-      'A5 . G5 . Eb5 . D5 . | Eb5 . G5 . A5 - Bb5 . | ' +
-      'D6 - . C6 Bb5 . A5 G5 | Eb5 - . Bb4 Eb5 - . .',
+      'Eb4 . G4 . A4 . Bb4 - | . A4 G4 Eb4 D4 . Bb3 . | ' +
+      'Eb4 . G4 . Bb4 . D5 - | . C5 Bb4 A4 Bb4 - . . | ' +
+      'A4 . G4 . Eb4 . D4 . | Eb4 . G4 . A4 - Bb4 . | ' +
+      'D5 - . C5 Bb4 . A4 G4 | Eb4 - . Bb3 Eb4 - . .',
     drums:
       'K.H.S.H.H.K.S.H.|K.K.S.H.K.H.S.O.|' +
       'X.H.B.H.H.K.B.H.|X.H.B.K.K.S.H.O.|' +
@@ -523,25 +523,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'gallop',
     arpVoice: 'pluck',
     lead:
-      'D5 . Eb5 . F5 - A5 . | G5 . F5 . Eb5 - D5 . | ' +
-      'A4 . D5 . F5 - G5 . | A5 - - . G5 . F5 . | ' +
-      'Bb5 - . A5 G5 . F5 . | A5 - . G5 F5 . Eb5 . | ' +
-      'F5 . Eb5 . D5 . C5 . | D5 - - . A4 . D5 .',
+      'D4 . Eb4 . F4 - A4 . | G4 . F4 . Eb4 - D4 . | ' +
+      'A3 . D4 . F4 - G4 . | A4 - - . G4 . F4 . | ' +
+      'Bb4 - . A4 G4 . F4 . | A4 - . G4 F4 . Eb4 . | ' +
+      'F4 . Eb4 . D4 . C4 . | D4 - - . A3 . D4 .',
     bass:
       'D2 D2 D3 D2 D2 D2 A2 D2 | Eb2 Eb2 Eb3 Eb2 D2 D2 A2 D2 | ' +
       'D2 D2 D3 D2 F2 F2 C3 F2 | A1 A1 A2 A1 G2 G2 D3 G2 | ' +
       'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 F2 Bb1 | A1 A1 A2 A1 A1 A1 E2 A1 | ' +
       'G1 G1 G2 G1 A1 A1 E2 A1 | D2 D2 A2 D2 D2 - . .',
     arp:
-      'D4 F4 A4 D5 A4 F4 D4 A3 | Eb4 G4 Bb4 Eb5 D4 F4 A4 D5 | ' +
-      'D4 F4 A4 D5 F4 A4 C5 F5 | A3 C#4 E4 A4 G3 Bb3 D4 G4 | ' +
-      'Bb3 D4 F4 Bb4 F4 D4 Bb3 F3 | A3 C#4 E4 A4 E4 C#4 A3 E3 | ' +
-      'G3 Bb3 D4 G4 A3 C#4 E4 A4 | D4 F4 A4 D5 F5 D5 A4 F4',
+      'D3 F3 A3 D4 A3 F3 D3 A2 | Eb3 G3 Bb3 Eb4 D3 F3 A3 D4 | ' +
+      'D3 F3 A3 D4 F3 A3 C4 F4 | A2 C#3 E3 A3 G2 Bb2 D3 G3 | ' +
+      'Bb2 D3 F3 Bb3 F3 D3 Bb2 F2 | A2 C#3 E3 A3 E3 C#3 A2 E2 | ' +
+      'G2 Bb2 D3 G3 A2 C#3 E3 A3 | D3 F3 A3 D4 F4 D4 A3 F3',
     harmony:
-      'F5 . G5 . A5 - D6 . | Bb5 . A5 . G5 - F5 . | ' +
-      'D5 . F5 . A5 - Bb5 . | C#6 - - . Bb5 . A5 . | ' +
-      'D6 - . C#6 Bb5 . A5 . | C#6 - . Bb5 A5 . G5 . | ' +
-      'A5 . G5 . F5 . E5 . | F5 - - . D5 . F5 .',
+      'F4 . G4 . A4 - D5 . | Bb4 . A4 . G4 - F4 . | ' +
+      'D4 . F4 . A4 - Bb4 . | C#5 - - . Bb4 . A4 . | ' +
+      'D5 - . C#5 Bb4 . A4 . | C#5 - . Bb4 A4 . G4 . | ' +
+      'A4 . G4 . F4 . E4 . | F4 - - . D4 . F4 .',
     drums:
       'T.T.D.M.T.T.D.M.|K.T.D.M.T.K.D.O.|' +
       'T.T.D.M.T.T.D.M.|K.T.D.T.K.D.M.O.|' +
@@ -559,25 +559,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'synth',
     arpVoice: 'chip',
     lead:
-      'G#4 . G#4 . B4 . C#5 - | D#5 . C#5 . B4 . G#4 . | ' +
-      'E5 - . D#5 C#5 . B4 . | A#4 - . G#4 F#4 - . . | ' +
-      'G#4 . B4 . D#5 . F#5 - | G#5 - . F#5 E5 . D#5 . | ' +
-      'C#5 . D#5 . E5 . F#5 . | G#5 - - . D#5 . G#5 .',
+      'G#3 . G#3 . B3 . C#4 - | D#4 . C#4 . B3 . G#3 . | ' +
+      'E4 - . D#4 C#4 . B3 . | A#3 - . G#3 F#3 - . . | ' +
+      'G#3 . B3 . D#4 . F#4 - | G#4 - . F#4 E4 . D#4 . | ' +
+      'C#4 . D#4 . E4 . F#4 . | G#4 - - . D#4 . G#4 .',
     bass:
       'G#1 G#1 G#2 G#1 G#1 G#1 G#2 G#1 | G#1 G#1 G#2 G#1 F#1 F#1 F#2 F#1 | ' +
       'E1 E1 E2 E1 E1 E1 E2 E1 | D#1 D#1 D#2 D#1 D#1 D#1 A#1 D#1 | ' +
       'E1 E1 E2 E1 F#1 F#1 F#2 F#1 | G#1 G#1 G#2 G#1 B1 B1 B2 B1 | ' +
       'C#2 C#2 C#3 C#2 D#2 D#2 D#3 D#2 | G#1 G#1 G#2 G#1 G#1 . D#1 .',
     arp:
-      'G#3 B3 D#4 G#4 D#4 B3 G#3 D#3 | G#3 B3 D#4 G#4 F#3 A#3 C#4 F#4 | ' +
-      'E3 G#3 B3 E4 B3 G#3 E3 B2 | D#3 G3 A#3 D#4 A#3 G3 D#3 A#2 | ' +
-      'E3 G#3 B3 E4 F#3 A#3 C#4 F#4 | G#3 B3 D#4 G#4 B3 D#4 F#4 B4 | ' +
-      'C#4 E4 G#4 C#5 D#4 G4 A#4 D#5 | G#3 B3 D#4 G#4 B4 G#4 D#4 B3',
+      'G#2 B2 D#3 G#3 D#3 B2 G#2 D#2 | G#2 B2 D#3 G#3 F#2 A#2 C#3 F#3 | ' +
+      'E2 G#2 B2 E3 B2 G#2 E2 B1 | D#2 G2 A#2 D#3 A#2 G2 D#2 A#1 | ' +
+      'E2 G#2 B2 E3 F#2 A#2 C#3 F#3 | G#2 B2 D#3 G#3 B2 D#3 F#3 B3 | ' +
+      'C#3 E3 G#3 C#4 D#3 G3 A#3 D#4 | G#2 B2 D#3 G#3 B3 G#3 D#3 B2',
     harmony:
-      'B4 . B4 . D#5 . E5 - | F#5 . E5 . D#5 . B4 . | ' +
-      'G#5 - . F#5 E5 . D#5 . | C#5 - . B4 A#4 - . . | ' +
-      'B4 . D#5 . F#5 . A#5 - | B5 - . A#5 G#5 . F#5 . | ' +
-      'E5 . F#5 . G#5 . A#5 . | B5 - - . F#5 . B5 .',
+      'B3 . B3 . D#4 . E4 - | F#4 . E4 . D#4 . B3 . | ' +
+      'G#4 - . F#4 E4 . D#4 . | C#4 - . B3 A#3 - . . | ' +
+      'B3 . D#4 . F#4 . A#4 - | B4 - . A#4 G#4 . F#4 . | ' +
+      'E4 . F#4 . G#4 . A#4 . | B4 - - . F#4 . B4 .',
     drums:
       'KKH.S.H.KKH.S.H.|KKH.S.H.KKK.S.O.|' +
       'X.H.B.H.X.K.B.H.|X.H.B.K.K.S.S.O.|' +
@@ -596,25 +596,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     arpVoice: 'pluck',
     leadGain: 0.23,
     lead:
-      'A5 . G5 . A5 - . . | G5 . F5 . E5 . D5 . | ' +
-      'C#5 . D5 . E5 - A4 . | D5 - - . . . . . | ' +
-      'F5 . E5 . F5 . G5 . | A5 - . G5 F5 . E5 . | ' +
-      'D5 . C#5 . D5 . E5 . | A4 - C#5 . D5 - . .',
+      'A4 . G4 . A4 - . . | G4 . F4 . E4 . D4 . | ' +
+      'C#4 . D4 . E4 - A3 . | D4 - - . . . . . | ' +
+      'F4 . E4 . F4 . G4 . | A4 - . G4 F4 . E4 . | ' +
+      'D4 . C#4 . D4 . E4 . | A3 - C#4 . D4 - . .',
     bass:
       'D2 . A2 . D2 . A2 . | Bb1 . F2 . Bb1 . F2 . | ' +
       'A1 . E2 . A1 . C#2 . | D2 . A2 . D3 . A2 . | ' +
       'Bb1 . F2 . G1 . D2 . | A1 . E2 . F1 . C2 . | ' +
       'G1 . D2 . A1 . E2 . | D2 . A1 . D2 - . .',
     arp:
-      'D4 F4 A4 D5 A4 F4 D4 A3 | Bb3 D4 F4 Bb4 F4 D4 Bb3 F3 | ' +
-      'A3 C#4 E4 A4 E4 C#4 A3 E3 | D4 F4 A4 D5 F5 D5 A4 F4 | ' +
-      'Bb3 D4 F4 Bb4 G3 Bb3 D4 G4 | A3 C#4 E4 A4 F3 A3 C4 F4 | ' +
-      'G3 Bb3 D4 G4 A3 C#4 E4 A4 | D4 F4 A4 D5 A4 F4 D4 A3',
+      'D3 F3 A3 D4 A3 F3 D3 A2 | Bb2 D3 F3 Bb3 F3 D3 Bb2 F2 | ' +
+      'A2 C#3 E3 A3 E3 C#3 A2 E2 | D3 F3 A3 D4 F4 D4 A3 F3 | ' +
+      'Bb2 D3 F3 Bb3 G2 Bb2 D3 G3 | A2 C#3 E3 A3 F2 A2 C3 F3 | ' +
+      'G2 Bb2 D3 G3 A2 C#3 E3 A3 | D3 F3 A3 D4 A3 F3 D3 A2',
     harmony:
-      'F5 . E5 . F5 - . . | E5 . D5 . C#5 . Bb4 . | ' +
-      'A4 . Bb4 . C#5 - E4 . | F4 - - . . . . . | ' +
-      'A5 . G5 . A5 . Bb5 . | C#6 - . Bb5 A5 . G5 . | ' +
-      'F5 . E5 . F5 . G5 . | E5 - G5 . F5 - . .',
+      'F4 . E4 . F4 - . . | E4 . D4 . C#4 . Bb3 . | ' +
+      'A3 . Bb3 . C#4 - E3 . | F3 - - . . . . . | ' +
+      'A4 . G4 . A4 . Bb4 . | C#5 - . Bb4 A4 . G4 . | ' +
+      'F4 . E4 . F4 . G4 . | E4 - G4 . F4 - . .',
     drums:
       'K.C.S.C.K.C.S.C.|K.C.S.C.K.K.S.C.|' +
       'K.C.S.C.K.C.S.C.|K.C.S.K.C.S.S.C.|' +
@@ -636,25 +636,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'funk',
     arpVoice: 'bell',
     lead:
-      'G4 . Bb4 . D5 . F#5 - | G5 . F#5 . D5 . Bb4 . | ' +
-      'Eb5 . D5 . C5 . B4 . | C5 - . A4 F#4 - . . | ' +
-      'G4 . A4 . Bb4 . C#5 . | D5 - . Eb5 D5 . Bb4 . | ' +
-      'A4 . G4 . F#4 . D5 . | G4 - . D5 G5 - . .',
+      'G3 . Bb3 . D4 . F#4 - | G4 . F#4 . D4 . Bb3 . | ' +
+      'Eb4 . D4 . C4 . B3 . | C4 - . A3 F#3 - . . | ' +
+      'G3 . A3 . Bb3 . C#4 . | D4 - . Eb4 D4 . Bb3 . | ' +
+      'A3 . G3 . F#3 . D4 . | G3 - . D4 G4 - . .',
     bass:
       'G2 . D3 . Bb2 . D3 . | G2 . D3 . G2 . F#2 . | ' +
       'Eb2 . Bb2 . C2 . G2 . | D2 . A2 . D2 . F#2 . | ' +
       'G2 . D3 . Eb2 . Bb2 . | D2 . A2 . G2 . D3 . | ' +
       'C2 . G2 . D2 . A2 . | G2 . D2 . G2 - . .',
     arp:
-      'G4 Bb4 D5 . G4 Bb4 D5 . | G4 Bb4 D5 F#5 G5 D5 Bb4 G4 | ' +
-      'Eb4 G4 Bb4 . C4 Eb4 G4 . | D4 F#4 A4 C5 D5 A4 F#4 D4 | ' +
-      'G4 Bb4 D5 . Eb4 G4 Bb4 . | D4 F#4 A4 . G4 Bb4 D5 . | ' +
-      'C4 Eb4 G4 . D4 F#4 A4 . | G4 Bb4 D5 G5 D5 Bb4 G4 .',
+      'G3 Bb3 D4 . G3 Bb3 D4 . | G3 Bb3 D4 F#4 G4 D4 Bb3 G3 | ' +
+      'Eb3 G3 Bb3 . C3 Eb3 G3 . | D3 F#3 A3 C4 D4 A3 F#3 D3 | ' +
+      'G3 Bb3 D4 . Eb3 G3 Bb3 . | D3 F#3 A3 . G3 Bb3 D4 . | ' +
+      'C3 Eb3 G3 . D3 F#3 A3 . | G3 Bb3 D4 G4 D4 Bb3 G3 .',
     harmony:
-      'Bb4 . D5 . G5 . A5 - | Bb5 . A5 . G5 . D5 . | ' +
-      'G5 . F#5 . Eb5 . D5 . | Eb5 - . C5 A4 - . . | ' +
-      'Bb4 . C5 . D5 . E5 . | F#5 - . G5 F#5 . D5 . | ' +
-      'C5 . Bb4 . A4 . F#5 . | Bb4 - . F#5 Bb5 - . .',
+      'Bb3 . D4 . G4 . A4 - | Bb4 . A4 . G4 . D4 . | ' +
+      'G4 . F#4 . Eb4 . D4 . | Eb4 - . C4 A3 - . . | ' +
+      'Bb3 . C4 . D4 . E4 . | F#4 - . G4 F#4 . D4 . | ' +
+      'C4 . Bb3 . A3 . F#4 . | Bb3 - . F#4 Bb4 - . .',
     drums:
       'K.H.W.H.K.H.S.H.|K.W.H.K.H.S.W.O.|' +
       'K.H.W.H.K.H.S.H.|K.H.S.W.K.S.W.O.|' +
@@ -673,25 +673,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     arpVoice: 'organ',
     leadGain: 0.25,
     lead:
-      'F4 - F#4 . A4 - C5 . | C#5 - C5 A4 C5 - . . | ' +
-      'F5 - Eb5 . C#5 - C5 . | A4 - F#4 F4 F#4 - . . | ' +
-      'F4 . A4 . C5 . F5 - | F#5 - F5 Eb5 C#5 - C5 . | ' +
-      'Bb4 - A4 . F#4 - A4 . | F5 - - . C5 . F5 .',
+      'F3 - F#3 . A3 - C4 . | C#4 - C4 A3 C4 - . . | ' +
+      'F4 - Eb4 . C#4 - C4 . | A3 - F#3 F3 F#3 - . . | ' +
+      'F3 . A3 . C4 . F4 - | F#4 - F4 Eb4 C#4 - C4 . | ' +
+      'Bb3 - A3 . F#3 - A3 . | F4 - - . C4 . F4 .',
     bass:
       'F2 F2 F2 A2 F2 F2 C3 F2 | F#2 F#2 F#2 C#3 F2 F2 C3 F2 | ' +
       'Bb2 Bb2 Bb2 F3 Ab2 Ab2 Eb3 Ab2 | F#2 F#2 F#2 C#3 F2 F2 C3 F2 | ' +
       'F2 F2 A2 C3 F2 F2 A2 C3 | F#2 F#2 Bb2 C#3 Eb2 Eb2 Bb2 Eb2 | ' +
       'C#2 C#2 Ab2 C#2 C2 C2 G2 C2 | F2 F2 F2 F2 C2 . F2 .',
     arp:
-      'F3 A3 C4 F4 F3 A3 C4 F4 | F#3 Bb3 C#4 F#4 F3 A3 C4 F4 | ' +
-      'Bb3 C#4 F4 Bb4 Ab3 C4 Eb4 Ab4 | F#3 Bb3 C#4 F#4 F3 A3 C4 F4 | ' +
-      'F3 C4 F4 A4 F3 C4 F4 A4 | F#3 C#4 F#4 Bb4 Eb3 Bb3 Eb4 F#4 | ' +
-      'C#3 Ab3 C#4 F4 C3 G3 C4 E4 | F3 A3 C4 F4 A4 C5 F5 .',
+      'F2 A2 C3 F3 F2 A2 C3 F3 | F#2 Bb2 C#3 F#3 F2 A2 C3 F3 | ' +
+      'Bb2 C#3 F3 Bb3 Ab2 C3 Eb3 Ab3 | F#2 Bb2 C#3 F#3 F2 A2 C3 F3 | ' +
+      'F2 C3 F3 A3 F2 C3 F3 A3 | F#2 C#3 F#3 Bb3 Eb2 Bb2 Eb3 F#3 | ' +
+      'C#2 Ab2 C#3 F3 C2 G2 C3 E3 | F2 A2 C3 F3 A3 C4 F4 .',
     harmony:
-      'A4 - Bb4 . C5 - F5 . | F#5 - F5 C5 F5 - . . | ' +
-      'A5 - F#5 . F5 - Eb5 . | C5 - Bb4 A4 Bb4 - . . | ' +
-      'A4 . C5 . F5 . A5 - | Bb5 - A5 F#5 F5 - Eb5 . | ' +
-      'C#5 - C5 . Bb4 - C5 . | A5 - - . F5 . A5 .',
+      'A3 - Bb3 . C4 - F4 . | F#4 - F4 C4 F4 - . . | ' +
+      'A4 - F#4 . F4 - Eb4 . | C4 - Bb3 A3 Bb3 - . . | ' +
+      'A3 . C4 . F4 . A4 - | Bb4 - A4 F#4 F4 - Eb4 . | ' +
+      'C#4 - C4 . Bb3 - C4 . | A4 - - . F4 . A4 .',
     drums:
       'KKH.S.H.KKH.S.H.|KKK.S.H.KKH.S.O.|' +
       'KKH.B.H.KKH.B.H.|KKK.B.H.K.S.S.O.|' +
@@ -725,10 +725,10 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       'A2 E3 A3 . B2 F#3 B3 . | C#3 G#3 C#4 . E3 B3 E4 . | ' +
       'F#2 C#3 F#3 . G#2 D#3 G#3 . | C#3 G#3 C#4 E4 G#4 . . .',
     harmony:
-      'G#5 - - . . . E5 . | A5 - - . G#5 - . . | ' +
-      'E5 - . F#5 G#5 - F#5 . | E5 - - . . . . . | ' +
-      'E5 - . F#5 G#5 - F#5 . | E5 - . D5 C#5 - B4 . | ' +
-      'A4 - . B4 C#5 - B4 . | G#5 - - . . . . .',
+      'G#4 - - . . . E4 . | A4 - - . G#4 - . . | ' +
+      'E4 - . F#4 G#4 - F#4 . | E4 - - . . . . . | ' +
+      'E4 - . F#4 G#4 - F#4 . | E4 - . D4 C#4 - B3 . | ' +
+      'A3 - . B3 C#4 - B3 . | G#4 - - . . . . .',
     drums:
       'K...H...S...H...|K..KH...S...K.O.|' +
       'K...H...S...H...|K..KH...S.S.K...|' +
@@ -739,37 +739,40 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   boss_asura: {
     id: 'boss_asura',
     title: '아수라 (70F)',
-    subtitle: 'Six-Armed Thunder Taiko',
+    subtitle: 'Wrath of the Six-Armed War God',
     isBoss: true,
-    bpm: 162,
-    leadVoice: 'pluck',
+    bpm: 148,
+    leadVoice: 'brass',
     bassVoice: 'taiko',
     arpVoice: 'pluck',
+    leadGain: 0.24,
+    bassGain: 0.3,
+    drumGain: 0.27,
     lead:
-      'E5 . F5 . A5 . B5 . | D6 . B5 . A5 . F5 . | ' +
-      'E5 . A5 . B5 . D6 . | E6 - . D6 B5 . A5 . | ' +
-      'F5 . E5 . D5 . B4 . | A4 . B4 . D5 . E5 . | ' +
-      'F5 . A5 . B5 . D6 . | E6 - - . B5 . E5 .',
+      'E4 - . F4 E4 . B3 . | D4 - . B3 A3 - . . | ' +
+      'E4 . F4 . A4 - B4 . | A4 - . F4 E4 - . . | ' +
+      'A4 - . B4 A4 . F4 . | E4 - . D4 B3 - A3 . | ' +
+      'B3 . D4 . E4 . F4 . | E4 - - . B3 . E4 .',
     bass:
-      'E2 . E2 . E2 . B2 . | F2 . F2 . E2 . B2 . | ' +
-      'A2 . A2 . B2 . B2 . | E2 . B2 . E2 . F2 . | ' +
+      'E2 . E2 . E2 . B1 . | F2 . F2 . E2 . B1 . | ' +
+      'A1 . A1 . B1 . B1 . | E2 . B1 . E2 . F2 . | ' +
       'F2 . F2 . D2 . D2 . | A1 . A1 . B1 . B1 . | ' +
-      'F2 . A2 . B2 . D3 . | E2 . B2 . E2 - . .',
+      'F2 . A2 . B2 . D2 . | E2 . B1 . E2 - . .',
     arp:
-      'E4 F4 A4 B4 E5 B4 A4 F4 | E4 F4 A4 B4 D5 B4 A4 F4 | ' +
-      'A3 B3 D4 E4 A4 E4 D4 B3 | E4 F4 A4 B4 E5 F5 E5 B4 | ' +
-      'F4 A4 B4 D5 F5 D5 B4 A4 | A3 B3 D4 E4 B3 D4 E4 F4 | ' +
-      'F4 A4 B4 D5 E5 D5 B4 A4 | E4 B4 E5 F5 E5 B4 A4 F4',
+      'E3 F3 A3 B3 E4 B3 A3 F3 | E3 F3 A3 B3 D4 B3 A3 F3 | ' +
+      'A2 B2 D3 E3 A3 E3 D3 B2 | E3 F3 A3 B3 E4 B3 A3 F3 | ' +
+      'F3 A3 B3 D4 E4 D4 B3 A3 | A2 B2 D3 E3 B2 D3 E3 F3 | ' +
+      'F3 A3 B3 D4 E4 D4 B3 A3 | E3 B3 E4 B3 A3 F3 E3 B2',
     harmony:
-      'B5 . D6 . E6 . F6 . | A6 . F6 . E6 . D6 . | ' +
-      'B5 . E6 . F6 . A6 . | B6 - . A6 F6 . E6 . | ' +
-      'D6 . B5 . A5 . F5 . | E5 . F5 . A5 . B5 . | ' +
-      'D6 . E6 . F6 . A6 . | B6 - - . F6 . B5 .',
+      'B3 - . D4 B3 . E3 . | A3 - . F3 E3 - . . | ' +
+      'B3 . D4 . E4 - F4 . | E4 - . D4 B3 - . . | ' +
+      'E4 - . F4 E4 . D4 . | B3 - . A3 F3 - E3 . | ' +
+      'F3 . A3 . B3 . D4 . | B3 - - . F3 . B3 .',
     drums:
       'T.M.T.M.T.T.D.M.|T.M.T.T.M.T.D.M.|' +
       'T.T.D.M.T.T.D.M.|T.M.D.T.M.T.D.T.|' +
-      'TTT.D.M.TTT.D.M.|T.M.D.M.TTT.D.M.|' +
-      'T.T.D.T.T.T.D.T.|T.T.M.M.D.D.T.D.',
+      'K.T.D.M.K.T.D.M.|T.M.D.M.K.T.D.M.|' +
+      'T.T.D.T.K.T.D.T.|T.T.M.M.D.D.T.D.',
   },
 
   boss_zero_day: {
@@ -782,25 +785,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'synth',
     arpVoice: 'bell',
     lead:
-      'A#4 . C#5 . F5 . E5 . | A#4 . C#5 . G#5 . F5 . | ' +
-      'F#5 . F5 . D#5 . C#5 . | C5 . A#4 . F4 - . . | ' +
-      'A#5 . . F5 G#5 . . D#5 | F#5 . . C#5 F5 . . C5 | ' +
-      'C#5 . D#5 . F5 . G#5 . | A#5 - . F5 A#4 - . .',
+      'A#3 . C#4 . F4 . E4 . | A#3 . C#4 . G#4 . F4 . | ' +
+      'F#4 . F4 . D#4 . C#4 . | C4 . A#3 . F3 - . . | ' +
+      'A#4 . . F4 G#4 . . D#4 | F#4 . . C#4 F4 . . C4 | ' +
+      'C#4 . D#4 . F4 . G#4 . | A#4 - . F4 A#3 - . .',
     bass:
       'A#1 A#1 A#2 . A#1 . F2 . | A#1 A#1 A#2 . G#1 . G#2 . | ' +
       'F#1 F#1 F#2 . F#1 . C#2 . | F1 F1 F2 . F1 . C2 . | ' +
       'F#1 . F#2 F#1 G#1 . G#2 G#1 | A#1 . A#2 A#1 C#2 . C#3 C#2 | ' +
       'D#2 . D#3 D#2 F2 . F3 F2 | A#1 A#1 . A#2 A#1 . F1 .',
     arp:
-      'A#4 F5 A#5 F5 C#5 F5 A#5 F5 | A#4 F5 A#5 F5 G#4 D#5 G#5 D#5 | ' +
-      'F#4 C#5 F#5 C#5 F#4 C#5 A#5 C#5 | F4 C5 F5 C5 F4 A4 C5 F5 | ' +
-      'F#4 C#5 F#5 C#5 G#4 D#5 G#5 D#5 | A#4 F5 A#5 F5 C#5 G#5 C#6 G#5 | ' +
-      'D#5 A#5 D#6 A#5 F5 C6 F6 C6 | A#4 C#5 F5 A#5 C#6 A#5 F5 C#5',
+      'A#2 F3 A#3 F3 C#3 F3 A#3 F3 | A#2 F3 A#3 F3 G#2 D#3 G#3 D#3 | ' +
+      'F#2 C#3 F#3 C#3 F#2 C#3 A#3 C#3 | F2 C3 F3 C3 F2 A2 C3 F3 | ' +
+      'F#2 C#3 F#3 C#3 G#2 D#3 G#3 D#3 | A#2 F3 A#3 F3 C#3 G#3 C#4 G#3 | ' +
+      'D#3 A#3 D#4 A#3 F3 C4 F4 C4 | A#2 C#3 F3 A#3 C#4 A#3 F3 C#3',
     harmony:
-      'C#5 . F5 . A#5 . G#5 . | C#5 . F5 . C6 . A#5 . | ' +
-      'A#5 . G#5 . F#5 . F5 . | D#5 . C#5 . A#4 - . . | ' +
-      'C#6 . . A#5 C6 . . G#5 | A#5 . . F#5 G#5 . . F5 | ' +
-      'F5 . F#5 . G#5 . C6 . | C#6 - . A#5 C#5 - . .',
+      'C#4 . F4 . A#4 . G#4 . | C#4 . F4 . C5 . A#4 . | ' +
+      'A#4 . G#4 . F#4 . F4 . | D#4 . C#4 . A#3 - . . | ' +
+      'C#5 . . A#4 C5 . . G#4 | A#4 . . F#4 G#4 . . F4 | ' +
+      'F4 . F#4 . G#4 . C5 . | C#5 - . A#4 C#4 - . .',
     drums:
       'K.H.S.K.H.K.S.H.|K.K.S.H.K.S.K.O.|' +
       'X.C.B.K.C.K.B.H.|K.S.K.S.K.K.S.O.|' +
@@ -818,25 +821,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     bassVoice: 'rock',
     arpVoice: 'organ',
     lead:
-      'D5 - . A4 D5 . E5 . | F5 - . G5 A5 - . . | ' +
-      'Bb5 - . A5 G5 . F5 . | E5 - . D5 C#5 - A4 . | ' +
-      'D5 . E5 . F5 . A5 - | C6 - . Bb5 A5 . G5 . | ' +
-      'A5 - . G5 F5 . E5 . | D5 - - . A5 - . .',
+      'D4 - . A3 D4 . E4 . | F4 - . G4 A4 - . . | ' +
+      'Bb4 - . A4 G4 . F4 . | E4 - . D4 C#4 - A3 . | ' +
+      'D4 . E4 . F4 . A4 - | C5 - . Bb4 A4 . G4 . | ' +
+      'A4 - . G4 F4 . E4 . | D4 - - . A4 - . .',
     bass:
       'D2 D2 A2 D2 D2 D2 A2 D2 | F2 F2 C3 F2 F2 F2 C3 F2 | ' +
       'Bb1 Bb1 F2 Bb1 G1 G1 D2 G1 | A1 A1 E2 A1 A1 A1 E2 A1 | ' +
       'Bb1 Bb1 F2 Bb1 C2 C2 G2 C2 | D2 D2 A2 D2 F2 F2 C3 F2 | ' +
       'G1 G1 D2 G1 A1 A1 E2 A1 | D2 D2 A2 D2 D2 - . .',
     arp:
-      'D4 F4 A4 D5 F5 D5 A4 F4 | F4 A4 C5 F5 A5 F5 C5 A4 | ' +
-      'Bb3 D4 F4 Bb4 G3 Bb3 D4 G4 | A3 C#4 E4 A4 C#5 A4 E4 C#4 | ' +
-      'Bb3 D4 F4 Bb4 C4 E4 G4 C5 | D4 F4 A4 D5 F4 A4 C5 F5 | ' +
-      'G3 Bb3 D4 G4 A3 C#4 E4 A4 | D4 F4 A4 D5 F5 A5 D6 .',
+      'D2 F2 A2 D3 F3 D3 A2 F2 | F2 A2 C3 F3 A3 F3 C3 A2 | ' +
+      'Bb1 D2 F2 Bb2 G1 Bb1 D2 G2 | A1 C#2 E2 A2 C#3 A2 E2 C#2 | ' +
+      'Bb1 D2 F2 Bb2 C2 E2 G2 C3 | D2 F2 A2 D3 F2 A2 C3 F3 | ' +
+      'G1 Bb1 D2 G2 A1 C#2 E2 A2 | D2 F2 A2 D3 F3 A3 D4 .',
     harmony:
-      'F5 - . D5 F5 . G5 . | A5 - . Bb5 C6 - . . | ' +
-      'D6 - . C6 Bb5 . A5 . | G5 - . F5 E5 - C#5 . | ' +
-      'F5 . G5 . A5 . D6 - | E6 - . D6 C6 . Bb5 . | ' +
-      'C#6 - . Bb5 A5 . G5 . | F5 - - . D6 - . .',
+      'F3 - . D3 F3 . G3 . | A3 - . Bb3 C4 - . . | ' +
+      'D4 - . C4 Bb3 . A3 . | G3 - . F3 E3 - C#3 . | ' +
+      'F3 . G3 . A3 . D4 - | E4 - . D4 C4 . Bb3 . | ' +
+      'C#4 - . Bb3 A3 . G3 . | F3 - - . D4 - . .',
     drums:
       'KKH.S.H.KKH.S.H.|KKH.S.H.KKK.S.O.|' +
       'X.H.B.H.X.K.B.H.|X.H.B.K.K.S.S.O.|' +
@@ -855,25 +858,25 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     arpVoice: 'pluck',
     leadGain: 0.25,
     lead:
-      'E5 - . D#5 E5 . F#5 . | G5 - . F#5 E5 . B4 . | ' +
-      'C5 - . B4 A4 . B4 . | D#5 - - . B4 - . . | ' +
-      'E5 . F#5 . G5 . B5 - | C6 - . B5 A5 . G5 . | ' +
-      'F#5 . G5 . A5 . B5 . | E6 - . D#6 E6 - . .',
+      'E4 - . D#4 E4 . F#4 . | G4 - . F#4 E4 . B3 . | ' +
+      'C4 - . B3 A3 . B3 . | D#4 - - . B3 - . . | ' +
+      'E4 . F#4 . G4 . B4 - | C5 - . B4 A4 . G4 . | ' +
+      'F#4 . G4 . A4 . B4 . | E5 - . D#5 E5 - . .',
     bass:
       'E2 E2 B2 E2 E2 E2 B2 E2 | G2 G2 D3 G2 E2 E2 B2 E2 | ' +
       'C2 C2 G2 C2 A1 A1 E2 A1 | B1 B1 F#2 B1 B1 B1 D#2 F#2 | ' +
       'C2 C2 G2 C2 D2 D2 A2 D2 | E2 E2 B2 E2 G2 G2 D3 G2 | ' +
       'A1 A1 E2 A1 B1 B1 F#2 B1 | E2 E2 B2 E2 E2 - . .',
     arp:
-      'E4 G4 B4 E5 B4 G4 E4 B3 | G4 B4 D5 G5 E4 G4 B4 E5 | ' +
-      'C4 E4 G4 C5 A3 C4 E4 A4 | B3 D#4 F#4 B4 D#5 B4 F#4 D#4 | ' +
-      'C4 E4 G4 C5 D4 F#4 A4 D5 | E4 G4 B4 E5 G4 B4 D5 G5 | ' +
-      'A3 C4 E4 A4 B3 D#4 F#4 B4 | E4 G4 B4 E5 G5 B5 E6 .',
+      'E2 G2 B2 E3 B2 G2 E2 B1 | G2 B2 D3 G3 E2 G2 B2 E3 | ' +
+      'C2 E2 G2 C3 A1 C2 E2 A2 | B1 D#2 F#2 B2 D#3 B2 F#2 D#2 | ' +
+      'C2 E2 G2 C3 D2 F#2 A2 D3 | E2 G2 B2 E3 G2 B2 D3 G3 | ' +
+      'A1 C2 E2 A2 B1 D#2 F#2 B2 | E2 G2 B2 E3 G3 B3 E4 .',
     harmony:
-      'G5 - . F#5 G5 . A5 . | B5 - . A5 G5 . E5 . | ' +
-      'E5 - . D5 C5 . D5 . | F#5 - - . D#5 - . . | ' +
-      'G5 . A5 . B5 . E6 - | E6 - . D#6 C6 . B5 . | ' +
-      'A5 . B5 . C6 . D#6 . | G6 - . F#6 G6 - . .',
+      'G3 - . F#3 G3 . A3 . | B3 - . A3 G3 . E3 . | ' +
+      'E3 - . D3 C3 . D3 . | F#3 - - . D#3 - . . | ' +
+      'G3 . A3 . B3 . E4 - | E4 - . D#4 C4 . B3 . | ' +
+      'A3 . B3 . C4 . D#4 . | G4 - . F#4 G4 - . .',
     drums:
       'KKH.S.H.KKH.S.H.|KKH.S.H.KKK.S.O.|' +
       'KKH.B.H.KKH.B.H.|KKH.B.K.K.S.S.O.|' +
@@ -1076,8 +1079,8 @@ class BgmEngine {
 
       const warmth = ctx.createBiquadFilter();
       warmth.type = 'lowpass';
-      warmth.frequency.setValueAtTime(6400, ctx.currentTime);
-      warmth.Q.setValueAtTime(0.7, ctx.currentTime);
+      warmth.frequency.setValueAtTime(4200, ctx.currentTime);
+      warmth.Q.setValueAtTime(0.65, ctx.currentTime);
 
       const duck = ctx.createGain();
       duck.gain.setValueAtTime(1.0, ctx.currentTime);
@@ -1324,9 +1327,9 @@ class BgmEngine {
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime(hz, time);
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(Math.min(5800, hz * 9), time);
-      filter.frequency.exponentialRampToValueAtTime(Math.max(420, hz * 1.4), time + Math.min(0.28, safeDur));
-      filter.Q.setValueAtTime(2.0, time);
+      filter.frequency.setValueAtTime(Math.min(3400, hz * 5.2), time);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(340, hz * 1.3), time + Math.min(0.24, safeDur));
+      filter.Q.setValueAtTime(1.4, time);
 
       gain.gain.setValueAtTime(0.0001, time);
       gain.gain.linearRampToValueAtTime(vol * 1.1, time + 0.004);
@@ -1371,7 +1374,7 @@ class BgmEngine {
       // Gothic / baroque synth organ (fundamental + octave + fifth)
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(3400, time);
+      filter.frequency.setValueAtTime(2400, time);
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, time);
@@ -1381,9 +1384,9 @@ class BgmEngine {
 
       filter.connect(gain).connect(this.masterGain);
       const ratios: Array<[number, OscillatorType, number]> = [
-        [1, 'square', 0.55],
-        [2, 'triangle', 0.35],
-        [1.5, 'sine', 0.2],
+        [1, 'square', 0.62],
+        [2, 'triangle', 0.18],
+        [1.5, 'sine', 0.16],
       ];
       for (const [ratio, type, weight] of ratios) {
         const osc = ctx.createOscillator();
@@ -1409,8 +1412,8 @@ class BgmEngine {
       carrier.frequency.setValueAtTime(hz, time);
       mod.type = 'sine';
       mod.frequency.setValueAtTime(hz * 2.0, time);
-      modGain.gain.setValueAtTime(hz * 1.4, time);
-      modGain.gain.exponentialRampToValueAtTime(1, time + Math.min(0.22, safeDur));
+      modGain.gain.setValueAtTime(hz * 0.85, time);
+      modGain.gain.exponentialRampToValueAtTime(1, time + Math.min(0.2, safeDur));
 
       gain.gain.setValueAtTime(0.0001, time);
       gain.gain.linearRampToValueAtTime(vol * 1.05, time + 0.005);

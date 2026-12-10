@@ -36,6 +36,14 @@ describe('GUNGLOVE Stage & Boss BGM Engine', () => {
       expect(lead.some((s) => s.midi !== null), `${id} lead has notes`).toBe(true);
       expect(bass.some((s) => s.midi !== null), `${id} bass has notes`).toBe(true);
       expect(harmony.some((s) => s.midi !== null), `${id} harmony has notes`).toBe(true);
+
+      // Guard against shrill/piercing high-register notes across all tracks!
+      const maxLead = Math.max(...lead.map((s) => s.midi ?? 0));
+      const maxArp = Math.max(...arp.map((s) => s.midi ?? 0));
+      const maxHarm = Math.max(...harmony.map((s) => s.midi ?? 0));
+      expect(maxLead, `${id} lead pitch ceiling (<= E5)`).toBeLessThanOrEqual(76);
+      expect(maxArp, `${id} arp pitch ceiling (<= C5)`).toBeLessThanOrEqual(72);
+      expect(maxHarm, `${id} harmony pitch ceiling (<= D#5)`).toBeLessThanOrEqual(75);
     }
   });
 
