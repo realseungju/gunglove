@@ -181,40 +181,40 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
 
   stage_western: {
     id: 'stage_western',
-    title: '석양의 결투장',
-    subtitle: 'Spaghetti Western Noir',
+    title: '석양의 총격전',
+    subtitle: 'Upbeat Outlaw Gunfight',
     isBoss: false,
-    bpm: 114,
-    swing: 0.08,
-    leadVoice: 'whistle',
+    bpm: 136,
+    swing: 0.05,
+    leadVoice: 'pluck',
     bassVoice: 'gallop',
-    arpVoice: 'pluck',
-    leadGain: 0.23,
+    arpVoice: 'chip',
+    leadGain: 0.25,
     lead:
-      'D5 - . . A4 . F4 . | A4 - - . . . . . | ' +
-      'D5 - . E5 F5 . E5 D5 | C5 - - . A4 - . . | ' +
-      'Bb4 - . . A4 . G4 . | A4 - . G4 F4 - D4 . | ' +
-      'E4 . F4 . G4 . A4 . | D5 - - . . . . .',
+      'D5 . A4 . F4 . A4 . | D5 . E5 . F5 . E5 D5 | ' +
+      'C5 . G4 . E4 . G4 . | C5 . D5 . E5 - D5 C5 | ' +
+      'Bb4 . D5 . F5 . D5 . | A4 . C#5 . E5 . G5 F5 | ' +
+      'E5 . D5 . C#5 . A4 . | D5 . A4 . D5 - . .',
     bass:
-      'D2 . . D2 D2 . A2 . | D2 . . D2 F2 . A2 . | ' +
-      'D2 . . D2 D2 . A2 . | C2 . . C2 G2 . A2 . | ' +
-      'Bb1 . . Bb1 F2 . Bb2 . | A1 . . A1 E2 . A2 . | ' +
-      'G2 . . G2 A2 . . A2 | D2 . . D2 A2 . D2 .',
+      'D2 D2 A2 D2 F2 D2 A2 D2 | D2 D2 A2 D2 F2 G2 A2 D2 | ' +
+      'C2 C2 G2 C2 E2 C2 G2 C2 | C2 C2 G2 C2 E2 G2 A2 G2 | ' +
+      'Bb1 Bb1 F2 Bb1 D2 Bb1 F2 Bb1 | A1 A1 E2 A1 C#2 A1 E2 A1 | ' +
+      'G2 G2 D3 G2 A2 A2 E3 A2 | D2 D2 A2 D2 D2 . A1 .',
     arp:
-      'D3 A3 D4 . F4 . A3 . | D3 A3 F4 . D4 . A3 . | ' +
-      'D3 A3 D4 . F4 . D4 . | C3 G3 C4 . E4 . G3 . | ' +
-      'Bb2 F3 Bb3 . D4 . F3 . | A2 E3 A3 . C#4 . E3 . | ' +
-      'G2 D3 G3 . A2 E3 A3 . | D3 A3 D4 F4 A4 . . .',
+      'D4 F4 A4 D5 A4 F4 D4 A3 | D4 F4 A4 D5 F5 D5 A4 F4 | ' +
+      'C4 E4 G4 C5 G4 E4 C4 G3 | C4 E4 G4 C5 E5 C5 G4 E4 | ' +
+      'Bb3 D4 F4 Bb4 F4 D4 Bb3 F3 | A3 C#4 E4 A4 E4 C#4 A3 E3 | ' +
+      'G3 Bb3 D4 G4 A3 C#4 E4 A4 | D4 F4 A4 D5 F5 D5 A4 F4',
     harmony:
-      'F5 - . . D5 . A4 . | D5 - - . . . . . | ' +
-      'F5 - . G5 A5 . G5 F5 | E5 - - . C5 - . . | ' +
-      'D5 - . . C5 . Bb4 . | C#5 - . Bb4 A4 - F4 . | ' +
-      'G4 . A4 . Bb4 . C#5 . | F5 - - . . . . .',
+      'F5 . D5 . A4 . D5 . | F5 . G5 . A5 . G5 F5 | ' +
+      'E5 . C5 . G4 . C5 . | E5 . F5 . G5 - F5 E5 | ' +
+      'D5 . F5 . Bb5 . F5 . | C#5 . E5 . A5 . Bb5 A5 | ' +
+      'G5 . F5 . E5 . C#5 . | F5 . D5 . F5 - . .',
     drums:
-      'K..KH.W.K..KH.S.|K..KH.W.K.H.S.H.|' +
-      'K..KH.W.K..KH.S.|K..KH.W.K.S.W.H.|' +
-      'K..KH.S.K..KH.W.|K..KH.S.K.H.W.O.|' +
-      'K.H.K.H.K.H.S.S.|K..KW.S.K.H.W...',
+      'K.H.S.H.K.K.S.W.|K.H.S.H.K.K.S.O.|' +
+      'K.H.S.H.K.K.S.W.|K.H.S.K.K.S.W.O.|' +
+      'X.H.B.W.K.K.B.H.|X.H.B.W.K.K.B.O.|' +
+      'X.H.B.H.K.K.B.W.|X.K.S.S.K.W.S.O.',
   },
 
   stage_legends: {
@@ -441,39 +441,39 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   boss_ricochet: {
     id: 'boss_ricochet',
     title: '리볼버 "리코셰"',
-    subtitle: 'High Noon Russian Roulette',
+    subtitle: 'Wild West Bulletstorm',
     isBoss: true,
-    bpm: 126,
-    swing: 0.08,
-    leadVoice: 'whistle',
+    bpm: 148,
+    swing: 0.04,
+    leadVoice: 'brass',
     bassVoice: 'gallop',
     arpVoice: 'pluck',
     leadGain: 0.25,
     lead:
-      'A4 - . C5 E5 - . D5 | C5 . B4 . A4 - . . | ' +
-      'G#4 - . B4 E5 - . D5 | B4 - - . E4 - . . | ' +
-      'A4 . B4 . C5 . E5 - | F5 - . E5 D5 . C5 . | ' +
-      'B4 - . G#4 E4 . G#4 B4 | A4 - - . . . . .',
+      'A4 . C5 . E5 . A5 . | G#5 . E5 . C5 . B4 . | ' +
+      'A4 . B4 . C5 . D5 . | E5 - . D5 C5 . B4 . | ' +
+      'F5 . E5 . D5 . C5 . | E5 . D5 . C5 . B4 . | ' +
+      'A4 . C5 . E5 . G#5 . | A5 - . E5 A5 - . .',
     bass:
-      'A1 . . A1 E2 . A2 . | A1 . . A1 C2 . E2 . | ' +
-      'E1 . . E1 B1 . E2 . | E1 . . E1 G#1 . B1 . | ' +
-      'F1 . . F1 C2 . F2 . | D2 . . D2 A2 . D2 . | ' +
-      'E1 . . E1 B1 . E2 . | A1 . E2 . A1 - . .',
+      'A1 A1 E2 A1 C2 A1 E2 A1 | E1 E1 B1 E1 G#1 E1 B1 E1 | ' +
+      'F1 F1 C2 F1 D2 D2 A2 D2 | E1 E1 B1 E1 G#1 B1 E2 B1 | ' +
+      'F1 F1 C2 F1 F1 F1 C2 F1 | E1 E1 B1 E1 E1 E1 G#1 B1 | ' +
+      'D2 D2 A2 D2 E2 E2 B2 E2 | A1 A1 E2 A1 A1 . E1 .',
     arp:
-      'A3 E4 A4 C5 . E4 A4 . | A3 E4 C5 A4 . E4 C4 . | ' +
-      'E3 B3 E4 G#4 . B3 E4 . | E3 B3 G#4 E4 . B3 G#3 . | ' +
-      'F3 C4 F4 A4 . C4 F4 . | D3 A3 D4 F4 . A3 D4 . | ' +
-      'E3 B3 E4 G#4 B4 G#4 E4 B3 | A3 E4 A4 C5 E5 . . .',
+      'A3 C4 E4 A4 E4 C4 A3 E3 | E3 G#3 B3 E4 B3 G#3 E3 B2 | ' +
+      'F3 A3 C4 F4 D3 F3 A3 D4 | E3 G#3 B3 E4 G#4 E4 B3 G#3 | ' +
+      'F3 A3 C4 F4 A4 F4 C4 A3 | E3 G#3 B3 E4 G#4 E4 B3 G#3 | ' +
+      'D3 F3 A3 D4 E3 G#3 B3 E4 | A3 C4 E4 A4 C5 A4 E4 C4',
     harmony:
-      'C5 - . E5 A5 - . G#5 | E5 . D5 . C5 - . . | ' +
-      'B4 - . D5 G#5 - . F5 | D5 - - . G#4 - . . | ' +
-      'C5 . D5 . E5 . A5 - | A5 - . G#5 F5 . E5 . | ' +
-      'D5 - . B4 G#4 . B4 D5 | C5 - - . . . . .',
+      'C5 . E5 . A5 . C6 . | B5 . G#5 . E5 . D5 . | ' +
+      'C5 . D5 . E5 . F5 . | G#5 - . F5 E5 . D5 . | ' +
+      'A5 . G#5 . F5 . E5 . | G#5 . F5 . E5 . D5 . | ' +
+      'C5 . E5 . A5 . B5 . | C6 - . A5 C6 - . .',
     drums:
-      'K..KH.W.K..KS.H.|K..KW.H.K.K.S.O.|' +
-      'K..KH.W.K..KS.H.|K..KW.S.K.W.S.H.|' +
-      'X..KB.W.X..KB.H.|X..KB.W.K.K.S.O.|' +
-      'K.W.K.W.K.S.W.S.|K..KS.W.K.H.W...',
+      'K.H.S.W.K.K.S.H.|K.K.S.W.K.H.S.O.|' +
+      'X.H.B.W.K.K.B.H.|X.K.B.W.K.S.S.O.|' +
+      'KKH.B.W.KKH.B.H.|KKH.B.W.KKK.B.O.|' +
+      'X.K.B.W.X.K.B.W.|KKK.S.S.K.W.S.O.',
   },
 
   boss_ali: {

@@ -18,3 +18,4 @@ android/app/src/main/assets/public/
 *.pem
 key.properties
 android/app/release/
+bgm-exports/
