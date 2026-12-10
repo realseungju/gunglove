@@ -3,6 +3,7 @@ import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { sfx } from './audio/sfx';
+import { BGM_TRACKS, bgm, resolveBgmTrack } from './audio/bgm';
 import {
   createEnemyScoutState,
   LEAGUE_ORDER,
@@ -306,8 +307,17 @@ class GungloveApp {
     this.mountShell();
     this.bindKeyboard();
     // Global passive unlock so Android WebView AudioContext never stays muted!
-    window.addEventListener('pointerdown', () => sfx.unlock(), { passive: true });
+    const unlockAudio = () => {
+      sfx.unlock();
+      bgm.unlockAndResume();
+    };
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      bgm.setBackgroundPaused(document.hidden);
+    });
     void this.initNativeShell();
+    this.syncStageBgm(false);
     this.renderUI();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
     if (restored) {
@@ -449,8 +459,11 @@ class GungloveApp {
       await CapApp.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
           sfx.unlock();
+          bgm.setBackgroundPaused(false);
+          bgm.unlockAndResume();
         } else {
           this.persistCurrentRun();
+          bgm.setBackgroundPaused(true);
         }
       });
     } catch {
@@ -517,6 +530,7 @@ class GungloveApp {
       // Ignore storage errors
     }
     sfx.unlock();
+    bgm.unlockAndResume();
     sfx.playRoundBell();
     this.state.showOnboarding = false;
     this.renderUI();
@@ -610,6 +624,7 @@ class GungloveApp {
           <div class="top-actions">
             <button class="icon-btn gym-toggle-btn" id="btn-gym" title="트레이닝 체육관">🏆 0</button>
             <button class="icon-btn league-toggle-btn" id="btn-league" title="리그 전환">복싱 전설 ▶</button>
+            <button class="icon-btn" id="btn-bgm" title="배경음악">${bgm.isEnabled() ? '🎵' : '🔇'}</button>
             <button class="icon-btn" id="btn-mute" title="소리">소리 ON</button>
             <button class="icon-btn" id="btn-help" title="규칙">규칙</button>
           </div>
@@ -689,8 +704,23 @@ class GungloveApp {
       this.renderUI();
     });
 
+    this.root.querySelector('#btn-bgm')?.addEventListener('click', () => {
+      sfx.unlock();
+      const nextOn = !bgm.isEnabled();
+      bgm.setEnabled(nextOn);
+      const btn = this.root.querySelector('#btn-bgm');
+      if (btn) btn.textContent = nextOn ? '🎵' : '🔇';
+      const cur = bgm.getCurrentTrack();
+      this.showToast(
+        nextOn
+          ? `🎵 BGM ON${cur ? ` · ${cur.title}` : ''}`
+          : '🔇 BGM OFF (효과음 유지)',
+      );
+    });
+
     this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
       sfx.muted = !sfx.muted;
+      bgm.setMasterMuted(sfx.muted);
       const btn = this.root.querySelector('#btn-mute');
       if (btn) btn.textContent = sfx.muted ? '소리 OFF' : '소리 ON';
     });
@@ -1104,6 +1134,11 @@ class GungloveApp {
         isFatalBlow,
         playerPerks: this.state.perks,
       });
+      if (ev.type === 'ko' || isFatalBlow) {
+        bgm.duck(0.16, 2.2);
+      } else if (ev.type === 'phase_shift') {
+        bgm.setIntensity(2);
+      }
       if (!isFatalBlow) sfx.playEvent(ev);
       this.renderUI();
 
@@ -1230,6 +1265,7 @@ class GungloveApp {
       newlyScouted > 0
         ? `턴 ${this.state.turnNumber} · 회피·파쇄 간파로 적 정보 ${newlyScouted}칸 추가 공개!`
         : `턴 ${this.state.turnNumber} · ${shortRoundTip(arch)}`;
+    this.syncStageBgm(false);
     this.persistCurrentRun();
     this.renderUI();
   }
@@ -1298,7 +1334,12 @@ class GungloveApp {
           highlightSlowMo: !clip.isKo,
           playerPerks: this.state.perks,
         });
-        if (!isFatalBlow) sfx.playEvent(ev);
+        if (ev.type === 'ko' || isFatalBlow) {
+        bgm.duck(0.16, 2.2);
+      } else if (ev.type === 'phase_shift') {
+        bgm.setIntensity(2);
+      }
+      if (!isFatalBlow) sfx.playEvent(ev);
         this.renderUI();
 
         if (isFatalBlow) continue;
@@ -1362,6 +1403,7 @@ class GungloveApp {
           this.state.lastClearReward = { earned: earnedPt, isFirstClear: true, unlockedRelic: bossRelic };
           this.state.mode = 'victory';
           this.state.logLine = `👑 초월의 탑 100층 완전 정복!! 🏆 +${earnedPt} PT · 🌌 창조주의 건글러브 획득!!`;
+          bgm.duck(0.18, 1.6);
           sfx.playVictoryFanfare();
           await adService.maybeShowInterstitial(this.state.completedRuns);
         } else if (clearedFloor % 10 === 5) {
@@ -1401,6 +1443,7 @@ class GungloveApp {
         };
         this.state.mode = 'victory';
         this.state.logLine = `${LEAGUES[this.state.leagueId].name} 제패! 🏆 +${reward.earned} PT · ${RELICS[leagueRelic].icon} ${RELICS[leagueRelic].name} 흡수!`;
+        bgm.duck(0.18, 1.6);
         sfx.playVictoryFanfare();
         await adService.maybeShowInterstitial(this.state.completedRuns);
       } else {
@@ -1502,6 +1545,7 @@ class GungloveApp {
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
     sfx.playRoundBell();
+    this.syncStageBgm(true);
     this.persistCurrentRun();
     this.renderUI();
   }
@@ -1550,6 +1594,7 @@ class GungloveApp {
     const next = fusePerks(this.state.perks, fusionId);
     if (next === this.state.perks) return;
     sfx.unlock();
+    bgm.unlockAndResume();
     sfx.playRoundBell();
     this.state.perks = next;
     this.state.inspectedPerk = null;
@@ -1605,6 +1650,7 @@ class GungloveApp {
 
   private switchLeague(leagueId: LeagueId, carryOverPerks: boolean): void {
     sfx.unlock();
+    bgm.unlockAndResume();
     sfx.playRoundBell();
     this.replayToken++;
     this.ringCanvas?.setReplayBadge(null);
@@ -1645,12 +1691,33 @@ class GungloveApp {
 
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
+    this.syncStageBgm(true);
     this.persistCurrentRun();
     this.renderUI();
   }
 
+  private syncStageBgm(announceBoss: boolean): void {
+    const arch = this.getCurrentArchetype();
+    const trackId = resolveBgmTrack(this.state.leagueId, arch.id, this.state.towerFloor);
+    const e = this.state.enemy;
+    const isHighIntensity =
+      e.enraged ||
+      (e.chronosPhase ?? 1) >= 2 ||
+      (e.alphaPhase ?? 1) >= 2 ||
+      e.hp <= Math.ceil(e.maxHp * 0.45) ||
+      Boolean(this.state.player.overdriveActive);
+    const changed = bgm.playTrack(trackId, isHighIntensity ? 2 : 1);
+    if (changed && announceBoss && bgm.isEnabled() && !sfx.muted) {
+      const spec = BGM_TRACKS[trackId];
+      if (spec.isBoss) {
+        this.showToast(`🎵 BOSS BGM: ${spec.title} — ${spec.subtitle}`);
+      }
+    }
+  }
+
   private startTowerRun(startFloor: number, carryOverPerks = false): void {
     sfx.unlock();
+    bgm.unlockAndResume();
     sfx.playRoundBell();
     this.replayToken++;
     this.ringCanvas?.setReplayBadge(null);
@@ -1709,6 +1776,7 @@ class GungloveApp {
     };
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
+    this.syncStageBgm(true);
     if (starterDraftCount === 0) this.persistCurrentRun();
     this.renderUI();
   }
@@ -2601,6 +2669,7 @@ class GungloveApp {
         this.state.player.overdriveActive = !this.state.player.overdriveActive;
         if (this.state.player.overdriveActive) sfx.playOverdriveActivate();
         else sfx.playClick();
+        this.syncStageBgm(false);
         this.state.logLine = this.state.player.overdriveActive
           ? '🔥 OVERDRIVE 발동!! 이번 턴 탄창 소모 0 · 명중 100% · 마지막 공격 +3뎀!'
           : '오버드라이브 발동 취소 (다음 턴으로 보존)';
