@@ -33,6 +33,7 @@ import {
 import {
   ALL_GYM_SKILLS,
   awardLeagueClearPoints,
+  calcScaledHeal,
   canUpgradeSkill,
   clearActiveRun,
   clearGymMeta,
@@ -46,6 +47,7 @@ import {
   GYM_SKILL_DEFS,
   loadActiveRun,
   loadGymMeta,
+  MAX_ACTIVE_RELICS,
   purchaseGymUpgrade,
   recordBossEncounter,
   recordTowerProgress,
@@ -74,7 +76,7 @@ import {
   replacePerkAt,
 } from './game/perks';
 import { getRelicForLeague, RELIC_ORDER, RELICS } from './game/relics';
-import { getTowerBossRelic, getTowerFloorConfig, MUTATORS } from './game/tower';
+import { getTowerAttackBonus, getTowerBossRelic, getTowerFloorConfig, MUTATORS } from './game/tower';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -979,6 +981,7 @@ class GungloveApp {
       getEffectiveGymLevels(this.meta),
       this.state.relics,
       this.state.activeMutators,
+      this.state.towerFloor,
     );
 
     // Build exact 6-slot playback order (2 actions per beat, ordered by actual turn execution!)
@@ -1394,8 +1397,20 @@ class GungloveApp {
         const earnedPt = towerProg.earnedPt;
         saveGymMeta(this.meta);
         if (bossRelic && !this.state.runAbsorbedRelics.includes(bossRelic)) {
+          const prevActiveCount = this.state.relics.length;
           this.state.runAbsorbedRelics.push(bossRelic);
           this.state.relics = resolveActiveRelics(this.meta.equippedRelic, this.state.runAbsorbedRelics);
+          if (prevActiveCount >= MAX_ACTIVE_RELICS) {
+            const overflowHeal = calcScaledHeal(this.state.player.maxHp, 0.25, 6);
+            this.state.player.hp = Math.min(this.state.player.maxHp, this.state.player.hp + overflowHeal);
+            this.meta = {
+              ...this.meta,
+              points: this.meta.points + 1,
+              totalEarned: this.meta.totalEarned + 1,
+            };
+            saveGymMeta(this.meta);
+            this.showToast(`✨ 유물 3슬롯 공명 교체! 초과 보너스 HP +${overflowHeal} · 🏆 +1 PT!`);
+          }
         }
         if (clearedFloor >= 100) {
           clearActiveRun();
@@ -1458,7 +1473,12 @@ class GungloveApp {
             totalEarned: this.meta.totalEarned + 1,
           };
           saveGymMeta(this.meta);
-          this.state.luckyJackpotText = '🎰 럭키 잭팟 발동!! 보너스 🏆 +1 PT & 추가 HP +4 회복!';
+          const jackpotHeal = calcScaledHeal(
+            this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0),
+            0.15,
+            4,
+          );
+          this.state.luckyJackpotText = `🎰 럭키 잭팟 발동!! 보너스 🏆 +1 PT & 추가 HP +${jackpotHeal}(15%) 회복!`;
         } else {
           this.state.luckyJackpotText = null;
         }
@@ -1511,11 +1531,17 @@ class GungloveApp {
     }
 
     const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
-    const luckyBonusHeal = this.state.luckyJackpotText?.includes('럭키 잭팟') ? 4 : 0;
+    const restoredBaseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
+    const nextMaxHp = this.state.cornerChoice === 'tune' ? restoredBaseMaxHp + 3 : restoredBaseMaxHp;
+    const luckyBonusHeal = this.state.luckyJackpotText?.includes('럭키 잭팟')
+      ? calcScaledHeal(nextMaxHp, 0.15, 4)
+      : 0;
     this.state.luckyJackpotText = null;
-    const prevMaxHp = this.state.player.maxHp;
-    const nextMaxHp = this.state.cornerChoice === 'tune' ? prevMaxHp + 3 : prevMaxHp;
-    const healAmount = (this.state.cornerChoice === 'tune' ? 3 : 8) + extraSkipHeal + luckyBonusHeal;
+    const cornerHeal =
+      this.state.cornerChoice === 'tune'
+        ? calcScaledHeal(nextMaxHp, 0.12, 3)
+        : calcScaledHeal(nextMaxHp, 0.35, 8);
+    const healAmount = cornerHeal + extraSkipHeal + luckyBonusHeal;
 
     this.state.player = {
       ...createPlayer(this.state.perks),
@@ -1524,6 +1550,7 @@ class GungloveApp {
       maxAmmo: nextMaxAmmo,
       ammo: nextMaxAmmo,
       overdrive: Math.min(100, this.state.player.overdrive ?? 0),
+      reaperMaxHpEroded: 0,
     };
     this.state.enemy = createEnemy(arch);
     applyRoundStartEffects(this.state.player, this.state.enemy, nextMutators, this.state.relics);
@@ -1587,7 +1614,8 @@ class GungloveApp {
 
   private skipPerkForHeal(): void {
     sfx.playClick();
-    this.advanceRoundWithPerks(4);
+    const baseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
+    this.advanceRoundWithPerks(calcScaledHeal(baseMaxHp, 0.18, 4));
   }
 
   private applyFusion(fusionId: PerkId): void {
@@ -1658,16 +1686,28 @@ class GungloveApp {
     if (carryOverPerks) {
       const perks = [...this.state.perks];
       const clearedRelic = getRelicForLeague(this.state.leagueId);
-      const runAbsorbedRelics = this.state.runAbsorbedRelics.includes(clearedRelic)
-        ? [...this.state.runAbsorbedRelics]
-        : [...this.state.runAbsorbedRelics, clearedRelic];
+      const prevActiveCount = this.state.relics.length;
+      const wasNewRelic = !this.state.runAbsorbedRelics.includes(clearedRelic);
+      const runAbsorbedRelics = wasNewRelic
+        ? [...this.state.runAbsorbedRelics, clearedRelic]
+        : [...this.state.runAbsorbedRelics];
       const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
+      if (wasNewRelic && prevActiveCount >= MAX_ACTIVE_RELICS) {
+        this.meta = {
+          ...this.meta,
+          points: this.meta.points + 1,
+          totalEarned: this.meta.totalEarned + 1,
+        };
+        saveGymMeta(this.meta);
+        this.showToast(`✨ 유물 3슬롯 공명 교체! 초과 보너스 🏆 +1 PT!`);
+      }
       const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
+      const restoredMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
       const arch = LEAGUES[leagueId].enemies[0];
       const player = {
         ...createPlayer(perks),
-        maxHp: this.state.player.maxHp,
-        hp: this.state.player.maxHp,
+        maxHp: restoredMaxHp,
+        hp: restoredMaxHp,
         maxAmmo: nextMaxAmmo,
         ammo: nextMaxAmmo,
       };
@@ -2226,9 +2266,14 @@ class GungloveApp {
           })
           .join('');
 
+        const towerAtk = getTowerAttackBonus(s.towerFloor);
+        const towerAtkBadge =
+          towerAtk > 0
+            ? `<span class="mutator-pill" style="border-color:#f97316;color:#fdba74;cursor:default">⚔️ 초월 위력 +${towerAtk}</span>`
+            : '';
         const mutRowHtml =
-          s.activeMutators.length > 0
-            ? `<div class="mutator-pills-row">${s.activeMutators
+          s.activeMutators.length > 0 || towerAtk > 0
+            ? `<div class="mutator-pills-row">${towerAtkBadge}${s.activeMutators
                 .map((mid) => {
                   const m = MUTATORS[mid];
                   const activeCls = s.inspectedMutator === mid ? 'is-active' : '';
@@ -3254,6 +3299,10 @@ class GungloveApp {
 
       const isFull = s.perks.length >= MAX_PERK_SLOTS;
       const isStarterDraft = s.starterDraftRemaining > 0;
+      const baseMaxHpPreview = s.player.maxHp + (s.player.reaperMaxHpEroded ?? 0);
+      const healPreview = calcScaledHeal(baseMaxHpPreview, 0.35, 8);
+      const tuneHealPreview = calcScaledHeal(baseMaxHpPreview + 3, 0.12, 3);
+      const skipHealPreview = calcScaledHeal(baseMaxHpPreview, 0.18, 4);
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
@@ -3266,10 +3315,10 @@ class GungloveApp {
                 : `
                   <div class="cornerman-row">
                     <button class="corner-opt ${s.cornerChoice === 'heal' ? 'selected' : ''}" id="corner-heal">
-                      응급 처치<br/><strong>HP +8 회복</strong>
+                      응급 처치<br/><strong>HP +${healPreview} 회복 (35%)</strong>
                     </button>
                     <button class="corner-opt ${s.cornerChoice === 'tune' ? 'selected' : ''}" id="corner-tune">
-                      글러브 튜닝<br/><strong>최대 HP +3 · 회복 +3</strong>
+                      글러브 튜닝<br/><strong>최대 HP +3 · 회복 +${tuneHealPreview} (12%)</strong>
                     </button>
                   </div>
                 `
@@ -3282,7 +3331,7 @@ class GungloveApp {
             ${choicesHtml}
             ${
               isFull
-                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지 (스킵 · HP +4 추가 회복)</button>`
+                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지 (스킵 · HP +${skipHealPreview}(18%) 추가 회복)</button>`
                 : ''
             }
             ${

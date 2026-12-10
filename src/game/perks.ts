@@ -88,7 +88,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
     name: '인파이트 러시',
     build: 'brawler',
     tag: '인파이터',
-    desc: '스텝인 직후 또는 1칸 초근접 밀착 시 어퍼·훅 피해 +2!',
+    desc: '스텝인 직후 어퍼·훅 피해 +2! (스텝인 없이 1칸 초근접 밀착 시 +1)',
     accent: '#fb923c',
   },
   iron_gloves: {

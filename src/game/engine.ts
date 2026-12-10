@@ -2,6 +2,7 @@ import { createZeroGymLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import { hasPerk } from './perks';
 import { hasRelic } from './relics';
+import { getTowerAttackBonus } from './tower';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -115,6 +116,9 @@ export function createPlayer(perks: PerkId[] = []): FighterState {
     phaseStepReady: false,
     solarHeat: 0,
     solarBurstReady: false,
+    aliDodgeCharges: 2,
+    aliDodgeCooldown: 0,
+    reaperMaxHpEroded: 0,
     lastHitMove: null,
     lastMove: null,
     spriteId: 'player',
@@ -460,8 +464,32 @@ function getUpperFarTaunt(spriteId: FighterState['spriteId']): string {
   }
 }
 
+const GIANT_SLAYER_MOVES = new Set<MoveId>([
+  'flame_lance',
+  'chrono_collapse',
+  'card_trick',
+  'emperor_decree',
+  'tidal_wave',
+  'asura_wrath',
+  'malware_spike',
+  'solar_flare',
+  'omega_genesis',
+]);
+
 /**
- * Resolves a full 3-beat exchange with all boss gimmicks, 12 perks, far-edge uppercut dodge & slip graze.
+ * Giant-Slayer anti-tank bonus: punishes high-HP face-tanking without hurting baseline/checkpoint (<=26 HP) players.
+ * - Signature boss moves: 25% of HP above 22 (HP 26 -> +1, HP 42 -> +5, HP 55 -> +8, HP 70 -> +12)
+ * - Standard Tower enemy hits: 15% of HP above 26 (HP 26 -> +0, HP 46 -> +3, HP 60 -> +5)
+ */
+export function calcGiantSlayerBonus(targetHp: number, isSignature = true): number {
+  if (isSignature) {
+    return Math.max(0, Math.floor((targetHp - 22) * 0.25));
+  }
+  return Math.max(0, Math.floor((targetHp - 26) * 0.15));
+}
+
+/**
+ * Resolves a full 3-beat exchange with all boss gimmicks, 34 perks, Tower scaling & anti-tank mechanics.
  */
 export function resolveExchange(
   initialPlayer: FighterState,
@@ -474,9 +502,11 @@ export function resolveExchange(
   gymLevels?: GymLevels,
   playerRelics: RelicId[] = [],
   mutators: MutatorId[] = [],
+  towerFloor: number | null = null,
 ): ExchangeResult {
   const effectiveGym = gymLevels ?? createZeroGymLevels();
   const hasMut = (m: MutatorId) => mutators.includes(m);
+  const towerAtkBonus = getTowerAttackBonus(towerFloor);
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
   player.stepGuardActive = false;
@@ -485,6 +515,10 @@ export function resolveExchange(
   player.trapStepReady = false;
   player.phantomPriority = false;
   player.aliAutoDodgeUsed = false;
+  if (player.aliDodgeCharges === undefined) player.aliDodgeCharges = 2;
+  if ((player.aliDodgeCooldown ?? 0) > 0) {
+    player.aliDodgeCooldown = Math.max(0, (player.aliDodgeCooldown ?? 0) - 1);
+  }
   const isOverdriveTurn = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
   const chargeOverdrive = (delta: number) => {
     if (!isOverdriveTurn) {
@@ -557,6 +591,9 @@ export function resolveExchange(
   let playerSlipUses = 0;
   let enemySlipUses = 0;
   let playerComboHits = 0;
+  const playerComboHitMoves: MoveId[] = [];
+  let playerJabCountThisTurn = 0;
+  const playerAttackMoveCounts: Partial<Record<MoveId, number>> = {};
   let boltTrialCompleted = false;
   let asuraCounterplays = 0;
   const nextChronosEchoTiles: number[] = [];
@@ -1562,8 +1599,21 @@ export function resolveExchange(
           (move === 'death_toll' && (actor.reaperDoom ?? 3) <= 0),
       );
 
-      if (stats.advanceBefore > 0) {
-        shiftFighter(actor, target, stats.advanceBefore);
+      let isFatiguedJab = false;
+      if (isPlayer) {
+        playerAttackMoveCounts[move] = (playerAttackMoveCounts[move] ?? 0) + 1;
+        if (move === 'jab') {
+          playerJabCountThisTurn += 1;
+          if (playerJabCountThisTurn >= 2) {
+            isFatiguedJab = true;
+          }
+        }
+      }
+
+      const effectiveAdvanceBefore =
+        isPlayer && move === 'jab' && isFatiguedJab ? 0 : stats.advanceBefore;
+      if (effectiveAdvanceBefore > 0) {
+        shiftFighter(actor, target, effectiveAdvanceBefore);
       }
 
       // R40 Phantom Joker Trap! Attacking into joker_trap zeros player ammo & exposes!
@@ -1844,12 +1894,13 @@ export function resolveExchange(
         continue;
       }
 
-      // Case B0.5: Muhammad Alian passive OR Player Relic Ali — auto-evades slow (speed <= 1) non-counter attacks!
+      // Case B0.5: Muhammad Alian passive OR Player Relic Ali (max 2/round, 2-turn cooldown, +1 ammo, no free counter!)
       const actorEffSpeed = getEffectiveSpeed(actor, target, move, playerPerks);
       const isRelicAliDodge =
         !isPlayer &&
         hasRelic(playerRelics, 'relic_ali') &&
-        !target.aliAutoDodgeUsed &&
+        (target.aliDodgeCharges ?? 2) > 0 &&
+        (target.aliDodgeCooldown ?? 0) === 0 &&
         actorEffSpeed <= 1 &&
         !actor.counterReady &&
         !effectiveUnslippable;
@@ -1858,12 +1909,18 @@ export function resolveExchange(
         isRelicAliDodge
       ) {
         applyRecoil();
-        actor.exposed = true;
+        actor.exposed = !isRelicAliDodge;
         actor.lastHitMove = null;
         actor.lastMove = move;
         if (isPlayer) playerComboHits = 0;
-        if (isRelicAliDodge) target.aliAutoDodgeUsed = true;
-        target.counterReady = true;
+        if (isRelicAliDodge) {
+          target.aliAutoDodgeUsed = true;
+          target.aliDodgeCharges = Math.max(0, (target.aliDodgeCharges ?? 2) - 1);
+          target.aliDodgeCooldown = 2;
+          target.ammo = Math.min(target.maxAmmo, target.ammo + 1);
+        } else {
+          target.counterReady = true;
+        }
         events.push({
           beatIndex,
           actor: actor.side,
@@ -1872,7 +1929,7 @@ export function resolveExchange(
           type: 'attack_dodged',
           damage: 0,
           bonusTags: isRelicAliDodge
-            ? ['🦋 나비 유물 회피!', '카운터 장전']
+            ? ['🦋 나비 유물 회피!', `+1탄 (잔여 ${target.aliDodgeCharges ?? 0}회)`]
             : ['알리 셔플 회피!', '느린 공격 무효'],
           actorPosBefore,
           actorPosAfter: actor.pos,
@@ -1883,7 +1940,7 @@ export function resolveExchange(
           actorAmmoAfter: actor.ammo,
           targetAmmoAfter: target.ammo,
           summary: isRelicAliDodge
-            ? `${target.name} 🦋 나비 유물 자동 회피! (느린 공격 무효 → 카운터!)`
+            ? `${target.name} 🦋 나비 유물 자동 회피 (+1탄 · 잔여 ${target.aliDodgeCharges ?? 0}회)!`
             : `${target.name} 나비처럼 자동 회피! (느린 공격 무효 · 셋업/카운터 필수)`,
         });
         continue;
@@ -2241,9 +2298,9 @@ export function resolveExchange(
               dodgeTags.push('표식 정화 -1!');
             }
             if (target.side === 'player' && actor.spriteId === 'reaper') {
-              actor.reaperDoom = Math.min(3, (actor.reaperDoom ?? 3) + 2);
+              actor.reaperDoom = Math.min(3, (actor.reaperDoom ?? 3) + 1);
               actor.reaperReverseBrand = true;
-              dodgeTags.push(`💀 카운트 되감기(${actor.reaperDoom})·역낙인+2!`);
+              dodgeTags.push(`💀 카운트 되감기(${actor.reaperDoom})·역낙인+3!`);
             }
             if (target.side === 'player' && actor.spriteId === 'old_bolt' && actor.boltTrial === 'slip_dodge') {
               boltTrialCompleted = true;
@@ -2364,8 +2421,11 @@ export function resolveExchange(
           playerPerks,
           gymLevels: effectiveGym,
         });
-        if (acc.chance < 1 && rng() >= acc.chance) {
-          const pct = Math.round(acc.chance * 100);
+        const repeatPenalty =
+          hasMut('mut_jab_read') && (playerAttackMoveCounts[move] ?? 0) >= 2 ? 0.2 : 0;
+        const effectiveAccChance = Math.max(0.3, acc.chance - repeatPenalty);
+        if (effectiveAccChance < 1 && rng() >= effectiveAccChance) {
+          const pct = Math.round(effectiveAccChance * 100);
           playerComboHits = 0;
           if (acc.isFarUpper) {
             const taunt = getUpperFarTaunt(target.spriteId);
@@ -2501,7 +2561,7 @@ export function resolveExchange(
       }
 
       // === JAB & CROSS OUTBOXING UPGRADE ===
-      // 1) Perk Counter-Jab / Fusion Stopper-Jab: fast Jab beating an enemy attack has 40%/60%/65% chance to CANCEL enemy's attack!
+      // 1) Perk Counter-Jab / Fusion Stopper-Jab: fast Jab beating an enemy attack cancels enemy attack (halved on fatigued 2nd+ jab!)
       if (
         isPlayer &&
         move === 'jab' &&
@@ -2510,7 +2570,8 @@ export function resolveExchange(
         hasPerk(playerPerks, 'counter_jab')
       ) {
         const isStopper = hasPerk(playerPerks, 'stopper_jab');
-        const stunChance = isStopper ? 0.65 : target.markStacks > 0 ? 0.6 : 0.4;
+        const baseStunChance = isStopper ? 0.65 : target.markStacks > 0 ? 0.6 : 0.4;
+        const stunChance = isFatiguedJab ? baseStunChance * 0.5 : baseStunChance;
         if (rng() < stunChance) {
           enemyCounterJabStunned = true;
           if (target.spriteId === 'asura') asuraCounterplays += 1;
@@ -2559,6 +2620,29 @@ export function resolveExchange(
         const sealed = actor.asuraSealedArms ?? 0;
         damage = Math.max(1, damage - sealed);
         bonusTags.push(`🔥 봉인된 팔 -${sealed}`);
+      }
+      // === TOWER FLOOR ATTACK SCALING & GIANT-SLAYER ANTI-TANK ===
+      if (!isPlayer && towerAtkBonus > 0) {
+        damage += towerAtkBonus;
+        bonusTags.push(`⚔️ 초월 위력 +${towerAtkBonus}`);
+      }
+      if (!isPlayer && GIANT_SLAYER_MOVES.has(move)) {
+        const gsBonus = calcGiantSlayerBonus(target.hp, true);
+        if (gsBonus > 0) {
+          damage += gsBonus;
+          bonusTags.push(`🩸 거인 학살 +${gsBonus}`);
+        }
+      } else if (!isPlayer && towerAtkBonus > 0) {
+        const towerGs = calcGiantSlayerBonus(target.hp, false);
+        if (towerGs > 0) {
+          damage += towerGs;
+          bonusTags.push(`🩸 초월 거인학살 +${towerGs}`);
+        }
+      }
+      if (!isPlayer && hasMut('mut_giant_slayer') && stats.damage >= 4) {
+        const mutGs = Math.max(1, Math.round(target.hp * 0.15));
+        damage += mutGs;
+        bonusTags.push(`🩸 변이 거인학살 +${mutGs}`);
       }
       // === MUTATORS: Blood Arena (+1), Sniper Ring (dist>=3 +2), Melee Thorns (dist<=2 -1 reflect) ===
       if (hasMut('mut_blood')) {
@@ -2706,15 +2790,24 @@ export function resolveExchange(
         if (target.ammo > 0) target.ammo = Math.max(0, target.ammo - 1);
         bonusTags.push('⚡ 연쇄 번개 +2·탄-1!');
       }
-      // League 6 Reaper Doom Countdown & Reverse Brand!
+      // League 6 Reaper Soul Harvest (25% current HP + -2 maxHp erosion) & Reverse Brand (+3)!
       if (!isPlayer && actor.spriteId === 'reaper' && move === 'reaper_brand') {
+        const harvestDmg = Math.max(4, Math.round(target.hp * 0.25));
+        damage = Math.max(damage, harvestDmg);
         actor.reaperDoom = Math.max(0, (actor.reaperDoom ?? 3) - 1);
-        bonusTags.push(`💀 사신 카운트 ${actor.reaperDoom}!`);
+        bonusTags.push(`💀 영혼 수확(25%→${harvestDmg})`, `카운트 ${actor.reaperDoom}!`);
+        if (target.maxHp > 10) {
+          const erode = Math.min(2, target.maxHp - 10);
+          target.maxHp -= erode;
+          target.reaperMaxHpEroded = (target.reaperMaxHpEroded ?? 0) + erode;
+          if (target.hp > target.maxHp) target.hp = target.maxHp;
+          bonusTags.push(`최대HP -${erode}`);
+        }
       }
       if (isPlayer && target.spriteId === 'reaper' && target.reaperReverseBrand) {
         target.reaperReverseBrand = false;
-        damage += 2;
-        bonusTags.push('💀 사신 역낙인 +2!');
+        damage += 3;
+        bonusTags.push('💀 사신 역낙인 +3!');
       }
       // League 6 Musashi Heaven/Earth Counter-Stance Vulnerability (+2 & Exposed!) & CLASH 2x!
       if (isPlayer && target.spriteId === 'musashi') {
@@ -2835,14 +2928,22 @@ export function resolveExchange(
         }
       }
 
-      // Boxing Combo Chain (Player consecutive hits in a turn: 2-HIT +1/+2, 3-HIT FINISHER +3/+5/+6 & pierce & +1/+2 ammo!)
+      // Boxing Combo Chain (Player consecutive hits in a turn: 2-HIT +1/+2, 3-HIT FINISHER requires >=2 distinct moves!)
+      let triggeredRealFinisher = false;
       if (isPlayer) {
+        if (playerComboHits === 0) playerComboHitMoves.length = 0;
         playerComboHits += 1;
+        playerComboHitMoves.push(move);
+        const hasComboVariety = new Set(playerComboHitMoves).size >= 2;
         if (playerComboHits === 2) {
           const hit2Bonus = hasPerk(playerPerks, 'rhythm_engine') ? 2 : 1;
           damage += hit2Bonus;
           bonusTags.push(`2-HIT COMBO (+${hit2Bonus})`);
+        } else if (playerComboHits >= 3 && !hasComboVariety) {
+          damage += 1;
+          bonusTags.push('단조 3연타(+1 · 기술 조합 시 피니셔!)');
         } else if (playerComboHits >= 3) {
+          triggeredRealFinisher = true;
           const hit3Bonus = hasPerk(playerPerks, 'gunboxing_sonata')
             ? 6
             : hasPerk(playerPerks, 'rhythm_engine')
@@ -2950,15 +3051,16 @@ export function resolveExchange(
         bonusTags.push('풋워크 +1');
       }
 
-      // Perk: Infight Rush (step_in -> upper/hook OR point-blank dist === 1 upper/hook: +2!)
+      // Perk: Infight Rush (step_in -> upper/hook: +2, plain point-blank dist === 1 without step_in: +1!)
       if (
         isPlayer &&
         (hadStepInSetup || dist === 1) &&
         (move === 'upper' || move === 'hook') &&
         hasPerk(playerPerks, 'infight_rush')
       ) {
-        damage += 2;
-        bonusTags.push(dist === 1 && !hadStepInSetup ? '인파이트 밀착 +2' : '인파이트 +2');
+        const infightBonus = hadStepInSetup ? 2 : 1;
+        damage += infightBonus;
+        bonusTags.push(hadStepInSetup ? '인파이트 +2' : '인파이트 밀착 +1');
       }
       // Perk: Dragon's Breath point-blank dist === 1 extra flame +1!
       if (isPlayer && move === 'upper' && dist === 1 && hasPerk(playerPerks, 'dragons_breath')) {
@@ -3023,14 +3125,22 @@ export function resolveExchange(
           target.shieldReflect = false;
           target.exposed = true;
           const breakBonus =
-            (shatteredStacks >= 2 ? 3 : 2) + (isPlayer && effectiveGym.hook >= 2 ? 1 : 0);
+            (shatteredStacks >= 2 ? 3 : 2) +
+            (isPlayer && effectiveGym.hook >= 2 ? 1 : 0) +
+            (isPlayer && hasRelic(playerRelics, 'relic_lubu') ? 2 : 0);
           damage += breakBonus;
           brokeGuard = true;
           if (isPlayer) {
             chargeOverdrive(25);
             if (target.spriteId === 'asura') asuraCounterplays += 1;
           }
-          bonusTags.push(shatteredStacks >= 2 ? `실드 파쇄 +${breakBonus}!` : `가드 파쇄 +${breakBonus}!`);
+          bonusTags.push(
+            isPlayer && hasRelic(playerRelics, 'relic_lubu')
+              ? `🐉 방천 파쇄 +${breakBonus}!`
+              : shatteredStacks >= 2
+                ? `실드 파쇄 +${breakBonus}!`
+                : `가드 파쇄 +${breakBonus}!`,
+          );
           if (target.ammo > 0) {
             target.ammo = Math.max(0, target.ammo - 1);
             bonusTags.push('적 -1탄');
@@ -3044,9 +3154,9 @@ export function resolveExchange(
             bonusTags.push('🟣 시스템 과부하(2턴 +2뎀)!');
           }
           if (isPlayer && target.spriteId === 'reaper') {
-            target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 2);
+            target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 1);
             target.reaperReverseBrand = true;
-            bonusTags.push(`💀 카운트 되감기(${target.reaperDoom})!`);
+            bonusTags.push(`💀 카운트 되감기(${target.reaperDoom})·역낙인+3!`);
           }
           if (isPlayer && hasPerk(playerPerks, 'break_storm')) {
             actor.breakStormReady = true;
@@ -3062,6 +3172,14 @@ export function resolveExchange(
           }
         } else if (pierceGuard) {
           bonusTags.push('가드 관통!');
+        } else if (
+          isPlayer &&
+          hasRelic(playerRelics, 'relic_lubu') &&
+          (move === 'upper' || move === 'hook') &&
+          target.guarding &&
+          target.shield === 0
+        ) {
+          bonusTags.push('🐉 방천 가드 관통!');
         } else {
           damage = Math.max(0, damage - 2);
           bonusTags.push(target.shield > 0 ? `실드 -2(${target.shield})` : '가드 -2');
@@ -3127,9 +3245,9 @@ export function resolveExchange(
             bonusTags.push('🟣 시스템 과부하(2턴 +2뎀)!');
           }
           if (isPlayer && target.spriteId === 'reaper') {
-            target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 2);
+            target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 1);
             target.reaperReverseBrand = true;
-            bonusTags.push(`💀 카운트 되감기(${target.reaperDoom})!`);
+            bonusTags.push(`💀 카운트 되감기(${target.reaperDoom})·역낙인+3!`);
           }
           if (isPlayer && hasPerk(playerPerks, 'break_storm')) {
             actor.breakStormReady = true;
@@ -3301,7 +3419,7 @@ export function resolveExchange(
       // LUCKY CRITICAL HIT (Base 12%, clutch/counter/3-HIT 20%, Cross dist>=3 2x, Double Nothing +12%, Creator +10%, Mut Roulette 35%!)
       let isLuckyEvent = false;
       if (isPlayer && !goldenBodyBlocked && damage > 0) {
-        const guaranteedOmega = playerComboHits >= 3 && hasRelic(playerRelics, 'relic_omega');
+        const guaranteedOmega = triggeredRealFinisher && hasRelic(playerRelics, 'relic_omega');
         const guaranteedCrit = guaranteedOmega || guaranteedPhaseCrit;
         const clutchBoost =
           actor.hp <= Math.ceil(actor.maxHp * 0.35) || wasCounter || playerComboHits >= 3;
@@ -3353,9 +3471,10 @@ export function resolveExchange(
       let executed = false;
       if (!slipGrazed && move === 'death_toll' && ((actor.reaperDoom ?? 3) <= 0 || target.markStacks >= 2) && target.hp > 0) {
         if ((actor.reaperDoom ?? 3) <= 0) {
-          damage = Math.max(8, damage);
+          const tollDmg = Math.max(9, Math.round(target.hp * 0.5));
+          damage = Math.max(tollDmg, damage);
           actor.reaperDoom = 3;
-          bonusTags.push('💀 사신 카운트 0! 죽음의 선고(8뎀)!!');
+          bonusTags.push(`💀 사신 카운트 0! 죽음의 선고(50%→${tollDmg})!!`);
           if (target.hp <= damage) executed = true;
         } else {
           executed = true;
@@ -3420,12 +3539,7 @@ export function resolveExchange(
         bonusTags.push(target.markStacks > 1 ? `표식 x${target.markStacks}` : '표식');
       }
 
-      // Track Reaper 3-HIT Finisher doom rewind & Old Bolt trial completion!
-      if (isPlayer && target.spriteId === 'reaper' && playerComboHits >= 3) {
-        target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 2);
-        target.reaperReverseBrand = true;
-        bonusTags.push(`💀 3연타 되감기(${target.reaperDoom})!`);
-      }
+      // Track Old Bolt trial completion! (Reaper doom rewind is restricted to Slip & Hook shield-shatter!)
       if (isPlayer && target.spriteId === 'old_bolt') {
         if (target.boltTrial === 'one_two' && move === 'cross' && bonusTags.some((t) => t.includes('원-투'))) {
           boltTrialCompleted = true;
@@ -4029,10 +4143,11 @@ export function resolveExchange(
         }
       }
 
-      // Reaper End-of-Beat Doom Tile (💀사선) hazard check!
+      // Reaper End-of-Beat Doom Tile (💀사선) hazard check — 15% current HP (min 2)!
       if (!winner && enemy.reaperTiles && enemy.reaperTiles.includes(player.pos)) {
         enemy.reaperTiles = enemy.reaperTiles.filter((t) => t !== player.pos);
-        player.hp = Math.max(0, player.hp - 2);
+        const tileDmg = Math.max(2, Math.round(player.hp * 0.15));
+        player.hp = Math.max(0, player.hp - tileDmg);
         enemy.reaperDoom = Math.max(0, (enemy.reaperDoom ?? 3) - 1);
         events.push({
           beatIndex,
@@ -4040,8 +4155,8 @@ export function resolveExchange(
           target: 'player',
           move: 'soul_blink',
           type: 'attack_hit',
-          damage: 2,
-          bonusTags: ['💀 사선 침식 -2!', `카운트 ${enemy.reaperDoom}!`],
+          damage: tileDmg,
+          bonusTags: [`💀 사선 침식 -${tileDmg}(15%)!`, `카운트 ${enemy.reaperDoom}!`],
           actorPosBefore: enemy.pos,
           actorPosAfter: enemy.pos,
           targetPosBefore: player.pos,
@@ -4052,7 +4167,7 @@ export function resolveExchange(
           targetAmmoAfter: player.ammo,
           reaperTilesAfter: [...enemy.reaperTiles],
           reaperDoomAfter: enemy.reaperDoom,
-          summary: `${player.name} 저승 사선 타일 침식! (-2 HP · 사신 카운트 ${enemy.reaperDoom}!)`,
+          summary: `${player.name} 저승 사선 타일 침식! (-${tileDmg} HP · 사신 카운트 ${enemy.reaperDoom}!)`,
         });
         if (player.hp <= 0) {
           winner = 'enemy';
@@ -4586,7 +4701,11 @@ export function detectPlannedCombos(
     MOVES[plan[1]].kind === 'attack' &&
     MOVES[plan[2]].kind === 'attack'
   ) {
-    tags.push('🔥 3-HIT 피니셔 (+3·관통·+1탄)');
+    if (new Set(plan).size >= 2) {
+      tags.push('🔥 3-HIT 피니셔 (+3·관통·+1탄)');
+    } else {
+      tags.push('⚠️ 동일 3연타 (피니셔 제외 · 기술 섞기!)');
+    }
   }
   return tags;
 }

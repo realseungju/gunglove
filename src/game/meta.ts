@@ -259,16 +259,34 @@ export function resetGymUpgrades(meta: GymMetaState): GymMetaState {
  * Computes active run relics cleanly so swapping or unequipping the Gym relic
  * NEVER leaves the previously equipped relic stuck alongside the new one.
  */
+/**
+ * Active Boss Relic cap: 1 equipped + up to 2 run-absorbed relics (max 3 total).
+ * Excess absorbed relics keep the most recent ones and grant HP/PT resonance bonuses in main.ts.
+ */
+export const MAX_ACTIVE_RELICS = 3;
+
 export function resolveActiveRelics(
   equippedRelic: RelicId | null,
   runAbsorbedRelics: RelicId[] = [],
 ): RelicId[] {
   const result: RelicId[] = [];
   if (equippedRelic) result.push(equippedRelic);
+  const absorbedUnique: RelicId[] = [];
   for (const rid of runAbsorbedRelics) {
-    if (!result.includes(rid)) result.push(rid);
+    if (!result.includes(rid) && !absorbedUnique.includes(rid)) {
+      absorbedUnique.push(rid);
+    }
   }
-  return result;
+  const maxAbsorbed = Math.max(0, MAX_ACTIVE_RELICS - result.length);
+  const kept = absorbedUnique.slice(-maxAbsorbed);
+  return [...result, ...kept];
+}
+
+/**
+ * Scales round-end healing proportionally to player maxHp (with a guaranteed floor).
+ */
+export function calcScaledHeal(maxHp: number, ratio: number, minHeal: number): number {
+  return Math.max(minHeal, Math.round(maxHp * ratio));
 }
 
 /**

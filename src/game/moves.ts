@@ -1,5 +1,4 @@
 import { hasPerk } from './perks';
-import { hasRelic } from './relics';
 import type { MoveDef, MoveId, PerkId, RelicId } from './types';
 
 export const RING_MIN = 0;
@@ -514,7 +513,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 1,
     minRange: 2,
     maxRange: 6,
-    damage: 3, // + aim*2 (3 / 5 / 7!)
+    damage: 4, // + aim*2 (4 / 6 / 8!)
     advanceBefore: 0,
     recoilAfter: 0,
     knockback: 1,
@@ -593,7 +592,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 2,
     minRange: 1,
     maxRange: 6,
-    damage: 3,
+    damage: 4,
     advanceBefore: 0,
     recoilAfter: 0,
     knockback: 0,
@@ -674,7 +673,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 3,
     minRange: 1,
     maxRange: 2,
-    damage: 3,
+    damage: 4,
     advanceBefore: 0,
     recoilAfter: 1,
     knockback: 0,
@@ -693,7 +692,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 3,
     minRange: 1,
     maxRange: 2,
-    damage: 3,
+    damage: 4,
     advanceBefore: 1,
     recoilAfter: 0,
     knockback: 0,
@@ -871,7 +870,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     speed: 2,
     minRange: 1,
     maxRange: 3,
-    damage: 4,
+    damage: 5,
     advanceBefore: 1,
     recoilAfter: 0,
     knockback: 1,
@@ -1886,7 +1885,7 @@ export function getEffectiveMoveStats(
   moveId: MoveId,
   perks: PerkId[],
   usePerks: boolean,
-  relics?: RelicId[],
+  _relics?: RelicId[],
   rangeInverted = false,
 ) {
   const base = MOVES[moveId];
@@ -1920,9 +1919,6 @@ export function getEffectiveMoveStats(
     }
     if (moveId === 'hook' && hasPerk(perks, 'hammer_hook')) {
       knockback = Math.max(knockback, 1);
-    }
-    if ((moveId === 'upper' || moveId === 'hook') && hasRelic(relics, 'relic_lubu')) {
-      guardPierce = true;
     }
   }
 

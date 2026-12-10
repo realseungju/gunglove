@@ -16,7 +16,9 @@ export type MutatorId =
   | 'mut_mirror'
   | 'mut_sudden'
   | 'mut_thorns'
-  | 'mut_sniper_ring';
+  | 'mut_sniper_ring'
+  | 'mut_giant_slayer'
+  | 'mut_jab_read';
 
 export type RelicId =
   | 'relic_king'
@@ -376,7 +378,10 @@ export interface FighterState {
   luckyGutsUsed?: boolean; // Player: 1-per-round clutch 1HP survival trigger
   relicKingUsed?: boolean; // Relic King: 1-per-round HP<=50% refill
   relicChronosUsed?: boolean; // Relic Chronos: 1-per-round time rewind revive
-  aliAutoDodgeUsed?: boolean; // Relic Ali: 1-per-turn auto-evade speed 1 attack
+  aliAutoDodgeUsed?: boolean; // Legacy per-turn flag
+  aliDodgeCharges?: number; // Relic Ali: max 2 auto-evades per round
+  aliDodgeCooldown?: number; // Relic Ali: 2-turn cooldown between auto-evades
+  reaperMaxHpEroded?: number; // Reaper Scythe: round-temporary maxHp erosion (restored on round win)
   iaidoCharge: number; // Samurai 0..3 charge stacks!
   iaidoStanceActive: boolean; // Samurai -2 dmg & breakable this beat
   adaptedMoves: Partial<Record<MoveId, number>>; // Philosopher adaptation 0..2 per move

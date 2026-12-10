@@ -26,7 +26,7 @@ export const RELICS: Record<RelicId, RelicDef> = {
     name: '나비 풋워크',
     icon: '🦋',
     accent: '#38bdf8',
-    desc: '매 턴 1회, 적의 느린 공격(⚡ 속도 1)을 자동으로 회피(+카운터)!',
+    desc: '라운드 최대 2회(2턴 쿨타임), 적의 느린 공격(⚡ 속도 1) 자동 회피(+1탄)!',
   },
   relic_lubu: {
     id: 'relic_lubu',
@@ -35,7 +35,7 @@ export const RELICS: Record<RelicId, RelicDef> = {
     name: '무쌍의 방천화극',
     icon: '🐉',
     accent: '#ef4444',
-    desc: '플레이어 어퍼컷·훅이 가드·실드 감쇄 관통 (+훅 실드 파쇄 유지)!',
+    desc: '어퍼컷·훅이 일반 가드 감쇄 관통 + 훅 실드/가드 파쇄 피해 +2! (지속 실드는 훅으로 파쇄)',
   },
   relic_omega: {
     id: 'relic_omega',
@@ -112,6 +112,8 @@ export function getRelicForLeague(leagueId: LeagueId): RelicId {
       return 'relic_chronos';
   }
 }
+
+export const MAX_ACTIVE_RELICS = 3;
 
 export function hasRelic(relics: RelicId[] | undefined, id: RelicId): boolean {
   return Boolean(relics && relics.includes(id));

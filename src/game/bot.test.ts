@@ -53,8 +53,23 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
     console.log(fmt('mythic/gym-max', maxMythic, 'Y'));
 
     const towerBosses = simulateTowerBosses(80, maxGym);
-    console.log('\n=== ASCENSION TOWER 7 SUPER-BOSSES (80 runs each, MaxGym + 5 Perks) ===');
+    console.log('\n=== ASCENSION TOWER 7 SUPER-BOSSES (80 runs each, MaxGym + 5 Perks, 26 HP) ===');
     for (const tb of towerBosses) {
+      console.log(
+        `${String(tb.floor + 'F').padEnd(5)} ${tb.name.padEnd(16)} | Win:${String(tb.winRate).padStart(5)}% | AvgTurns:${tb.avgTurns}`,
+      );
+      expect(tb.avgTurns).toBeGreaterThan(0);
+    }
+
+    const tankTowerBosses = simulateTowerBosses(
+      80,
+      maxGym,
+      ['infight_rush', 'vamp_rounds', 'counter_jab', 'double_mark', 'last_chamber'],
+      ['relic_king', 'relic_ali', 'relic_lubu'],
+      55,
+    );
+    console.log('\n=== HIGH-HP TANK + 3 RELICS (Ali+LuBu+King, 55 HP) TOWER SUPER-BOSSES ===');
+    for (const tb of tankTowerBosses) {
       console.log(
         `${String(tb.floor + 'F').padEnd(5)} ${tb.name.padEnd(16)} | Win:${String(tb.winRate).padStart(5)}% | AvgTurns:${tb.avgTurns}`,
       );

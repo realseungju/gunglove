@@ -593,6 +593,7 @@ export function simulateTowerBosses(
   gymLevels: GymLevels = { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 },
   perks: PerkId[] = ['double_mark', 'vamp_rounds', 'chrono_mag', 'pierce_scope', 'last_chamber'],
   relics: RelicId[] = ['relic_king'],
+  playerMaxHp = 26,
 ): TowerBossReport[] {
   const floors = [40, 50, 60, 70, 80, 90, 100];
   return floors.map((floor) => {
@@ -603,8 +604,8 @@ export function simulateTowerBosses(
       const rng = makeRng(9000 + floor * 101 + i * 7919);
       let player: FighterState = {
         ...createPlayer(perks),
-        maxHp: 26,
-        hp: 26,
+        maxHp: playerMaxHp,
+        hp: playerMaxHp,
       };
       let enemy = createEnemy(arch);
       applyRoundStartEffects(player, enemy, [], relics);
@@ -625,6 +626,8 @@ export function simulateTowerBosses(
           rng,
           gymLevels,
           relics,
+          [],
+          floor,
         );
         recordPlayerTurnForScout(scout, pPlan);
         player = res.player;

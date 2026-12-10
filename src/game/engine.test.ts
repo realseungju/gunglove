@@ -12,13 +12,15 @@ import {
 } from './enemies';
 import {
   applyRoundStartEffects,
+  calcGiantSlayerBonus,
   createEnemy,
   createPlayer,
+  detectPlannedCombos,
   getSlipSuccessChance,
   projectAmmoTimeline,
   resolveExchange,
 } from './engine';
-import { getTowerFloorConfig, TOWER_BOSSES } from './tower';
+import { getTowerAttackBonus, getTowerFloorConfig, TOWER_BOSSES } from './tower';
 import {
   buildRoundHighlightReel,
   buildTournamentBestReel,
@@ -35,10 +37,12 @@ import {
 } from './perks';
 import {
   awardLeagueClearPoints,
+  calcScaledHeal,
   createDefaultGymMeta,
   getCheckpointStarterPerkCount,
   getEffectiveGymLevels,
   getPlayerAttackAccuracy,
+  MAX_ACTIVE_RELICS,
   purchaseGymUpgrade,
   resetGymUpgrades,
   resolveActiveRelics,
@@ -225,14 +229,14 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
   it('Double Mark perk stacks 2 Jab marks for 9-damage Cross snipe', () => {
     const p = createPlayer(['double_mark']);
     const e = createEnemy(ENEMIES[0]);
-    p.pos = 0;
+    p.pos = 1;
     e.pos = 4;
 
     const res = resolveExchange(
       p,
       e,
       ['jab', 'jab', 'cross'],
-      ['backstep', 'step_in', 'backstep'],
+      ['guard', 'guard', 'backstep'],
       ['double_mark'],
       undefined,
       () => 0.1,
@@ -902,8 +906,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     // 2. Combat test: Railgun Cannon (double_mark + ap_railgun) + Iron Gloves (turn-start shield)
     const p1 = createPlayer(['railgun_cannon', 'iron_gloves']);
     const e1 = createEnemy(ENEMIES[4]);
-    p1.pos = 1;
-    e1.pos = 5; // B1 jab 1->2 (dist 3), B2 jab 2->3 (dist 2), B3 cross hits at dist 2!
+    p1.pos = 2;
+    e1.pos = 5; // B1 jab 2->3 (dist 2), B2 jab stays at 3 (Jab Fatigue, dist 2), B3 cross hits at dist 2!
     const resRail = resolveExchange(
       p1,
       e1,
@@ -1004,7 +1008,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     const snipeHit = resAim.events.find((e) => e.move === 'deadeye_snipe');
     expect(snipeHit?.type).toBe('attack_hit');
-    expect(snipeHit?.damage).toBe(5); // 3 base + 2 (1 aim stack)
+    expect(snipeHit?.damage).toBe(6); // 4 base + 2 (1 aim stack)
     expect(snipeHit?.bonusTags).toContain('락온 위빙 불가!');
     expect(resAim.enemy.deadshotAim).toBe(1); // B3 laser_aim persisted!
 
@@ -1068,7 +1072,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     const cornerRic = resRicBlank.events.find((e) => e.move === 'ricochet_shot');
     const blankRoul = resRicBlank.events.find((e) => e.move === 'russian_roulette');
-    expect(cornerRic?.damage).toBe(5); // 3 base + 2 corner bounce!
+    expect(cornerRic?.damage).toBe(6); // 4 base + 2 corner bounce!
     expect(cornerRic?.bonusTags).toContain('벽면 도탄 +2·관통!');
     expect(blankRoul?.type).toBe('attack_whiff');
     expect(blankRoul?.bonusTags).toContain('찰칵! 공포탄!');
@@ -1514,7 +1518,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const slipRewind = resReaper.events.find((e) => e.beatIndex === 1 && e.type === 'attack_dodged');
     expect(slipRewind?.reaperDoomAfter).toBe(3); // 2 + 2 capped at 3!
     const revBrandCross = resReaper.events.find((e) => e.beatIndex === 2 && e.actor === 'player');
-    expect(revBrandCross?.bonusTags).toContain('💀 사신 역낙인 +2!');
+    expect(revBrandCross?.bonusTags).toContain('💀 사신 역낙인 +3!');
 
     // 2. Ares Shrinking Lava Ring: Counter Uppercut knocks Ares onto expanded lava tile -> +4 burn & melts shield!
     const pA = createPlayer();
@@ -1803,6 +1807,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
           undefined,
           ['relic_creator'],
           cfg.mutators,
+          floor,
         );
         player = res.player;
         enemy = res.enemy;
@@ -1822,5 +1827,150 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(getCheckpointStarterPerkCount(31)).toBe(0);
     expect(getCheckpointStarterPerkCount(41)).toBe(2);
     expect(getCheckpointStarterPerkCount(61)).toBe(3);
+  });
+
+  it('Balance Overhaul v2: Tower attack scaling, Giant-Slayer HP%, Reaper rework, Jab fatigue, Infight Rush & 3-Relic cap', () => {
+    // 1. Tower floor attack bonus & % scaled healing
+    expect(getTowerAttackBonus(null)).toBe(0);
+    expect(getTowerAttackBonus(35)).toBe(1);
+    expect(getTowerAttackBonus(50)).toBe(2);
+    expect(getTowerAttackBonus(70)).toBe(3);
+    expect(getTowerAttackBonus(100)).toBe(4);
+    expect(calcScaledHeal(20, 0.35, 8)).toBe(8);
+    expect(calcScaledHeal(60, 0.35, 8)).toBe(21);
+    expect(calcGiantSlayerBonus(22, true)).toBe(0);
+    expect(calcGiantSlayerBonus(60, true)).toBe(9);
+    expect(calcGiantSlayerBonus(26, false)).toBe(0);
+    expect(calcGiantSlayerBonus(60, false)).toBe(5);
+
+    // 2. R26 Reaper rework: 25% current HP harvest + -2 maxHp erosion, 50% Death Toll
+    const pTank = createPlayer();
+    pTank.maxHp = 60;
+    pTank.hp = 60;
+    pTank.pos = 2;
+    const reaper = createEnemy(MYTHIC_ENEMIES[0]);
+    reaper.pos = 4;
+    const resReaper = resolveExchange(
+      pTank,
+      reaper,
+      ['step_in', 'backstep', 'backstep'],
+      ['reaper_brand', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const scytheEv = resReaper.events.find((e) => e.move === 'reaper_brand');
+    expect(scytheEv?.damage).toBe(15); // 25% of 60 HP!
+    expect(resReaper.player.maxHp).toBe(58); // -2 maxHp erosion!
+    expect(resReaper.player.reaperMaxHpEroded).toBe(2);
+
+    // Death Toll at doom 0 hits for 50% current HP (60 -> 30 dmg)!
+    const pToll = createPlayer();
+    pToll.maxHp = 60;
+    pToll.hp = 60;
+    pToll.pos = 2;
+    const reaperToll = createEnemy(MYTHIC_ENEMIES[0]);
+    reaperToll.pos = 4;
+    reaperToll.reaperDoom = 0;
+    const resToll = resolveExchange(
+      pToll,
+      reaperToll,
+      ['slip', 'backstep', 'backstep'],
+      ['death_toll', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.05,
+    );
+    const tollEv = resToll.events.find((e) => e.move === 'death_toll');
+    expect(tollEv?.damage).toBe(30); // 50% of 60 HP, unslippable!
+
+    // 3. Jab Fatigue: 2nd jab does NOT advance, and jab-jab-jab does NOT grant 3-HIT FINISHER!
+    const pJab = createPlayer();
+    pJab.pos = 1;
+    const eDummy = createEnemy(ENEMIES[0]);
+    eDummy.pos = 5; // dist 4 -> B1 jab advances 1->2 (dist 3), B2 jab stays at 2 (no advance!)
+    const resJabFatigue = resolveExchange(
+      pJab,
+      eDummy,
+      ['jab', 'jab', 'jab'],
+      ['guard', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+    );
+    const jab1 = resJabFatigue.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    const jab2 = resJabFatigue.events.find((e) => e.beatIndex === 1 && e.actor === 'player');
+    const jab3 = resJabFatigue.events.find((e) => e.beatIndex === 2 && e.actor === 'player');
+    expect(jab1?.actorPosAfter).toBe(2); // 1st jab advances!
+    expect(jab2?.actorPosAfter).toBe(2); // 2nd jab does NOT advance!
+    expect(jab3?.bonusTags.some((t) => t.includes('3-HIT FINISHER'))).toBe(false);
+    expect(detectPlannedCombos(['jab', 'jab', 'jab']).some((t) => t.includes('동일 3연타'))).toBe(true);
+    expect(detectPlannedCombos(['jab', 'hook', 'upper']).some((t) => t.includes('3-HIT 피니셔'))).toBe(true);
+
+    // 4. Infight Rush: +2 after step_in, +1 at point-blank dist === 1 without step_in!
+    const pInf1 = createPlayer(['infight_rush']);
+    pInf1.pos = 3;
+    const eInf1 = createEnemy(ENEMIES[0]);
+    eInf1.pos = 4; // dist 1, no step_in
+    const resInfPlain = resolveExchange(
+      pInf1,
+      eInf1,
+      ['upper', 'backstep', 'backstep'],
+      ['guard', 'backstep', 'backstep'],
+      ['infight_rush'],
+      undefined,
+      () => 0.05,
+    );
+    const plainUpper = resInfPlain.events.find((e) => e.actor === 'player' && e.move === 'upper');
+    expect(plainUpper?.bonusTags).toContain('인파이트 밀착 +1');
+
+    // 5. Relic 3-slot cap + Ali (no free counter, 2-turn cooldown) + LuBu (guard pierce only, NOT persistent shield)
+    const activeRelics = resolveActiveRelics('relic_king', [
+      'relic_ricochet',
+      'relic_ali',
+      'relic_lubu',
+      'relic_omega',
+    ]);
+    expect(activeRelics).toHaveLength(MAX_ACTIVE_RELICS);
+    expect(activeRelics).toEqual(['relic_king', 'relic_lubu', 'relic_omega']);
+
+    const pAli = createPlayer();
+    pAli.ammo = 2;
+    pAli.pos = 3;
+    const eSlow = createEnemy(ENEMIES[0]);
+    eSlow.pos = 4; // dist 1 -> enemy Uppercut (speed 1) is in range so Relic Ali triggers!
+    const resAli = resolveExchange(
+      pAli,
+      eSlow,
+      ['guard', 'backstep', 'backstep'],
+      ['upper', 'backstep', 'backstep'], // speed 1
+      [],
+      undefined,
+      () => 0.1,
+      undefined,
+      ['relic_ali'],
+    );
+    expect(resAli.player.aliDodgeCharges).toBe(1);
+    expect(resAli.player.aliDodgeCooldown).toBe(2);
+    expect(resAli.player.counterReady).toBe(false); // No free counter!
+
+    const pLubu = createPlayer();
+    pLubu.pos = 3;
+    const eShield = createEnemy(ENEMIES[1]);
+    eShield.pos = 4;
+    eShield.shield = 2; // persistent shield -> Uppercut with relic_lubu should NOT pierce shield!
+    const resLubuUpper = resolveExchange(
+      pLubu,
+      eShield,
+      ['upper', 'backstep', 'backstep'],
+      ['backstep', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.05,
+      undefined,
+      ['relic_lubu'],
+    );
+    const lubuUpper = resLubuUpper.events.find((e) => e.actor === 'player' && e.move === 'upper');
+    expect(lubuUpper?.bonusTags.some((t) => t.includes('실드 -2'))).toBe(true);
   });
 });

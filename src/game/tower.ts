@@ -115,7 +115,29 @@ export const MUTATORS: Record<MutatorId, MutatorDef> = {
     shortDesc: '3칸↑ 원거리 적중 시 모든 공격 +2뎀!',
     accent: '#22d3ee',
   },
+  mut_giant_slayer: {
+    id: 'mut_giant_slayer',
+    icon: '🩸',
+    name: '거인 학살',
+    shortDesc: '적 강타(기본 4+) 적중 시 내 현재 HP 15% 추가 피해!',
+    accent: '#f43f5e',
+  },
+  mut_jab_read: {
+    id: 'mut_jab_read',
+    icon: '👁️',
+    name: '연타 간파',
+    shortDesc: '같은 턴 동일 공격 반복 시 2타째부터 명중 -20%!',
+    accent: '#c084fc',
+  },
 };
+
+export function getTowerAttackBonus(floor: number | null | undefined): number {
+  if (floor === null || floor === undefined || floor < 31) return 0;
+  if (floor <= 45) return 1;
+  if (floor <= 65) return 2;
+  if (floor <= 85) return 3;
+  return 4;
+}
 
 export const ALL_MUTATOR_IDS: MutatorId[] = Object.keys(MUTATORS) as MutatorId[];
 
