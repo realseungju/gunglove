@@ -1,4 +1,4 @@
-package com.gunglove.game;
+package com.realseungju.gunglove;
 
 import com.getcapacitor.BridgeActivity;
 

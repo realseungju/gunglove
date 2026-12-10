@@ -14,3 +14,7 @@ android/capacitor-cordova-android-plugins/
 android/app/src/main/assets/public/
 *.keystore
 *.jks
+*.p12
+*.pem
+key.properties
+android/app/release/

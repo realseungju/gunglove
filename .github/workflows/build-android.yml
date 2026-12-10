@@ -25,11 +25,26 @@ jobs:
           npm run build
       - name: Sync Capacitor Android
         run: npx cap sync android
+      - name: Prepare fixed Debug Keystore
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/gunglove-debug.keystore"
+            echo "ANDROID_DEBUG_KEYSTORE_PATH=${{ runner.temp }}/gunglove-debug.keystore" >> "$GITHUB_ENV"
+            echo "Using fixed debug keystore from GitHub Secret."
+          else
+            echo "::warning::ANDROID_DEBUG_KEYSTORE_BASE64 secret not set; falling back to ephemeral debug keystore."
+          fi
       - name: Build Android Debug APK
         working-directory: android
+        env:
+          ANDROID_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_VERSION_NAME: 1.0.${{ github.run_number }}-debug
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -E "Owner:|SHA256:" || true
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:

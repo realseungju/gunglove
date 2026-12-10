@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.gunglove.game',
+  appId: 'com.realseungju.gunglove',
   appName: 'GUNGLOVE',
   webDir: 'dist',
   android: {

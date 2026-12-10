@@ -6,10 +6,13 @@ import { AdMob, RewardAdPluginEvents } from '@capacitor-community/admob';
  * - Web preview / unit tests: instant-pass WebMockAdService.
  * - Native Android (Capacitor): Google AdMob via `@capacitor-community/admob`.
  *
- * NOTE: Currently configured with Google's official TEST ad unit IDs so you can
- * safely test on real Android phones without risking an AdMob policy ban.
- * Swap to your live AdMob Ad Unit IDs (and set IS_TESTING_ADS = false) right
- * before uploading the Production AAB to Google Play.
+ * Build-time environment split:
+ * - Debug / default builds: always use Google's official TEST ad unit IDs so
+ *   real-device testing never risks an AdMob policy ban.
+ * - Release builds: inject `VITE_ADMOB_LIVE=true`, `VITE_ADMOB_REWARDED_ID`,
+ *   and `VITE_ADMOB_INTERSTITIAL_ID` via CI secrets (never commit live IDs).
+ *   If any live ID is missing or still uses Google's test publisher prefix,
+ *   the client automatically stays in test mode.
  */
 
 export type RewardPlacement = 'revive' | 'perk_reroll';
@@ -21,11 +24,27 @@ export interface AdService {
   maybeShowInterstitial(completedRuns: number): Promise<void>;
 }
 
-const IS_TESTING_ADS = true;
+const TEST_PUBLISHER_PREFIX = 'ca-app-pub-3940256099942544';
+const TEST_ANDROID_REWARDED_AD_ID = `${TEST_PUBLISHER_PREFIX}/5224354917`;
+const TEST_ANDROID_INTERSTITIAL_AD_ID = `${TEST_PUBLISHER_PREFIX}/1033173712`;
 
-// Google Official Android Test Ad Unit IDs
-const ANDROID_REWARDED_AD_ID = 'ca-app-pub-3940256099942544/5224354917';
-const ANDROID_INTERSTITIAL_AD_ID = 'ca-app-pub-3940256099942544/1033173712';
+const env = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
+const envRewardedId = env.VITE_ADMOB_REWARDED_ID?.trim() ?? '';
+const envInterstitialId = env.VITE_ADMOB_INTERSTITIAL_ID?.trim() ?? '';
+const wantsLiveAds = env.VITE_ADMOB_LIVE === 'true';
+
+const hasLiveAdUnits =
+  wantsLiveAds &&
+  envRewardedId.length > 0 &&
+  envInterstitialId.length > 0 &&
+  !envRewardedId.startsWith(TEST_PUBLISHER_PREFIX) &&
+  !envInterstitialId.startsWith(TEST_PUBLISHER_PREFIX);
+
+const IS_TESTING_ADS = !hasLiveAdUnits;
+const ANDROID_REWARDED_AD_ID = hasLiveAdUnits ? envRewardedId : TEST_ANDROID_REWARDED_AD_ID;
+const ANDROID_INTERSTITIAL_AD_ID = hasLiveAdUnits
+  ? envInterstitialId
+  : TEST_ANDROID_INTERSTITIAL_AD_ID;
 
 class WebMockAdService implements AdService {
   public readonly isNative = false;
@@ -78,7 +97,7 @@ class CapacitorAdMobService implements AdService {
       }
       return rewarded;
     } catch {
-      // Offline / no-fill fallback: grant reward gracefully during testing builds
+      // Offline / no-fill fallback: grant reward gracefully during testing builds only
       return IS_TESTING_ADS;
     }
   }

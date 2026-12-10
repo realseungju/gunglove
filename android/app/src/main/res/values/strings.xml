@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">GUNGLOVE</string>
     <string name="title_activity_main">GUNGLOVE</string>
-    <string name="package_name">com.gunglove.game</string>
-    <string name="custom_url_scheme">com.gunglove.game</string>
+    <string name="package_name">com.realseungju.gunglove</string>
+    <string name="custom_url_scheme">com.realseungju.gunglove</string>
 </resources>
