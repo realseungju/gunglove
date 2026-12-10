@@ -290,18 +290,19 @@ function renderTrackWav(spec, outPath) {
   const harmony = parsePattern(spec.harmony);
   const drums = parseDrums(spec.drums);
 
-  // Render 128 steps at Phase 1 (normal) + 128 steps at Phase 2 (high-intensity +6% BPM + harmony!)
+  // Render 1 full drum cycle at Phase 1 (normal) + 1 full cycle at Phase 2 (+6% BPM + harmony!)
+  const loopSteps = drums.length;
   const stepDur1 = 60 / spec.bpm / 4;
   const stepDur2 = 60 / (spec.bpm * 1.06) / 4;
   const swing = spec.swing ?? 0;
 
-  const totalSec = 128 * stepDur1 + 128 * stepDur2 + 0.8;
+  const totalSec = loopSteps * stepDur1 + loopSteps * stepDur2 + 0.8;
   const numSamples = Math.ceil(totalSec * SR);
   const left = new Float32Array(numSamples);
   const right = new Float32Array(numSamples);
 
   const renderHalf = (offsetSec, stepDur, intensity) => {
-    for (let idx = 0; idx < 128; idx++) {
+    for (let idx = 0; idx < loopSteps; idx++) {
       const mIdx = idx % lead.length;
       const dIdx = idx % drums.length;
       const t = offsetSec + idx * stepDur + (idx % 2 === 1 ? stepDur * swing : 0);

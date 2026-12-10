@@ -479,74 +479,79 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   boss_ali: {
     id: 'boss_ali',
     title: '무하마드 알리안',
-    subtitle: 'Float Like a Butterfly Groove',
+    subtitle: '70s Butterfly Disco-Funk',
     isBoss: true,
-    bpm: 134,
-    swing: 0.12,
+    bpm: 118,
+    swing: 0.18,
     leadVoice: 'brass',
     bassVoice: 'funk',
     arpVoice: 'chip',
+    leadGain: 0.24,
+    bassGain: 0.3,
     lead:
-      'C4 . Eb4 . F4 . G4 - | . F4 Eb4 C4 Bb3 . G3 . | ' +
-      'C4 . Eb4 . G4 . Bb4 - | . A4 G4 F4 G4 - . . | ' +
-      'F4 . Eb4 . C4 . Bb3 . | C4 . Eb4 . F4 - G4 . | ' +
-      'Bb4 - . A4 G4 . F4 Eb4 | C4 - . G3 C4 - . .',
+      'C4 . . Eb4 F4 . G4 . | . . G4 F4 Eb4 . C4 . | ' +
+      'Bb3 . C4 . Eb4 . G4 - | . . F4 Eb4 C4 . . . | ' +
+      'F4 . . Eb4 F4 . G4 . | . . Bb4 G4 F4 . Eb4 . | ' +
+      'C4 . Eb4 . G4 . Bb4 . | . . G4 Bb4 C5 . . .',
     bass:
-      'C2 . C3 . . Bb2 G2 . | C2 . G2 . Bb2 . G2 . | ' +
-      'C2 . C3 . . G2 Bb2 . | F2 . . F2 G2 . Bb2 . | ' +
-      'F2 . F3 . . Eb3 C3 . | Eb2 . Eb3 . . Bb2 G2 . | ' +
-      'Ab2 . Ab2 . Bb2 . Bb2 . | C2 . G2 . C3 . G2 .',
+      'C2 . C3 . . Bb2 G2 . | C2 . G2 . Bb2 C3 G2 . | ' +
+      'Bb1 . Bb2 . . G2 F2 . | C2 . G2 . C3 . Bb2 G2 | ' +
+      'F2 . F3 . . Eb3 C3 . | Eb2 . Eb3 . . C3 Bb2 . | ' +
+      'Ab1 . Ab2 . Bb1 . Bb2 . | C2 . G2 . C3 . G2 .',
     arp:
-      '. C4 Eb4 G4 . Bb3 D4 F4 | . C4 Eb4 G4 . G3 Bb3 D4 | ' +
-      '. C4 Eb4 G4 . Eb4 G4 Bb4 | . F3 A3 C4 . G3 B3 D4 | ' +
-      '. F3 Ab3 C4 . F3 A3 C4 | . Eb3 G3 Bb3 . G3 Bb3 D4 | ' +
-      '. Ab3 C4 Eb4 . Bb3 D4 F4 | . C4 Eb4 G4 . C4 G4 .',
+      '. C4 Eb4 G4 . . Bb3 D4 | . C4 Eb4 G4 . . G3 Bb3 | ' +
+      '. Bb3 D4 F4 . . C4 Eb4 | . C4 Eb4 G4 . . G3 Bb3 | ' +
+      '. F3 A3 C4 . . F3 A3 | . Eb3 G3 Bb3 . . G3 Bb3 | ' +
+      '. Ab3 C4 Eb4 . . Bb3 D4 | . C4 Eb4 G4 . . C4 G4',
     harmony:
-      'Eb4 . G4 . A4 . Bb4 - | . A4 G4 Eb4 D4 . Bb3 . | ' +
-      'Eb4 . G4 . Bb4 . D5 - | . C5 Bb4 A4 Bb4 - . . | ' +
-      'A4 . G4 . Eb4 . D4 . | Eb4 . G4 . A4 - Bb4 . | ' +
-      'D5 - . C5 Bb4 . A4 G4 | Eb4 - . Bb3 Eb4 - . .',
+      'Eb4 . . G4 A4 . Bb4 . | . . Bb4 A4 G4 . Eb4 . | ' +
+      'D4 . Eb4 . G4 . Bb4 - | . . A4 G4 Eb4 . . . | ' +
+      'A4 . . G4 A4 . Bb4 . | . . D5 Bb4 A4 . G4 . | ' +
+      'Eb4 . G4 . Bb4 . D5 . | . . Bb4 D5 Eb5 . . .',
     drums:
-      'K.H.S.H.H.K.S.H.|K.K.S.H.K.H.S.O.|' +
-      'X.H.B.H.H.K.B.H.|X.H.B.K.K.S.H.O.|' +
-      'X.H.B.H.H.K.B.H.|X.K.B.H.K.H.B.O.|' +
-      'X.H.B.K.X.H.B.K.|X.K.S.S.K.S.H.O.',
+      'K.H.S.H.O.K.S.H.|K.K.S.O.K.H.S.H.|' +
+      'X.H.B.O.H.K.B.H.|X.K.B.H.O.K.S.O.|' +
+      'X.H.B.O.H.K.B.H.|X.K.B.O.K.H.B.H.|' +
+      'X.H.B.K.O.K.B.H.|X.K.S.S.O.K.S.O.',
   },
 
   boss_lubu: {
     id: 'boss_lubu',
     title: '여포 "무쌍"',
-    subtitle: 'Red Hare Unrivaled Rock',
+    subtitle: 'Red Hare War-God Cavalry',
     isBoss: true,
-    bpm: 154,
+    bpm: 158,
     leadVoice: 'saw',
     bassVoice: 'gallop',
     arpVoice: 'pluck',
+    leadGain: 0.24,
+    bassGain: 0.29,
+    drumGain: 0.28,
     lead:
-      'D4 . Eb4 . F4 - A4 . | G4 . F4 . Eb4 - D4 . | ' +
-      'A3 . D4 . F4 - G4 . | A4 - - . G4 . F4 . | ' +
-      'Bb4 - . A4 G4 . F4 . | A4 - . G4 F4 . Eb4 . | ' +
-      'F4 . Eb4 . D4 . C4 . | D4 - - . A3 . D4 .',
+      'D4 - A4 . Bb4 - A4 . | G4 . F4 . E4 - D4 . | ' +
+      'A3 . D4 . F4 . A4 - | G4 . F4 . E4 - . . | ' +
+      'D4 . F4 . A4 . Bb4 - | C5 - Bb4 A4 G4 - F4 . | ' +
+      'A4 - G4 . F4 . E4 . | D4 - - . A3 . D4 .',
     bass:
-      'D2 D2 D3 D2 D2 D2 A2 D2 | Eb2 Eb2 Eb3 Eb2 D2 D2 A2 D2 | ' +
-      'D2 D2 D3 D2 F2 F2 C3 F2 | A1 A1 A2 A1 G2 G2 D3 G2 | ' +
-      'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 F2 Bb1 | A1 A1 A2 A1 A1 A1 E2 A1 | ' +
-      'G1 G1 G2 G1 A1 A1 E2 A1 | D2 D2 A2 D2 D2 - . .',
+      'D2 . D2 D2 A2 . D2 D2 | Bb1 . Bb1 Bb1 F2 . Bb1 Bb1 | ' +
+      'C2 . C2 C2 G2 . C2 C2 | A1 . A1 A1 E2 . A1 A1 | ' +
+      'Bb1 . Bb1 Bb1 F2 . Bb1 Bb1 | C2 . C2 C2 G2 . C2 C2 | ' +
+      'G1 . G1 G1 A1 . A1 A1 | D2 . D2 D2 A1 . D2 .',
     arp:
-      'D3 F3 A3 D4 A3 F3 D3 A2 | Eb3 G3 Bb3 Eb4 D3 F3 A3 D4 | ' +
-      'D3 F3 A3 D4 F3 A3 C4 F4 | A2 C#3 E3 A3 G2 Bb2 D3 G3 | ' +
-      'Bb2 D3 F3 Bb3 F3 D3 Bb2 F2 | A2 C#3 E3 A3 E3 C#3 A2 E2 | ' +
-      'G2 Bb2 D3 G3 A2 C#3 E3 A3 | D3 F3 A3 D4 F4 D4 A3 F3',
+      'D3 A3 D4 F4 A4 F4 D4 A3 | Bb2 F3 Bb3 D4 F4 D4 Bb3 F3 | ' +
+      'C3 G3 C4 E4 G4 E4 C4 G3 | A2 E3 A3 C#4 E4 C#4 A3 E3 | ' +
+      'Bb2 F3 Bb3 D4 F4 D4 Bb3 F3 | C3 G3 C4 E4 G4 E4 C4 G3 | ' +
+      'G2 D3 G3 Bb3 A2 E3 A3 C#4 | D3 A3 D4 F4 A4 F4 D4 A3',
     harmony:
-      'F4 . G4 . A4 - D5 . | Bb4 . A4 . G4 - F4 . | ' +
-      'D4 . F4 . A4 - Bb4 . | C#5 - - . Bb4 . A4 . | ' +
-      'D5 - . C#5 Bb4 . A4 . | C#5 - . Bb4 A4 . G4 . | ' +
-      'A4 . G4 . F4 . E4 . | F4 - - . D4 . F4 .',
+      'F4 - D4 . G4 - F4 . | E4 . D4 . C#4 - A3 . | ' +
+      'F3 . A3 . D4 . F4 - | E4 . D4 . C#4 - . . | ' +
+      'F4 . A4 . D4 . G4 - | A4 - G4 F4 E4 - D4 . | ' +
+      'F4 - E4 . D4 . C#4 . | F4 - - . D4 . F4 .',
     drums:
-      'T.T.D.M.T.T.D.M.|K.T.D.M.T.K.D.O.|' +
-      'T.T.D.M.T.T.D.M.|K.T.D.T.K.D.M.O.|' +
-      'KKT.D.M.KKT.D.M.|KKT.D.M.KKK.D.O.|' +
-      'T.K.D.K.T.K.D.K.|K.K.D.D.T.D.D.O.',
+      'T.TTD.M.T.TTD.M.|K.KKD.M.T.TTD.O.|' +
+      'T.TTD.M.T.TTD.M.|K.KKD.T.K.D.T.M.|' +
+      'T.TTD.M.K.KKD.M.|T.TTD.M.K.KKD.O.|' +
+      'T.TTD.K.T.TTD.K.|T.T.D.D.T.M.D.O.',
   },
 
   boss_omega_mkx: {
@@ -588,38 +593,40 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   boss_chronos: {
     id: 'boss_chronos',
     title: '크로노스',
-    subtitle: 'Toccata of Fractured Time',
+    subtitle: 'Cold Clockwork Baroque',
     isBoss: true,
-    bpm: 148,
-    leadVoice: 'organ',
-    bassVoice: 'rock',
-    arpVoice: 'pluck',
-    leadGain: 0.23,
+    bpm: 118,
+    leadVoice: 'pluck',
+    bassVoice: 'sub',
+    arpVoice: 'bell',
+    leadGain: 0.24,
+    arpGain: 0.11,
+    drumGain: 0.23,
     lead:
-      'A4 . G4 . A4 - . . | G4 . F4 . E4 . D4 . | ' +
-      'C#4 . D4 . E4 - A3 . | D4 - - . . . . . | ' +
-      'F4 . E4 . F4 . G4 . | A4 - . G4 F4 . E4 . | ' +
-      'D4 . C#4 . D4 . E4 . | A3 - C#4 . D4 - . .',
+      'A4 . G4 . A4 - . . | G4 . F4 . E4 - D4 . | ' +
+      'C#4 . D4 . E4 - A3 . | D4 - - . . . F4 . | ' +
+      'A4 . Bb4 . A4 . G4 . | F4 . E4 . D4 . C#4 . | ' +
+      'D4 . F4 . E4 . C#4 . | D4 - - . . . . .',
     bass:
-      'D2 . A2 . D2 . A2 . | Bb1 . F2 . Bb1 . F2 . | ' +
-      'A1 . E2 . A1 . C#2 . | D2 . A2 . D3 . A2 . | ' +
-      'Bb1 . F2 . G1 . D2 . | A1 . E2 . F1 . C2 . | ' +
-      'G1 . D2 . A1 . E2 . | D2 . A1 . D2 - . .',
+      'D2 - . . A1 - . . | Bb1 - . . F1 - . . | ' +
+      'A1 - . . E2 - C#2 . | D2 - . . A1 - . . | ' +
+      'Bb1 - . . G1 - . . | A1 - . . F1 - . . | ' +
+      'G1 - . . A1 - E2 . | D2 - A1 . D2 - . .',
     arp:
-      'D3 F3 A3 D4 A3 F3 D3 A2 | Bb2 D3 F3 Bb3 F3 D3 Bb2 F2 | ' +
-      'A2 C#3 E3 A3 E3 C#3 A2 E2 | D3 F3 A3 D4 F4 D4 A3 F3 | ' +
-      'Bb2 D3 F3 Bb3 G2 Bb2 D3 G3 | A2 C#3 E3 A3 F2 A2 C3 F3 | ' +
-      'G2 Bb2 D3 G3 A2 C#3 E3 A3 | D3 F3 A3 D4 A3 F3 D3 A2',
+      'D3 . A3 . F4 . A3 . | Bb2 . F3 . D4 . F3 . | ' +
+      'A2 . E3 . C#4 . E3 . | D3 . A3 . F4 . D4 . | ' +
+      'Bb2 . F3 . G3 . D4 . | A2 . E3 . F3 . C4 . | ' +
+      'G2 . D3 . A2 . E3 . | D3 . A3 . D4 . . .',
     harmony:
-      'F4 . E4 . F4 - . . | E4 . D4 . C#4 . Bb3 . | ' +
-      'A3 . Bb3 . C#4 - E3 . | F3 - - . . . . . | ' +
-      'A4 . G4 . A4 . Bb4 . | C#5 - . Bb4 A4 . G4 . | ' +
-      'F4 . E4 . F4 . G4 . | E4 - G4 . F4 - . .',
+      'F4 . E4 . F4 - . . | E4 . D4 . C#4 - A3 . | ' +
+      'A3 . Bb3 . C#4 - E3 . | F3 - - . . . A3 . | ' +
+      'F4 . G4 . F4 . E4 . | D4 . C#4 . Bb3 . A3 . | ' +
+      'Bb3 . D4 . C#4 . A3 . | F3 - - . . . . .',
     drums:
-      'K.C.S.C.K.C.S.C.|K.C.S.C.K.K.S.C.|' +
-      'K.C.S.C.K.C.S.C.|K.C.S.K.C.S.S.C.|' +
-      'KKC.B.C.KKC.B.C.|KKC.B.C.KKK.B.C.|' +
-      'K.C.B.C.K.K.B.C.|KKC.S.S.K.C.S.C.',
+      'C.C.C.C.K.C.C.C.|C.C.S.C.C.C.C.C.|' +
+      'C.C.C.C.K.C.C.C.|C.C.S.C.K.C.C.C.|' +
+      'K.C.C.C.S.C.C.C.|K.C.C.C.S.C.K.C.|' +
+      'K.C.S.C.K.C.S.C.|K.C.C.C.S.C.C.C.',
   },
 
   // =========================================================================
@@ -628,38 +635,41 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   boss_phantom_joker: {
     id: 'boss_phantom_joker',
     title: '팬텀 조커 (40F)',
-    subtitle: 'Neon Trickster Carnival',
+    subtitle: '3/4 Twisted Circus Waltz',
     isBoss: true,
-    bpm: 142,
-    swing: 0.1,
+    bpm: 138,
     leadVoice: 'organ',
     bassVoice: 'funk',
     arpVoice: 'bell',
+    leadGain: 0.23,
+    arpGain: 0.11,
+    // True 3/4 Waltz: 48 steps (4 bars × 12 steps: 1-2-3, 1-2-3!)
     lead:
-      'G3 . Bb3 . D4 . F#4 - | G4 . F#4 . D4 . Bb3 . | ' +
-      'Eb4 . D4 . C4 . B3 . | C4 - . A3 F#3 - . . | ' +
-      'G3 . A3 . Bb3 . C#4 . | D4 - . Eb4 D4 . Bb3 . | ' +
-      'A3 . G3 . F#3 . D4 . | G3 - . D4 G4 - . .',
+      'G4 . . Bb4 . A4 G4 . F#4 G4 . . | ' +
+      'Eb4 . . G4 . F#4 Eb4 . D4 C4 . . | ' +
+      'D4 . . F#4 . A4 C5 . B4 A4 . G4 | ' +
+      'F#4 . . A4 . D4 G4 - . . . .',
     bass:
-      'G2 . D3 . Bb2 . D3 . | G2 . D3 . G2 . F#2 . | ' +
-      'Eb2 . Bb2 . C2 . G2 . | D2 . A2 . D2 . F#2 . | ' +
-      'G2 . D3 . Eb2 . Bb2 . | D2 . A2 . G2 . D3 . | ' +
-      'C2 . G2 . D2 . A2 . | G2 . D2 . G2 - . .',
+      'G2 . . . D3 . . . D3 . . . | ' +
+      'Eb2 . . . Bb2 . . . C2 . . . | ' +
+      'D2 . . . A2 . . . D2 . . . | ' +
+      'D2 . . . F#2 . . . G2 . . .',
     arp:
-      'G3 Bb3 D4 . G3 Bb3 D4 . | G3 Bb3 D4 F#4 G4 D4 Bb3 G3 | ' +
-      'Eb3 G3 Bb3 . C3 Eb3 G3 . | D3 F#3 A3 C4 D4 A3 F#3 D3 | ' +
-      'G3 Bb3 D4 . Eb3 G3 Bb3 . | D3 F#3 A3 . G3 Bb3 D4 . | ' +
-      'C3 Eb3 G3 . D3 F#3 A3 . | G3 Bb3 D4 G4 D4 Bb3 G3 .',
+      '. . . G3 Bb3 D4 . . . G3 Bb3 D4 | ' +
+      '. . . Eb3 G3 Bb3 . . . C3 Eb3 G3 | ' +
+      '. . . D3 F#3 A3 . . . D3 F#3 A3 | ' +
+      '. . . D3 F#3 A3 . . . G3 Bb3 D4',
     harmony:
-      'Bb3 . D4 . G4 . A4 - | Bb4 . A4 . G4 . D4 . | ' +
-      'G4 . F#4 . Eb4 . D4 . | Eb4 - . C4 A3 - . . | ' +
-      'Bb3 . C4 . D4 . E4 . | F#4 - . G4 F#4 . D4 . | ' +
-      'C4 . Bb3 . A3 . F#4 . | Bb3 - . F#4 Bb4 - . .',
+      'Bb4 . . D5 . C5 Bb4 . A4 Bb4 . . | ' +
+      'G4 . . Bb4 . A4 G4 . F#4 Eb4 . . | ' +
+      'F#4 . . A4 . C5 Eb5 . D5 C5 . Bb4 | ' +
+      'A4 . . C5 . F#4 Bb4 - . . . .',
+    // True 3/4 Waltz Drums: 96 steps (8 bars × 12 steps: OOM-pah-pah!)
     drums:
-      'K.H.W.H.K.H.S.H.|K.W.H.K.H.S.W.O.|' +
-      'K.H.W.H.K.H.S.H.|K.H.S.W.K.S.W.O.|' +
-      'X.H.B.W.X.H.B.H.|X.W.B.H.K.K.B.O.|' +
-      'X.H.W.K.X.H.S.W.|K.W.S.S.K.H.W.O.',
+      'K...W...H...|K...S...W...|' +
+      'K...W...H...|K...S.H.W...|' +
+      'X...B...W...|X...B...H.O.|' +
+      'X...W...B...|K.K.S.W.K...',
   },
 
   boss_magnum_emperor: {
@@ -778,73 +788,79 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
   boss_zero_day: {
     id: 'boss_zero_day',
     title: '제로데이 (80F)',
-    subtitle: 'Kernel Breach Breakcore',
+    subtitle: 'Glitch Hack Breakcore',
     isBoss: true,
-    bpm: 158,
+    bpm: 166,
     leadVoice: 'square',
     bassVoice: 'synth',
     arpVoice: 'bell',
+    leadGain: 0.21,
+    drumGain: 0.27,
+    // Features abrupt glitch silence cuts + rapid scanner bleeps!
     lead:
-      'A#3 . C#4 . F4 . E4 . | A#3 . C#4 . G#4 . F4 . | ' +
-      'F#4 . F4 . D#4 . C#4 . | C4 . A#3 . F3 - . . | ' +
-      'A#4 . . F4 G#4 . . D#4 | F#4 . . C#4 F4 . . C4 | ' +
-      'C#4 . D#4 . F4 . G#4 . | A#4 - . F4 A#3 - . .',
+      'A#3 . C#4 F4 . E4 . . | . . . . G#4 . F4 . | ' +
+      'F#4 . F4 D#4 . . . . | C4 . A#3 . F3 - . . | ' +
+      'A#4 . F4 . G#4 . D#4 . | . . C#4 . F4 . C4 . | ' +
+      'C#4 . D#4 F4 . . G#4 . | A#4 . . . . . . .',
     bass:
-      'A#1 A#1 A#2 . A#1 . F2 . | A#1 A#1 A#2 . G#1 . G#2 . | ' +
-      'F#1 F#1 F#2 . F#1 . C#2 . | F1 F1 F2 . F1 . C2 . | ' +
-      'F#1 . F#2 F#1 G#1 . G#2 G#1 | A#1 . A#2 A#1 C#2 . C#3 C#2 | ' +
-      'D#2 . D#3 D#2 F2 . F3 F2 | A#1 A#1 . A#2 A#1 . F1 .',
+      'A#1 A#1 . A#2 A#1 . F2 . | . . . . G#1 . G#2 . | ' +
+      'F#1 F#1 . F#2 . . . . | F1 F1 . F2 F1 . C2 . | ' +
+      'F#1 . F#2 . G#1 . G#2 . | . . A#1 . C#2 . C#3 . | ' +
+      'D#2 . D#3 . F2 . F3 . | A#1 . A#2 . . . . .',
     arp:
-      'A#2 F3 A#3 F3 C#3 F3 A#3 F3 | A#2 F3 A#3 F3 G#2 D#3 G#3 D#3 | ' +
-      'F#2 C#3 F#3 C#3 F#2 C#3 A#3 C#3 | F2 C3 F3 C3 F2 A2 C3 F3 | ' +
-      'F#2 C#3 F#3 C#3 G#2 D#3 G#3 D#3 | A#2 F3 A#3 F3 C#3 G#3 C#4 G#3 | ' +
-      'D#3 A#3 D#4 A#3 F3 C4 F4 C4 | A#2 C#3 F3 A#3 C#4 A#3 F3 C#3',
+      'A#3 F4 C#4 F4 . . . . | C#4 F4 A#4 F4 G#3 D#4 G#4 D#4 | ' +
+      'F#3 C#4 F#4 C#4 . . . . | F3 C4 F4 C4 F3 A3 C4 F4 | ' +
+      'F#3 C#4 F#4 C#4 G#3 D#4 G#4 D#4 | . . . . C#4 G#4 A#4 G#4 | ' +
+      'D#4 A#4 F4 C5 F4 C5 G#4 C5 | A#3 . C#4 . F4 . . .',
     harmony:
-      'C#4 . F4 . A#4 . G#4 . | C#4 . F4 . C5 . A#4 . | ' +
-      'A#4 . G#4 . F#4 . F4 . | D#4 . C#4 . A#3 - . . | ' +
-      'C#5 . . A#4 C5 . . G#4 | A#4 . . F#4 G#4 . . F4 | ' +
-      'F4 . F#4 . G#4 . C5 . | C#5 - . A#4 C#4 - . .',
+      'C#4 . F4 A#4 . G#4 . . | . . . . C5 . A#4 . | ' +
+      'A#4 . G#4 F#4 . . . . | D#4 . C#4 . A#3 - . . | ' +
+      'C#5 . A#4 . C5 . G#4 . | . . F4 . G#4 . F4 . | ' +
+      'F4 . F#4 G#4 . . C5 . | C#5 . . . . . . .',
     drums:
-      'K.H.S.K.H.K.S.H.|K.K.S.H.K.S.K.O.|' +
-      'X.C.B.K.C.K.B.H.|K.S.K.S.K.K.S.O.|' +
-      'X.K.B.C.K.K.B.H.|X.C.B.K.K.S.B.O.|' +
-      'K.K.S.K.S.K.S.K.|K.S.K.S.K.C.S.O.',
+      'K.C.S.K.H.K.S...|....C.C.K.S.K.O.|' +
+      'X.C.B.K.....C.C.|K.S.K.S.K.K.S.O.|' +
+      'X.K.B.C.K.K.B...|....C.C.K.S.B.O.|' +
+      'K.K.S.K.S.K.S.K.|K.S.C.C.K.......',
   },
 
   boss_prometheus: {
     id: 'boss_prometheus',
     title: '프로메테우스 (90F)',
-    subtitle: 'Solar Titan Symphony',
+    subtitle: 'Radiant Solar Lydian Hymn',
     isBoss: true,
-    bpm: 146,
+    bpm: 126,
     leadVoice: 'brass',
     bassVoice: 'rock',
-    arpVoice: 'organ',
+    arpVoice: 'bell',
+    leadGain: 0.24,
+    arpGain: 0.11,
+    // Bright D Lydian heroic major (D-E-F#-G#-A-B-C#) — radiant sun god contrast!
     lead:
-      'D4 - . A3 D4 . E4 . | F4 - . G4 A4 - . . | ' +
-      'Bb4 - . A4 G4 . F4 . | E4 - . D4 C#4 - A3 . | ' +
-      'D4 . E4 . F4 . A4 - | C5 - . Bb4 A4 . G4 . | ' +
-      'A4 - . G4 F4 . E4 . | D4 - - . A4 - . .',
+      'D4 - . E4 F#4 - A4 . | G#4 - . F#4 E4 - . . | ' +
+      'F#4 - . G#4 A4 - B4 . | C#5 - . B4 A4 - . . | ' +
+      'B4 - . A4 G#4 - F#4 . | A4 - . G#4 F#4 - E4 . | ' +
+      'F#4 . G#4 . A4 . B4 . | D5 - - . A4 - . .',
     bass:
-      'D2 D2 A2 D2 D2 D2 A2 D2 | F2 F2 C3 F2 F2 F2 C3 F2 | ' +
-      'Bb1 Bb1 F2 Bb1 G1 G1 D2 G1 | A1 A1 E2 A1 A1 A1 E2 A1 | ' +
-      'Bb1 Bb1 F2 Bb1 C2 C2 G2 C2 | D2 D2 A2 D2 F2 F2 C3 F2 | ' +
-      'G1 G1 D2 G1 A1 A1 E2 A1 | D2 D2 A2 D2 D2 - . .',
+      'D2 . D2 . A2 . D2 . | E2 . E2 . B2 . E2 . | ' +
+      'F#2 . F#2 . C#3 . F#2 . | A1 . A1 . E2 . A1 . | ' +
+      'G#2 . G#2 . B2 . G#2 . | F#2 . F#2 . A2 . F#2 . | ' +
+      'E2 . E2 . A2 . E2 . | D2 . A2 . D2 - . .',
     arp:
-      'D2 F2 A2 D3 F3 D3 A2 F2 | F2 A2 C3 F3 A3 F3 C3 A2 | ' +
-      'Bb1 D2 F2 Bb2 G1 Bb1 D2 G2 | A1 C#2 E2 A2 C#3 A2 E2 C#2 | ' +
-      'Bb1 D2 F2 Bb2 C2 E2 G2 C3 | D2 F2 A2 D3 F2 A2 C3 F3 | ' +
-      'G1 Bb1 D2 G2 A1 C#2 E2 A2 | D2 F2 A2 D3 F3 A3 D4 .',
+      'D3 F#3 A3 D4 A3 F#3 D3 A2 | E3 G#3 B3 E4 B3 G#3 E3 B2 | ' +
+      'F#3 A3 C#4 F#4 C#4 A3 F#3 C#3 | A2 C#3 E3 A3 E3 C#3 A2 E2 | ' +
+      'G#2 B2 D3 G#3 B3 G#3 D3 B2 | F#2 A2 C#3 F#3 A3 F#3 C#3 A2 | ' +
+      'E3 G#3 B3 E4 A3 C#4 E4 A4 | D3 F#3 A3 D4 F#4 D4 A3 F#3',
     harmony:
-      'F3 - . D3 F3 . G3 . | A3 - . Bb3 C4 - . . | ' +
-      'D4 - . C4 Bb3 . A3 . | G3 - . F3 E3 - C#3 . | ' +
-      'F3 . G3 . A3 . D4 - | E4 - . D4 C4 . Bb3 . | ' +
-      'C#4 - . Bb3 A3 . G3 . | F3 - - . D4 - . .',
+      'F#3 - . G#3 A3 - D4 . | B3 - . A3 G#3 - . . | ' +
+      'A3 - . B3 C#4 - D4 . | E4 - . D4 C#4 - . . | ' +
+      'D4 - . C#4 B3 - A3 . | C#4 - . B3 A3 - G#3 . | ' +
+      'A3 . B3 . C#4 . D4 . | F#3 - - . D4 - . .',
     drums:
-      'KKH.S.H.KKH.S.H.|KKH.S.H.KKK.S.O.|' +
-      'X.H.B.H.X.K.B.H.|X.H.B.K.K.S.S.O.|' +
-      'KKH.B.H.KKH.B.H.|KKH.B.H.KKK.B.O.|' +
-      'X.K.B.H.X.K.B.K.|KKK.S.S.K.S.S.O.',
+      'K...H.H.S...H.H.|K..KH.H.S...K.O.|' +
+      'K...H.H.S...H.H.|K.K.S.H.K.S.S.O.|' +
+      'X.H.B.H.K.K.B.H.|X.H.B.H.K.K.B.O.|' +
+      'X.H.B.H.X.K.B.H.|K.K.S.S.K.S.S.O.',
   },
 
   boss_alpha_omega: {

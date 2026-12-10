@@ -27,11 +27,11 @@ describe('GUNGLOVE Stage & Boss BGM Engine', () => {
       const harmony = parsePattern(spec.harmony);
       const drums = parseDrums(spec.drums);
 
-      expect(lead.length, `${id} lead steps`).toBe(64);
-      expect(bass.length, `${id} bass steps`).toBe(64);
-      expect(arp.length, `${id} arp steps`).toBe(64);
-      expect(harmony.length, `${id} harmony steps`).toBe(64);
-      expect(drums.length, `${id} drum steps`).toBe(128);
+      expect([48, 64], `${id} lead steps (3/4 or 4/4)`).toContain(lead.length);
+      expect(bass.length, `${id} bass steps`).toBe(lead.length);
+      expect(arp.length, `${id} arp steps`).toBe(lead.length);
+      expect(harmony.length, `${id} harmony steps`).toBe(lead.length);
+      expect(drums.length, `${id} drum steps`).toBe(lead.length * 2);
 
       expect(lead.some((s) => s.midi !== null), `${id} lead has notes`).toBe(true);
       expect(bass.some((s) => s.midi !== null), `${id} bass has notes`).toBe(true);
