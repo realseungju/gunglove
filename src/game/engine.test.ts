@@ -27,6 +27,7 @@ import {
   evaluateTurnHighlight,
 } from './highlights';
 import {
+  applyDirectFusionWithCandidate,
   fusePerks,
   getAvailableFusions,
   getFusionHintForCandidate,
@@ -2133,8 +2134,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
   });
 
   it('Abyss Staircase Phase 1 (101F~120F): Corsair Storm Deck, Steampunk Overpressure Boiler, Relic Volt & Transcendent Gym', () => {
-    // 1. Floor configs & realms for 101F~120F
-    expect(MAX_PLAYABLE_TOWER_FLOOR).toBe(120);
+    // 1. Floor configs & realms for 101F~150F
+    expect(MAX_PLAYABLE_TOWER_FLOOR).toBe(150);
     const f101 = getTowerFloorConfig(101);
     const f110 = getTowerFloorConfig(110);
     const f111 = getTowerFloorConfig(111);
@@ -2245,5 +2246,138 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const refunded = resetTranscendentUpgrades(meta);
     expect(refunded.points).toBe(30);
     expect(refunded.transcendentUpgrades?.iron_heart).toBe(0);
+  });
+
+  it('5-Slot Direct Mythic Fusion QoL & Abyss Phase 2 (121F~150F Gothic Blood Moon, Pharaoh Quicksand, Dragon Scales & 150F 4-Relic Resonance)', () => {
+    // 1. 5-Slot Direct Fusion: when holding 5 perks, picking a fusion partner fuses in-place without discarding any other perk!
+    const fullOwned: ('double_mark' | 'speed_demon' | 'drum_mag' | 'vamp_rounds' | 'hawk_eye')[] = [
+      'double_mark',
+      'speed_demon',
+      'drum_mag',
+      'vamp_rounds',
+      'hawk_eye',
+    ];
+    const direct = applyDirectFusionWithCandidate(fullOwned, 'ap_railgun');
+    expect(direct).not.toBeNull();
+    expect(direct?.fusedResult).toBe('railgun_cannon');
+    expect(direct?.nextPerks).toHaveLength(5);
+    expect(direct?.nextPerks).toContain('railgun_cannon');
+    expect(direct?.nextPerks).toContain('speed_demon');
+    expect(direct?.nextPerks).not.toContain('double_mark');
+    // Non-matching candidate returns null (falls back to normal swap)
+    expect(applyDirectFusionWithCandidate(fullOwned, 'iron_gloves')).toBeNull();
+
+    // 2. Realm 3 (121~130F Gothic Blood Moon): Enemy lifesteals 50% on hit; Slip dodge deals -4 silver bleed!
+    const f130 = getTowerFloorConfig(130);
+    expect(f130.realm?.id).toBe('gothic');
+    expect(f130.archetype.id).toBe('dracula');
+    const pG = createPlayer();
+    pG.pos = 3;
+    pG.hp = 80;
+    pG.maxHp = 80;
+    const eG = createEnemy(f130.archetype);
+    eG.pos = 4;
+    eG.hp = 100; // injured Dracula
+    const resG = resolveExchange(
+      pG,
+      eG,
+      ['slip', 'backstep', 'backstep'],
+      ['blood_fang', 'bat_swarm', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+      undefined,
+      [],
+      [],
+      130,
+    );
+    const slipSilver = resG.events.find((e) => e.beatIndex === 0 && e.type === 'attack_dodged');
+    expect(slipSilver?.bonusTags).toContain('🥈 은탄 출혈 -6!');
+    const batHit = resG.events.find((e) => e.beatIndex === 1 && e.actor === 'enemy' && e.type === 'attack_hit');
+    expect(batHit?.bonusTags.some((t) => t.includes('블러드 문 흡혈'))).toBe(true);
+
+    // 3. Realm 4 (131~140F Pharaoh Quicksand): 2nd forward move blocked, dist-1 end erodes -4 HP & slows B1; 3+ tile gets +2!
+    const f140 = getTowerFloorConfig(140);
+    expect(f140.realm?.id).toBe('pharaoh');
+    expect(f140.archetype.id).toBe('ramses');
+    const pP = createPlayer();
+    pP.pos = 2;
+    pP.hp = 60;
+    pP.maxHp = 60;
+    const eP = createEnemy(f140.archetype);
+    eP.pos = 4;
+    const resP = resolveExchange(
+      pP,
+      eP,
+      ['step_in', 'step_in', 'guard'],
+      ['guard', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+      undefined,
+      [],
+      [],
+      140,
+    );
+    expect(resP.events.some((e) => e.bonusTags.some((t) => t.includes('모래 늪 속박')))).toBe(true);
+    expect(resP.events.some((e) => e.bonusTags.some((t) => t.includes('모래 늪 침식 -4')))).toBe(true);
+    expect(resP.player.sandSlowed).toBe(true);
+
+    // 4. Realm 5 (141~150F Dragon Caldera): Dragon Scales cap Jab/Cross to 1 dmg while shield > 0; Hook explodes +6 & locks 2 turns!
+    const f150 = getTowerFloorConfig(150);
+    expect(f150.realm?.id).toBe('dragon');
+    expect(f150.archetype.id).toBe('bahamut');
+    const pD = createPlayer(['ap_railgun']);
+    pD.pos = 1;
+    const eD = createEnemy(f150.archetype);
+    eD.pos = 4; // dist 3
+    const resDScale = resolveExchange(
+      pD,
+      eD,
+      ['cross', 'backstep', 'backstep'],
+      ['guard', 'guard', 'guard'],
+      ['ap_railgun'],
+      undefined,
+      () => 0.05,
+      undefined,
+      [],
+      [],
+      150,
+    );
+    const cappedCross = resDScale.events.find((e) => e.actor === 'player' && e.move === 'cross');
+    expect(cappedCross?.damage).toBe(1);
+    expect(cappedCross?.bonusTags.some((t) => t.includes('용린 감쇄'))).toBe(true);
+
+    const pDHook = createPlayer();
+    pDHook.pos = 3;
+    const eDHook = createEnemy(f150.archetype);
+    eDHook.pos = 4;
+    const resDHook = resolveExchange(
+      pDHook,
+      eDHook,
+      ['hook', 'backstep', 'backstep'],
+      ['dragon_scales', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+      undefined,
+      [],
+      [],
+      150,
+    );
+    const shatterHook = resDHook.events.find((e) => e.actor === 'player' && e.move === 'hook');
+    expect(shatterHook?.bonusTags).toContain('🔥 용린 폭발 +6 · 2턴 재생 봉인!');
+    expect(resDHook.enemy.dragonScaleLockTurns).toBe(2);
+
+    // 5. Clearing 150F unlocks 4-Relic Resonance in Transcendent Gym!
+    let meta = createDefaultGymMeta();
+    meta = recordTowerProgress(meta, 150, null).nextMeta;
+    meta.points = 20;
+    meta = purchaseTranscendentUpgrade(meta, 'relic_resonance');
+    expect(meta.transcendentUpgrades?.relic_resonance).toBe(1);
+    expect(getEffectiveMaxActiveRelics(meta)).toBe(4);
+    expect(
+      resolveActiveRelics('relic_king', ['relic_ali', 'relic_omega', 'relic_emperor', 'relic_ramses'], 4),
+    ).toHaveLength(4);
   });
 });

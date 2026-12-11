@@ -320,7 +320,7 @@ export function createDefaultGymMeta(): GymMetaState {
   };
 }
 
-export const TOWER_CHECKPOINTS = [31, 41, 51, 61, 71, 81, 91, 101, 111] as const;
+export const TOWER_CHECKPOINTS = [31, 41, 51, 61, 71, 81, 91, 101, 111, 121, 131, 141] as const;
 
 export function recordTowerProgress(
   meta: GymMetaState,
@@ -723,6 +723,9 @@ export function getCheckpointStarterPerkCount(floor: number): number {
 }
 
 export function getCheckpointStarterMaxHp(floor: number): number {
+  if (floor >= 141) return 68;
+  if (floor >= 131) return 64;
+  if (floor >= 121) return 60;
   if (floor >= 111) return 56;
   if (floor >= 101) return 52;
   if (floor >= 91) return 48;

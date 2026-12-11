@@ -91,6 +91,15 @@ export const RELICS: Record<RelicId, RelicDef> = {
     accent: '#f59e0b',
     desc: '스텝인·백스텝·위빙 직후 다음 공격 피해 +2 & 탄창 +1 즉시 회수!',
   },
+  relic_ramses: {
+    id: 'relic_ramses',
+    leagueId: 'mythic',
+    bossName: '불멸의 파라오 람세스 (140F)',
+    name: '태양석 인장',
+    icon: '🏜️',
+    accent: '#eab308',
+    desc: '3칸↑ 원거리 공격(잽·라이트) 피해 +2 & 끝사거리 감쇠 완전 면제!',
+  },
 };
 
 export const RELIC_ORDER: RelicId[] = [
@@ -104,6 +113,7 @@ export const RELIC_ORDER: RelicId[] = [
   'relic_asura',
   'relic_creator',
   'relic_volt',
+  'relic_ramses',
 ];
 
 export function getRelicForLeague(leagueId: LeagueId): RelicId {

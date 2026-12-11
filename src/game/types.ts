@@ -42,7 +42,8 @@ export type RelicId =
   | 'relic_emperor'
   | 'relic_asura'
   | 'relic_creator'
-  | 'relic_volt';
+  | 'relic_volt'
+  | 'relic_ramses';
 
 export interface RelicDef {
   id: RelicId;
@@ -99,11 +100,17 @@ export type FighterSpriteId =
   | 'zero_day'
   | 'prometheus'
   | 'alpha_omega'
-  // 101F~200F Abyss Staircase Realms — Phase 1: Corsair & Steampunk
+  // 101F~200F Abyss Staircase Realms — Phase 1 & 2
   | 'corsair_gunner'
   | 'blackbeard'
   | 'steam_golem'
-  | 'count_volt';
+  | 'count_volt'
+  | 'crimson_thrall'
+  | 'dracula'
+  | 'anubis_guard'
+  | 'ramses'
+  | 'drake_knight'
+  | 'bahamut';
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -211,13 +218,22 @@ export type MoveId =
   | 'phoenix_dive'
   | 'rule_rewrite'
   | 'omega_genesis'
-  // 101F~120F Abyss Staircase Phase 1 Moves (Corsair & Steampunk)
+  // 101F~150F Abyss Staircase Phase 1 & 2 Moves
   | 'musket_volley'
   | 'cannon_blast'
   | 'rum_rage'
   | 'piston_smash'
   | 'steam_cannon'
-  | 'boiler_guard';
+  | 'boiler_guard'
+  | 'blood_fang'
+  | 'bat_swarm'
+  | 'crimson_mist'
+  | 'mummy_bind'
+  | 'solar_obelisk'
+  | 'sarcophagus_guard'
+  | 'dragon_breath'
+  | 'tail_whip'
+  | 'dragon_scales';
 
 export type PerkId =
   // Sniper Build (6)
@@ -413,6 +429,8 @@ export interface FighterState {
   corsairWaveDir?: 1 | -1; // 101~110F Corsair Storm Deck alternating wave drift direction
   steamVentReady?: boolean; // 111~120F Steampunk Overpressure Boiler: footwork vented -> next attack +2 dmg & +1 ammo!
   relicVoltReady?: boolean; // Relic Volt (120F): next attack after footwork/slip +2 dmg & +1 ammo!
+  sandSlowed?: boolean; // 131~140F Pharaoh Quicksand: ending turn at dist 1 slows next turn B1 speed by -1!
+  dragonScaleLockTurns?: number; // 141~150F Dragon Caldera: Hook scale-shatter pauses Dragon Scale regen for 2 turns!
   mutatorTurnCount?: number; // Tracks turns elapsed for mut_lava / mut_sudden!
   luckyGutsUsed?: boolean; // Player: 1-per-round clutch 1HP survival trigger
   relicKingUsed?: boolean; // Relic King: 1-per-round HP<=50% refill

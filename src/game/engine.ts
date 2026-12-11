@@ -481,6 +481,8 @@ const GIANT_SLAYER_MOVES = new Set<MoveId>([
   'omega_genesis',
   'cannon_blast',
   'steam_cannon',
+  'solar_obelisk',
+  'dragon_breath',
 ]);
 
 /**
@@ -551,6 +553,14 @@ export function resolveExchange(
   if (hasMut('mut_shield')) {
     enemy.shield = Math.min(3, enemy.shield + 1);
   }
+  // Realm 5 (141~150F Dragon Caldera): Enemies regenerate +2 Dragon Scales each turn unless Hook-locked!
+  if (activeRealm === 'dragon') {
+    if ((enemy.dragonScaleLockTurns ?? 0) > 0) {
+      enemy.dragonScaleLockTurns = Math.max(0, (enemy.dragonScaleLockTurns ?? 0) - 1);
+    } else {
+      enemy.shield = Math.min(3, enemy.shield + 2);
+    }
+  }
   if (hasMut('mut_tempo') && enemy.tempoReversedBeat === undefined) {
     enemy.tempoReversedBeat = 0;
   }
@@ -606,6 +616,7 @@ export function resolveExchange(
   let playerComboHits = 0;
   const playerComboHitMoves: MoveId[] = [];
   let playerJabCountThisTurn = 0;
+  let playerForwardMovesThisTurn = 0;
   const playerAttackMoveCounts: Partial<Record<MoveId, number>> = {};
   let boltTrialCompleted = false;
   let asuraCounterplays = 0;
@@ -645,7 +656,11 @@ export function resolveExchange(
     const pMove = playerPlan[beatIndex];
     const eMove = enemyPlan[beatIndex];
 
-    const pSpeed = getEffectiveSpeed(player, enemy, pMove, playerPerks);
+    let pSpeed = getEffectiveSpeed(player, enemy, pMove, playerPerks);
+    if (beatIndex === 0 && player.sandSlowed) {
+      pSpeed = Math.max(1, pSpeed - 1);
+      player.sandSlowed = false;
+    }
     const eSpeed = getEffectiveSpeed(enemy, player, eMove, playerPerks);
     const isTempoReversed =
       (enemy.spriteId === 'chronos' || hasMut('mut_tempo')) &&
@@ -1493,6 +1508,90 @@ export function resolveExchange(
             wasFeint: isFeintStep,
             summary: `${actor.name} 🥃 럼주 광폭! (HP +4 · +${stats.ammoGain}탄 · 실드 ${actor.shield} · 각성!)`,
           });
+        } else if (move === 'crimson_mist') {
+          shiftFighter(actor, target, -1);
+          actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 1);
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '진홍 안개', `실드 ${actor.shield}`]
+              : ['🌫️ 진홍 안개', `실드 ${actor.shield}`, `+${stats.ammoGain}탄`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 🌫️ 진홍 안개화! (1칸 후퇴 · 지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+          });
+        } else if (move === 'sarcophagus_guard') {
+          actor.guarding = true;
+          actor.shield = Math.min(3, actor.shield + 2);
+          actor.hp = Math.min(actor.maxHp, actor.hp + 3);
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '석관 방벽', `HP+3 · 실드 ${actor.shield}`]
+              : ['⚱️ 석관 방벽', 'HP +3', `실드 ${actor.shield}`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} ⚱️ 황금 석관 방벽! (HP +5 · 지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+          });
+        } else if (move === 'dragon_scales') {
+          actor.guarding = true;
+          actor.guardReflect = true;
+          actor.shield = Math.min(3, actor.shield + 2);
+          actor.shieldReflect = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '용린 갑각', `반사실드 ${actor.shield}`]
+              : ['🛡️ 용린 갑각', `반사실드 ${actor.shield}`, `+${stats.ammoGain}탄`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            actorShieldReflectAfter: actor.shieldReflect,
+            targetShieldAfter: target.shield,
+            targetShieldReflectAfter: target.shieldReflect,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 🛡️ 용린 갑각 전개! (반사실드 ${actor.shield} · 훅 파쇄 시 용린 폭발 +6!)`,
+          });
         } else if (move === 'boiler_guard') {
           actor.guarding = true;
           actor.guardReflect = true;
@@ -1565,7 +1664,19 @@ export function resolveExchange(
             actor.relicVoltReady = true;
           }
         }
-        if (stats.advanceBefore > 0) shiftFighter(actor, target, stats.advanceBefore);
+        let sandRootedMove = false;
+        if (stats.advanceBefore > 0) {
+          if (isPlayer && activeRealm === 'pharaoh') {
+            if (playerForwardMovesThisTurn >= 1) {
+              sandRootedMove = true;
+            } else {
+              playerForwardMovesThisTurn += 1;
+              shiftFighter(actor, target, stats.advanceBefore);
+            }
+          } else {
+            shiftFighter(actor, target, stats.advanceBefore);
+          }
+        }
         if (stats.recoilAfter > 0) shiftFighter(actor, target, -stats.recoilAfter);
         if (isPlayer && move === 'backstep' && actor.pos < actorPosBefore) {
           playerBacksteppedMoved = true;
@@ -1606,6 +1717,7 @@ export function resolveExchange(
               : [extraBackstepAmmo ? '+2탄(훈련)' : `+${stats.ammoGain}탄`];
         if (grantedStepGuard) moveTags.push('스텝 가드(-1)');
         if (cooledSolar) moveTags.push('❄️ 태양열 냉각 (+3 폭발탄!)');
+        if (sandRootedMove) moveTags.push('🌪️ 모래 늪 속박(전진 불가!)');
         events.push({
           beatIndex,
           actor: actor.side,
@@ -1693,8 +1805,15 @@ export function resolveExchange(
         }
       }
 
-      const effectiveAdvanceBefore =
+      let effectiveAdvanceBefore =
         isPlayer && move === 'jab' && isFatiguedJab ? 0 : stats.advanceBefore;
+      if (isPlayer && activeRealm === 'pharaoh' && effectiveAdvanceBefore > 0) {
+        if (playerForwardMovesThisTurn >= 1) {
+          effectiveAdvanceBefore = 0;
+        } else {
+          playerForwardMovesThisTurn += 1;
+        }
+      }
       if (effectiveAdvanceBefore > 0) {
         shiftFighter(actor, target, effectiveAdvanceBefore);
       }
@@ -2394,8 +2513,13 @@ export function resolveExchange(
               if (actor.spriteId === 'asura') asuraCounterplays += 1;
             }
             if (target.side === 'player' && hasPerk(playerPerks, 'counter_gloves')) {
-              target.hp = Math.min(target.maxHp, target.hp + 2);
-              dodgeTags.push('HP +2');
+              const cgHeal = activeRealm === 'gothic' ? 1 : 2;
+              target.hp = Math.min(target.maxHp, target.hp + cgHeal);
+              dodgeTags.push(`HP +${cgHeal}`);
+            }
+            if (target.side === 'player' && activeRealm === 'gothic') {
+              actor.hp = Math.max(0, actor.hp - 6);
+              dodgeTags.push('🥈 은탄 출혈 -6!');
             }
             if (target.side === 'player' && target.markStacks > 0) {
               target.markStacks = Math.max(0, target.markStacks - 1);
@@ -2723,6 +2847,10 @@ export function resolveExchange(
       if (move === 'harpoon_pull') {
         shiftFighter(target, actor, 2);
         bonusTags.push('⚓ 작살 견인 (2칸 끌어당김)!');
+      }
+      if (move === 'mummy_bind') {
+        shiftFighter(target, actor, 1);
+        bonusTags.push('🩹 붕대 견인(1칸)!');
       }
       if (!isPlayer && actor.spriteId === 'asura' && (actor.asuraSealedArms ?? 0) > 0) {
         const sealed = actor.asuraSealedArms ?? 0;
@@ -3063,14 +3191,15 @@ export function resolveExchange(
           actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
           bonusTags.push(`3-HIT FINISHER!! (+${hit3Bonus}·+1탄)`);
           if (hasPerk(playerPerks, 'adrenaline_reload')) {
-            const healAmt = hasPerk(playerPerks, 'iron_champ') ? 3 : 2;
+            const rawHealAmt = hasPerk(playerPerks, 'iron_champ') ? 3 : 2;
+            const healAmt = activeRealm === 'gothic' ? Math.max(1, Math.floor(rawHealAmt / 2)) : rawHealAmt;
             actor.hp = Math.min(actor.maxHp, actor.hp + healAmt);
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
             if (hasPerk(playerPerks, 'iron_champ')) {
               actor.shield = Math.min(3, actor.shield + 2);
-              bonusTags.push('아이언챔프 HP+3·실드+2!');
+              bonusTags.push(`아이언챔프 HP+${healAmt}·실드+2!`);
             } else {
-              bonusTags.push('아드레날린 HP+2·+1탄');
+              bonusTags.push(`아드레날린 HP+${healAmt}·+1탄`);
             }
           }
           if (hasRelic(playerRelics, 'relic_asura')) {
@@ -3080,6 +3209,16 @@ export function resolveExchange(
             bonusTags.push('🔥 아수라 육완 실드 전파괴·빈틈!');
           }
         }
+      }
+
+      // Realm 4 (Pharaoh): 3+ tile outboxing grants Desert Aim +3! Relic Ramses grants +2 on ranged 3+!
+      if (isPlayer && activeRealm === 'pharaoh' && dist >= 3) {
+        damage += 3;
+        bonusTags.push('☀️ 사막 조준 +3!');
+      }
+      if (isPlayer && hasRelic(playerRelics, 'relic_ramses') && (move === 'jab' || move === 'cross') && dist >= 3) {
+        damage += 2;
+        bonusTags.push('🏜️ 태양석 +2!');
       }
 
       // Steampunk Realm Law (♨️ Steam Vent after footwork) & Relic Volt (⚙️ Steam Core)
@@ -3130,9 +3269,10 @@ export function resolveExchange(
       if (isPlayer && hasPerk(playerPerks, 'blood_reaper') && target.hp / target.maxHp <= 0.35) {
         damage += 3;
         pierceGuard = true;
-        actor.hp = Math.min(actor.maxHp, actor.hp + 2);
+        const brHeal = activeRealm === 'gothic' ? 1 : 2;
+        actor.hp = Math.min(actor.maxHp, actor.hp + brHeal);
         bloodReaperHealed = true;
-        bonusTags.push('🩸 피의 학살자 +3·HP+2!');
+        bonusTags.push(`🩸 피의 학살자 +3·HP+${brHeal}!`);
       } else if (isPlayer && hasPerk(playerPerks, 'executioner') && target.hp / target.maxHp <= 0.3) {
         damage += 2;
         pierceGuard = true;
@@ -3286,6 +3426,11 @@ export function resolveExchange(
             damage += 5;
             bonusTags.push('♨️ 보일러 역폭발 +5!');
           }
+          if (isPlayer && activeRealm === 'dragon') {
+            damage += 6;
+            target.dragonScaleLockTurns = 2;
+            bonusTags.push('🔥 용린 폭발 +6 · 2턴 재생 봉인!');
+          }
           if (isPlayer && target.spriteId === 'reaper') {
             target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 1);
             target.reaperReverseBrand = true;
@@ -3380,6 +3525,11 @@ export function resolveExchange(
           if (isPlayer && (target.spriteId === 'count_volt' || target.spriteId === 'steam_golem')) {
             damage += 5;
             bonusTags.push('♨️ 보일러 역폭발 +5!');
+          }
+          if (isPlayer && activeRealm === 'dragon') {
+            damage += 6;
+            target.dragonScaleLockTurns = 2;
+            bonusTags.push('🔥 용린 폭발 +6 · 2턴 재생 봉인!');
           }
           if (isPlayer && target.spriteId === 'reaper') {
             target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 1);
@@ -3545,7 +3695,7 @@ export function resolveExchange(
         dist === effectiveMaxRange &&
         damage > 0 &&
         !(isPlayer && isOverdriveTurn) &&
-        !(isPlayer && hasPerk(playerPerks, 'hawk_eye'))
+        !(isPlayer && (hasPerk(playerPerks, 'hawk_eye') || hasRelic(playerRelics, 'relic_ramses')))
       ) {
         const threshold = move === 'jab' ? 0.6 : 0.65; // 40% chance for Jab, 35% chance for Cross!
         if (rng() >= threshold) {
@@ -3697,6 +3847,30 @@ export function resolveExchange(
           boltTrialCompleted = true;
         } else if (target.boltTrial === 'combo_3' && playerComboHits >= 3) {
           boltTrialCompleted = true;
+        }
+      }
+
+      // Realm 5 (141~150F Dragon Caldera): Dragon Scales cap light ranged hits (Jab/Cross) to 1 dmg while shield > 0!
+      if (
+        isPlayer &&
+        activeRealm === 'dragon' &&
+        target.shield > 0 &&
+        (move === 'jab' || move === 'cross') &&
+        damage > 1
+      ) {
+        damage = 1;
+        bonusTags.push('🛡️ 용린 감쇄(1뎀 고정! 훅 파쇄 필수!)');
+      }
+
+      // Realm 3 (121~130F Gothic Blood Moon) & blood_fang: Enemy drains HP on hit (35%, capped at +10)!
+      if (!isPlayer && damage > 0) {
+        if (activeRealm === 'gothic') {
+          const drain = Math.min(10, Math.max(2, Math.round(damage * 0.35))) + (move === 'blood_fang' ? 2 : 0);
+          actor.hp = Math.min(actor.maxHp, actor.hp + drain);
+          bonusTags.push(`🩸 블러드 문 흡혈 +${drain}!`);
+        } else if (move === 'blood_fang') {
+          actor.hp = Math.min(actor.maxHp, actor.hp + 2);
+          bonusTags.push('🩸 흡혈 +2!');
         }
       }
 
@@ -4577,6 +4751,51 @@ export function resolveExchange(
     }
   }
 
+  // 3) Pharaoh Quicksand (131~140F): Ending turn at point-blank dist === 1 causes sand erosion (-4 HP & B1 speed -1)!
+  if (!winner && activeRealm === 'pharaoh' && Math.abs(enemy.pos - player.pos) <= 1) {
+    player.hp = Math.max(0, player.hp - 4);
+    player.sandSlowed = true;
+    events.push({
+      beatIndex: 2,
+      actor: 'enemy',
+      target: 'player',
+      move: 'mummy_bind',
+      type: 'attack_hit',
+      damage: 4,
+      bonusTags: ['🌪️ 모래 늪 침식 -4!', '다음 턴 B1 속도 -1!'],
+      actorPosBefore: enemy.pos,
+      actorPosAfter: enemy.pos,
+      targetPosBefore: player.pos,
+      targetPosAfter: player.pos,
+      actorHpAfter: enemy.hp,
+      targetHpAfter: player.hp,
+      actorAmmoAfter: enemy.ammo,
+      targetAmmoAfter: player.ammo,
+      summary: `🌪️ 모래 늪 침식! 초근접 종료로 ${player.name} -4 HP & 다음 턴 B1 속도 -1!`,
+    });
+    if (player.hp <= 0) {
+      winner = 'enemy';
+      events.push({
+        beatIndex: 2,
+        actor: 'enemy',
+        target: 'player',
+        move: 'mummy_bind',
+        type: 'ko',
+        damage: 0,
+        bonusTags: ['모래 침식 K.O.!'],
+        actorPosBefore: enemy.pos,
+        actorPosAfter: enemy.pos,
+        targetPosBefore: player.pos,
+        targetPosAfter: player.pos,
+        actorHpAfter: enemy.hp,
+        targetHpAfter: 0,
+        actorAmmoAfter: enemy.ammo,
+        targetAmmoAfter: player.ammo,
+        summary: `${player.name} 모래 늪 침식 K.O.! ${enemy.name} 승리!`,
+      });
+    }
+  }
+
   // End-of-turn: R60 Leviathan Deep-Sea Current (pushes player left 1 tile) & mut_wind (pushes both back 1 tile) & mut_sudden!
   if (!winner && enemy.spriteId === 'leviathan') {
     const prevPos = player.pos;
@@ -4955,6 +5174,15 @@ export function detectPlannedCombos(
   }
   if (realmId === 'corsair' && plan.includes('cross')) {
     tags.push('🌊 폭풍 갑판: 3칸↑ 명중 -20% · 넉백 0');
+  }
+  if (realmId === 'gothic' && !plan.includes('slip')) {
+    tags.push('🩸 블러드 문: 맞딜 시 적 50% 흡혈 · 위빙 추천!');
+  }
+  if (realmId === 'pharaoh' && simDist !== undefined && simDist <= 1) {
+    tags.push('🌪️ 경고! 1칸 종료 시 모래 침식(-4·속도-1) · 백스텝!');
+  }
+  if (realmId === 'dragon' && enemyShield > 0 && !plan.includes('hook')) {
+    tags.push('🛡️ 경고! 용린 실드 중 잽·라이트 1뎀 · 훅 파쇄 필수!');
   }
   return tags;
 }

@@ -78,6 +78,7 @@ import {
   speedLabel,
 } from './game/moves';
 import {
+  applyDirectFusionWithCandidate,
   FUSION_RECIPES,
   fusePerks,
   getAvailableFusions,
@@ -321,6 +322,18 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return '111~119F ⚙️ 과압 보일러 · 3공격 연타 시 과압 폭발(-6·탄-2)! 풋워크 섞으면 증기 배기(+2·+1탄)!';
     case 'count_volt':
       return '120F ⚙️ 증기 황제 볼트 백작 · 3공격 금지(과압-6) · 풋워크 증기 배기 + 보일러 반사방벽 훅 파쇄(-5)!';
+    case 'crimson_thrall':
+      return '121~129F 🦇 블러드 문 · 피격 시 적 50% 흡혈! 맞딜 금지 → 위빙 회피로 은탄 출혈(-4)!';
+    case 'dracula':
+      return '130F 🦇 진조 드라큘라 · 블러드 문(50% 흡혈) + 송곳니 추가 흡혈! 위빙·잔상 회피로 은탄 출혈(-4) 누적!';
+    case 'anubis_guard':
+      return '131~139F 🏜️ 모래 늪 · 1칸 종료 시 모래 침식(-4·B1 속도-1)! 백스텝 후 3칸↑ 사막 조준(+2뎀)!';
+    case 'ramses':
+      return '140F 🏜️ 불멸의 파라오 람세스 · 붕대 견인 후 백스텝 탈출 → 3칸↑ 사막 조준(+2뎀) & 석관 방벽 훅 파쇄!';
+    case 'drake_knight':
+      return '141~149F 🐉 용린 갑각 · 매 턴 실드+2(잽·라이트 1뎀 고정)! 훅으로 용린 폭발(+6·2턴 봉인) 후 어퍼 강타!';
+    case 'bahamut':
+      return '150F 🐉 화염 고룡 바하무트 · 훅으로 용린 폭발(+6·2턴 봉인) + 1칸 스텝인으로 용염 브레스(2~5칸) 사각지대 돌파!';
   }
 }
 
@@ -1662,6 +1675,13 @@ class GungloveApp {
       return;
     }
     if (this.state.perks.length >= MAX_PERK_SLOTS) {
+      const direct = applyDirectFusionWithCandidate(this.state.perks, perkId);
+      if (direct) {
+        this.state.perks = direct.nextPerks;
+        this.showToast(`✨ 5슬롯 즉시 신화 결합 완성! [${PERKS[direct.fusedResult].name}]`);
+        this.advanceRoundWithPerks(0);
+        return;
+      }
       this.state.pendingSwapPerk = perkId;
       this.renderModal();
       return;
@@ -2929,7 +2949,18 @@ class GungloveApp {
       const checkpointBtnsHtml = TOWER_CHECKPOINTS.filter((cp) => cp <= MAX_PLAYABLE_TOWER_FLOOR)
         .map((cp) => {
           const unlocked = cp <= highestF;
-          const label = cp === 101 ? '🏴‍☠️101F' : cp === 111 ? '⚙️111F' : `${cp}F`;
+          const label =
+            cp === 101
+              ? '🏴‍☠️101F'
+              : cp === 111
+                ? '⚙️111F'
+                : cp === 121
+                  ? '🦇121F'
+                  : cp === 131
+                    ? '🏜️131F'
+                    : cp === 141
+                      ? '🐉141F'
+                      : `${cp}F`;
           return `<button type="button" class="tower-cp-btn ${s.towerFloor !== null && s.towerFloor >= cp && s.towerFloor < cp + 10 ? 'active' : ''}" data-tower-cp="${cp}" ${unlocked ? '' : 'disabled'}>${unlocked ? label : `🔒${cp}F`}</button>`;
         })
         .join('');
@@ -2946,7 +2977,7 @@ class GungloveApp {
                   <span class="league-card-name" style="color:#fde047">7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)</span>
                   <span class="league-card-pt">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물</span>
                 </div>
-                <div class="league-card-sub">31~100F 초월 보스 7인 + 101~110F 🏴‍☠️해적선 · 111~120F ⚙️스팀펑크(세계관 법칙 & 수문장!)</div>
+                <div class="league-card-sub">31~100F 초월 보스 7인 + 101~150F 🏴‍☠️해적선·⚙️스팀펑크·🦇고딕·🏜️피라미드·🐉화산 성채!</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
               </div>
             </div>
@@ -3472,6 +3503,7 @@ class GungloveApp {
         return;
       }
 
+      const isFull = s.perks.length >= MAX_PERK_SLOTS;
       const choicesHtml = s.perkChoices
         .map((id) => {
           const p = PERKS[id];
@@ -3483,13 +3515,16 @@ class GungloveApp {
                 <span class="perk-choice-tag" style="color:${p.accent}">${p.tag}</span>
               </div>
               <div class="perk-choice-desc">${p.desc}</div>
-              ${fHint ? `<div class="fusion-hint-pill">✨ 보유 특전과 결합 가능 → ${PERKS[fHint.result].name}</div>` : ''}
+              ${
+                fHint
+                  ? `<div class="fusion-hint-pill">${isFull ? `✨ 5슬롯 즉시 결합! (버리지 않고 합체) → ${PERKS[fHint.result].name}` : `✨ 보유 특전과 결합 가능 → ${PERKS[fHint.result].name}`}</div>`
+                  : ''
+              }
             </button>
           `;
         })
         .join('');
 
-      const isFull = s.perks.length >= MAX_PERK_SLOTS;
       const isStarterDraft = s.starterDraftRemaining > 0;
       const tlPreview = getEffectiveTranscendentLevels(this.meta);
       const healPct = Math.round((0.35 + tlPreview.iron_heart * 0.03) * 100);
@@ -3586,24 +3621,24 @@ class GungloveApp {
     if (s.mode === 'victory') {
       const bestReel = buildTournamentBestReel(s.tournamentHighlights);
       const isTowerClear = s.towerFloor !== null;
-      const isAbyss120Clear = s.towerFloor !== null && s.towerFloor >= MAX_PLAYABLE_TOWER_FLOOR;
+      const isAbyssFinaleClear = s.towerFloor !== null && s.towerFloor >= MAX_PLAYABLE_TOWER_FLOOR;
       const isTower100Clear = s.towerFloor === 100;
       const curIdx = LEAGUE_ORDER.indexOf(s.leagueId);
       const nextLeagueId: LeagueId | null =
         !isTowerClear && curIdx >= 0 && curIdx < LEAGUE_ORDER.length - 1 ? LEAGUE_ORDER[curIdx + 1] : null;
       const lg = LEAGUES[s.leagueId];
       const leagueRelic = RELICS[
-        isAbyss120Clear ? 'relic_volt' : isTowerClear ? 'relic_creator' : getRelicForLeague(s.leagueId)
+        isAbyssFinaleClear ? 'relic_ramses' : isTowerClear ? 'relic_creator' : getRelicForLeague(s.leagueId)
       ];
-      const victoryTitle = isAbyss120Clear
-        ? `⚙️ ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
+      const victoryTitle = isAbyssFinaleClear
+        ? `🐉 ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
         : isTower100Clear
           ? '👑 ASCENSION TOWER 100F CONQUERED!!'
           : s.leagueId === 'mythic'
             ? 'GOD OF GUNGLOVE (30R CLEAR!!)'
             : `${lg.shortLabel.toUpperCase()} CHAMPION!`;
-      const victorySub = isAbyss120Clear
-        ? '증기 황제 볼트 백작 격파! 심연 계단 101F~120F(해적선·스팀펑크) 정복 완료! (121F~200F 업데이트 예정)'
+      const victorySub = isAbyssFinaleClear
+        ? '화염 고룡 바하무트 격파! 🔮 초월 체육관 [유물 4슬롯 공명] 해금 & 150F 정복 완료! (151F~200F 업데이트 예정)'
         : isTower100Clear
           ? '창조주 알파 & 오메가 격파! ⚡ 초월 체육관(한계돌파) & 101F 🏴‍☠️ 심연의 해적선 해금!!'
           : `${lg.subtitle} — 5연전 제패!`;
@@ -3640,7 +3675,7 @@ class GungloveApp {
                 ? `<button class="reward-btn" id="btn-tournament-reel">🏆 토너먼트 베스트 리플레이 (${bestReel.length}장면)</button>`
                 : ''
             }
-            <button class="primary-btn" id="btn-restart">${isAbyss120Clear ? '101F부터 다시 등반' : isTowerClear ? '31F부터 다시 등반' : '새 토너먼트 시작'}</button>
+            <button class="primary-btn" id="btn-restart">${isAbyssFinaleClear ? '101F부터 다시 등반' : isTowerClear ? '31F부터 다시 등반' : '새 토너먼트 시작'}</button>
           </div>
         </div>
       `;
@@ -3665,7 +3700,7 @@ class GungloveApp {
         this.openTournamentBestReel();
       });
       slot.querySelector('#btn-restart')?.addEventListener('click', () => {
-        if (isAbyss120Clear) this.startTowerRun(101, false);
+        if (isAbyssFinaleClear) this.startTowerRun(101, false);
         else if (isTowerClear) this.startTowerRun(31, false);
         else this.restartRun();
       });

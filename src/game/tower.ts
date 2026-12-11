@@ -8,7 +8,7 @@ import {
 } from './enemies';
 import type { EnemyArchetype, MutatorId, RealmId, RelicId } from './types';
 
-export const MAX_PLAYABLE_TOWER_FLOOR = 120;
+export const MAX_PLAYABLE_TOWER_FLOOR = 150;
 
 export interface RealmDef {
   id: RealmId;
@@ -50,12 +50,54 @@ export const REALM_DEFS: Partial<Record<RealmId, RealmDef>> = {
     floorStart: 111,
     floorEnd: 120,
   },
+  gothic: {
+    id: 'gothic',
+    icon: '🦇',
+    name: '고딕 블러드 캐슬',
+    lawName: '🩸 블러드 문',
+    lawShort: '적 피격 시 35% 흡혈(최대10) · 위빙 시 은탄 출혈 -6',
+    lawDesc:
+      '붉은 만월! 플레이어가 피격될 때마다 적이 피해의 35%(최대 10)만큼 HP 흡혈 & 내 전투 회복 절반! 단, 위빙/잔상 회피 성공 시 은탄 출혈(-6)!',
+    counterHint: '고체력 맞딜 탱킹 금지(적 피가 도로 참) → 위빙·잔상 회피 & 은탄 카운터로 무피격 제압!',
+    accent: '#f43f5e',
+    floorStart: 121,
+    floorEnd: 130,
+  },
+  pharaoh: {
+    id: 'pharaoh',
+    icon: '🏜️',
+    name: '침몰한 피라미드',
+    lawName: '🌪️ 모래 늪',
+    lawShort: '전진 1회 제한 · 1칸 종료 시 침식(-4·B1속도-1) · 3칸↑ +3',
+    lawDesc:
+      '모래 늪! 1턴 전진 이동 1회 제한 & 1칸 초근접 종료 시 모래 침식(-4 HP · 다음 턴 B1 속도 -1)! 3칸↑ 원거리 타격은 사막 조준 +3뎀!',
+    counterHint: '전진 잽/스텝인 1칸 인파이팅 봉쇄 → 백스텝·라이트·셔플 2~4칸 아웃복싱으로 돌파!',
+    accent: '#eab308',
+    floorStart: 131,
+    floorEnd: 140,
+  },
+  dragon: {
+    id: 'dragon',
+    icon: '🐉',
+    name: '용혈의 화산 성채',
+    lawName: '🛡️ 용린 갑각',
+    lawShort: '매 턴 실드+2(잽·라이트 1뎀 고정) · 훅 파쇄 폭발(+6·2턴 봉인)',
+    lawDesc:
+      '강화 용린! 적이 매 턴 실드 +2 재생, 실드가 남아있으면 잽·라이트 피해 1 고정(관통 무시)! 훅 실드 파쇄 시 용린 폭발(+6뎀·2턴 재생 봉인)!',
+    counterHint: '잽·라이트 경량 저격 무력화 → 훅 실드 파쇄 후 어퍼컷·바디-헤드 강타로 돌파!',
+    accent: '#ef4444',
+    floorStart: 141,
+    floorEnd: 150,
+  },
 };
 
 export function getRealmForFloor(floor: number | null | undefined): RealmDef | null {
   if (floor === null || floor === undefined || floor < 101) return null;
   if (floor <= 110) return REALM_DEFS.corsair ?? null;
   if (floor <= 120) return REALM_DEFS.steampunk ?? null;
+  if (floor <= 130) return REALM_DEFS.gothic ?? null;
+  if (floor <= 140) return REALM_DEFS.pharaoh ?? null;
+  if (floor <= 150) return REALM_DEFS.dragon ?? null;
   return null;
 }
 
@@ -198,6 +240,9 @@ export const TOWER_BOSS_MUTATORS: Partial<Record<number, MutatorId[]>> = {
   100: ['mut_tempo'],
   110: ['mut_blood'],
   120: ['mut_shield'],
+  130: ['mut_roulette'],
+  140: ['mut_wind'],
+  150: ['mut_blood'],
 };
 
 export const ALL_MUTATOR_IDS: MutatorId[] = Object.keys(MUTATORS) as MutatorId[];
@@ -390,6 +435,63 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
       ['piston_smash', 'boiler_guard', 'steam_cannon'],
     ],
   },
+  130: {
+    id: 'dracula',
+    name: '진조 "드라큘라"',
+    title: '130F · 고딕 블러드 캐슬 수문장',
+    maxHp: 145,
+    maxAmmo: 6,
+    styleTip: '🩸 블러드 문(피격 시 적 50% 흡혈)! 맞딜 금지 → 위빙·잔상 회피로 은탄 출혈(-4) 누적하며 카운터!',
+    passiveDesc: '🦇 블러드 문(적 피격 50% 흡혈) + 송곳니 추가 흡혈 + 박쥐 후퇴 포격 · 위빙 시 은탄 -4! · 페인트 55%',
+    hideOneBeat: true,
+    feintChance: 0.55,
+    patterns: [
+      ['blood_fang', 'bat_swarm', 'crimson_mist'],
+      ['crimson_mist', 'blood_fang', 'bat_swarm'],
+      ['bat_swarm', 'blood_fang', 'blood_fang'],
+      ['step_in', 'blood_fang', 'crimson_mist'],
+      ['blood_fang', 'crimson_mist', 'bat_swarm'],
+      ['bat_swarm', 'crimson_mist', 'blood_fang'],
+    ],
+  },
+  140: {
+    id: 'ramses',
+    name: '불멸의 파라오 "람세스"',
+    title: '140F · 침몰한 피라미드 수문장',
+    maxHp: 158,
+    maxAmmo: 6,
+    styleTip: '🌪️ 모래 늪(1칸 종료 시 -4·속도-1)! 붕대 견인 후 백스텝으로 거리 벌려 3칸↑ 사막 조준(+2뎀)으로 제압!',
+    passiveDesc: '🏜️ 모래 늪 + 붕대 견인 + 가드관통 태양석 빔 + 석관 회복 방벽 · 3칸↑ 원거리 +2뎀! · 페인트 55%',
+    hideOneBeat: true,
+    feintChance: 0.55,
+    patterns: [
+      ['mummy_bind', 'solar_obelisk', 'sarcophagus_guard'],
+      ['sarcophagus_guard', 'mummy_bind', 'solar_obelisk'],
+      ['solar_obelisk', 'mummy_bind', 'backstep'],
+      ['mummy_bind', 'sarcophagus_guard', 'solar_obelisk'],
+      ['backstep', 'solar_obelisk', 'mummy_bind'],
+      ['sarcophagus_guard', 'solar_obelisk', 'mummy_bind'],
+    ],
+  },
+  150: {
+    id: 'bahamut',
+    name: '화염 고룡 "바하무트"',
+    title: '150F · 용혈의 화산 성채 수문장',
+    maxHp: 175,
+    maxAmmo: 6,
+    styleTip: '🛡️ 용린 갑각(실드 중 잽·라이트 1뎀)! 훅으로 용린 폭발(+6·2턴 봉인) 후 1칸 스텝인으로 용염 브레스 사각지대 돌파!',
+    passiveDesc: '🐉 매 턴 용린 실드 +2(잽·라이트 1뎀 고정) + 2~5칸 위빙불가 용염 브레스 · 훅 파쇄 시 +6 & 2턴 봉인! · 페인트 60%',
+    hideOneBeat: true,
+    feintChance: 0.6,
+    patterns: [
+      ['dragon_scales', 'tail_whip', 'dragon_breath'],
+      ['tail_whip', 'dragon_breath', 'dragon_scales'],
+      ['dragon_breath', 'dragon_scales', 'tail_whip'],
+      ['step_in', 'tail_whip', 'dragon_breath'],
+      ['dragon_scales', 'dragon_breath', 'tail_whip'],
+      ['tail_whip', 'dragon_scales', 'dragon_breath'],
+    ],
+  },
 };
 
 export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = {
@@ -433,6 +535,66 @@ export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = 
       ],
     },
   ],
+  gothic: [
+    {
+      id: 'crimson_thrall',
+      name: '진홍의 흡혈귀',
+      title: '고딕 블러드 캐슬 사냥꾼',
+      maxHp: 124,
+      maxAmmo: 5,
+      styleTip: '🩸 블러드 문! 피격 시 적 50% 흡혈 → 맞딜 금지, 위빙 회피로 은탄 출혈(-4) 누적!',
+      passiveDesc: '🦇 흡혈 송곳니 + 박쥐 포격 · 진홍 안개 방벽',
+      hideOneBeat: true,
+      feintChance: 0.48,
+      patterns: [
+        ['blood_fang', 'bat_swarm', 'crimson_mist'],
+        ['crimson_mist', 'blood_fang', 'blood_fang'],
+        ['bat_swarm', 'guard', 'blood_fang'],
+        ['step_in', 'blood_fang', 'bat_swarm'],
+        ['blood_fang', 'crimson_mist', 'bat_swarm'],
+      ],
+    },
+  ],
+  pharaoh: [
+    {
+      id: 'anubis_guard',
+      name: '아누비스 수호자',
+      title: '침몰한 피라미드 문지기',
+      maxHp: 138,
+      maxAmmo: 5,
+      styleTip: '🌪️ 모래 늪! 1칸 밀착 종료 시 침식(-4·속도-1) → 백스텝·라이트 3칸↑ 사막 조준(+2뎀)!',
+      passiveDesc: '🏜️ 붕대 견인 + 태양석 빔 · 황금 석관 방벽',
+      hideOneBeat: true,
+      feintChance: 0.48,
+      patterns: [
+        ['mummy_bind', 'solar_obelisk', 'sarcophagus_guard'],
+        ['sarcophagus_guard', 'mummy_bind', 'mummy_bind'],
+        ['solar_obelisk', 'backstep', 'mummy_bind'],
+        ['mummy_bind', 'guard', 'solar_obelisk'],
+        ['backstep', 'solar_obelisk', 'sarcophagus_guard'],
+      ],
+    },
+  ],
+  dragon: [
+    {
+      id: 'drake_knight',
+      name: '용혈 기사',
+      title: '화산 성채 용린 전사',
+      maxHp: 152,
+      maxAmmo: 5,
+      styleTip: '🛡️ 용린 갑각(실드 중 잽·라이트 1뎀)! 반드시 훅으로 용린 폭발(+6·2턴 봉인) 후 어퍼 강타!',
+      passiveDesc: '🐉 매 턴 용린 실드 +2 · 용미 넉백 & 용염 브레스',
+      hideOneBeat: true,
+      feintChance: 0.5,
+      patterns: [
+        ['dragon_scales', 'tail_whip', 'dragon_breath'],
+        ['tail_whip', 'tail_whip', 'dragon_scales'],
+        ['dragon_breath', 'guard', 'tail_whip'],
+        ['step_in', 'tail_whip', 'dragon_breath'],
+        ['dragon_scales', 'dragon_breath', 'tail_whip'],
+      ],
+    },
+  ],
 };
 
 export function getTowerBossRelic(floor: number): RelicId | null {
@@ -440,6 +602,7 @@ export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 70) return 'relic_asura';
   if (floor === 100) return 'relic_creator';
   if (floor === 120) return 'relic_volt';
+  if (floor === 140) return 'relic_ramses';
   return null;
 }
 

@@ -2354,6 +2354,56 @@ export class RingCanvas {
       });
       this.spawnRing(x2, y2, isSteam ? 60 : 44, '#fbbf24');
       this.spawnParticles(x2, y2, dir, 22, '#e2e8f0', 'smoke');
+    } else if (move === 'blood_fang' || move === 'bat_swarm') {
+      // Gothic Crimson Fang Slash / Bat Swarm Volley!
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: '#e11d48',
+        coreColor: '#fecdd3',
+        width: move === 'bat_swarm' ? 10 : 7,
+        life: 0.3,
+        maxLife: 0.3,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, 44, '#f43f5e');
+      this.spawnParticles(x2, y2, dir, 18, '#fb7185', 'spark');
+    } else if (move === 'mummy_bind' || move === 'solar_obelisk') {
+      // Pharaoh Golden Bandage Lash / Blinding Solar Obelisk Ray!
+      const isSolar = move === 'solar_obelisk';
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: isSolar ? '#facc15' : '#ca8a04',
+        coreColor: '#ffffff',
+        width: isSolar ? 16 : 6,
+        life: isSolar ? 0.38 : 0.25,
+        maxLife: isSolar ? 0.38 : 0.25,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isSolar ? 66 : 36, '#fde047');
+      this.spawnParticles(x2, y2, dir, isSolar ? 26 : 14, '#fef08a', 'spark');
+    } else if (move === 'dragon_breath' || move === 'tail_whip') {
+      // Dragon Caldera Mega Flare Breath / Obsidian Tail Shockwave!
+      const isBreath = move === 'dragon_breath';
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: isBreath ? '#dc2626' : '#f97316',
+        coreColor: '#fde047',
+        width: isBreath ? 18 : 10,
+        life: 0.38,
+        maxLife: 0.38,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isBreath ? 70 : 48, '#ef4444');
+      this.spawnParticles(x2, y2, dir, 28, '#fde047', 'spark');
     } else if (move === 'russian_roulette') {
       // High-caliber golden-crimson fateful round!
       this.beams.push({
@@ -2866,6 +2916,9 @@ export class RingCanvas {
     const eSprite = this.enemyState?.spriteId;
     const isCorsairRealm = eSprite === 'corsair_gunner' || eSprite === 'blackbeard';
     const isSteampunkRealm = eSprite === 'steam_golem' || eSprite === 'count_volt';
+    const isGothicRealm = eSprite === 'crimson_thrall' || eSprite === 'dracula';
+    const isPharaohRealm = eSprite === 'anubis_guard' || eSprite === 'ramses';
+    const isDragonRealm = eSprite === 'drake_knight' || eSprite === 'bahamut';
 
     const bg = ctx.createLinearGradient(0, 0, 0, this.height);
     if (isCorsairRealm) {
@@ -2876,6 +2929,18 @@ export class RingCanvas {
       bg.addColorStop(0, '#1c1108');
       bg.addColorStop(0.58, '#2e1b0b');
       bg.addColorStop(1, '#140c06');
+    } else if (isGothicRealm) {
+      bg.addColorStop(0, '#14040c');
+      bg.addColorStop(0.58, '#2b0917');
+      bg.addColorStop(1, '#0f0308');
+    } else if (isPharaohRealm) {
+      bg.addColorStop(0, '#1c1505');
+      bg.addColorStop(0.58, '#38280c');
+      bg.addColorStop(1, '#1a1204');
+    } else if (isDragonRealm) {
+      bg.addColorStop(0, '#1a0504');
+      bg.addColorStop(0.58, '#3b0d09');
+      bg.addColorStop(1, '#140302');
     } else {
       bg.addColorStop(0, '#140c14');
       bg.addColorStop(0.58, '#211520');
@@ -2923,6 +2988,53 @@ export class RingCanvas {
         const sx = 36 + i * 48 + Math.sin(this.time * 2 + i) * 5;
         const sy = fy - ((this.time * 28 + i * 19) % 80);
         ctx.fillRect(Math.round(sx), Math.round(sy), 10, 8);
+      }
+      ctx.restore();
+    } else if (isGothicRealm) {
+      // Giant Crimson Blood Moon + Drifting Scarlet Petals!
+      ctx.save();
+      ctx.fillStyle = 'rgba(225, 29, 72, 0.34)';
+      ctx.beginPath();
+      ctx.arc(this.width * 0.5, 46, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.45)';
+      for (let i = 0; i < 10; i++) {
+        const px2 = (i * 42 + this.time * 22) % this.width;
+        const py2 = (i * 17 + this.time * 18) % fy;
+        ctx.fillRect(Math.round(px2), Math.round(py2), 4, 2);
+      }
+      ctx.restore();
+    } else if (isPharaohRealm) {
+      // Twin Sandstone Pyramid Silhouettes + Swirling Golden Sandstorm!
+      ctx.save();
+      ctx.fillStyle = 'rgba(202, 138, 4, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(40, fy);
+      ctx.lineTo(110, 34);
+      ctx.lineTo(180, fy);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(this.width - 180, fy);
+      ctx.lineTo(this.width - 105, 46);
+      ctx.lineTo(this.width - 30, fy);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+      for (let i = 0; i < 14; i++) {
+        const sx = ((i * 33 - this.time * 85) % this.width + this.width) % this.width;
+        const sy = 24 + ((i * 19) % (fy - 28));
+        ctx.fillRect(Math.round(sx), Math.round(sy), 12, 2);
+      }
+      ctx.restore();
+    } else if (isDragonRealm) {
+      // Glowing Magma Caldera Cracks + Rising Volcanic Embers!
+      ctx.save();
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+      ctx.fillRect(0, fy - 18, this.width, 18);
+      for (let i = 0; i < 14; i++) {
+        const ex2 = 16 + i * 28 + Math.sin(this.time * 3 + i) * 7;
+        const ey2 = fy - ((this.time * 36 + i * 17) % (fy - 8));
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.55)' : 'rgba(249, 115, 22, 0.5)';
+        ctx.fillRect(Math.round(ex2), Math.round(ey2), 3, 3);
       }
       ctx.restore();
     }
@@ -2996,8 +3108,18 @@ export class RingCanvas {
       ctx.globalAlpha = 1;
     });
 
-    // 2. Ring Canvas Mat & 7 Tiles (Wooden Galleon Planks / Brass Riveted Floor / Boxing Mat)
-    ctx.fillStyle = isCorsairRealm ? '#4a2c17' : isSteampunkRealm ? '#3f2812' : '#2a222b';
+    // 2. Ring Canvas Mat & 7 Tiles (Realm-specific floor palettes!)
+    ctx.fillStyle = isCorsairRealm
+      ? '#4a2c17'
+      : isSteampunkRealm
+        ? '#3f2812'
+        : isGothicRealm
+          ? '#29121e'
+          : isPharaohRealm
+            ? '#523b15'
+            : isDragonRealm
+              ? '#36120f'
+              : '#2a222b';
     ctx.fillRect(14, fy, this.width - 28, 28);
     ctx.fillStyle = '#d92d20';
     ctx.fillRect(14, fy + 26, this.width - 28, 4);

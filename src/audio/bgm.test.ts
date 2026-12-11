@@ -12,9 +12,9 @@ import { LEAGUE_ORDER, LEAGUES } from '../game/enemies';
 import { getTowerFloorConfig } from '../game/tower';
 
 describe('GUNGLOVE Stage & Boss BGM Engine', () => {
-  it('validates all 24 tracks have exact 48/64-step patterns and valid notes/BPM', () => {
+  it('validates all 30 tracks have exact 48/64-step patterns and valid notes/BPM', () => {
     const trackIds = Object.keys(BGM_TRACKS) as BgmTrackId[];
-    expect(trackIds.length).toBe(24);
+    expect(trackIds.length).toBe(30);
 
     for (const id of trackIds) {
       const spec = BGM_TRACKS[id];
@@ -90,13 +90,22 @@ describe('GUNGLOVE Stage & Boss BGM Engine', () => {
 
     expect(towerBossTracks.size).toBe(7);
 
-    // 101F~120F Abyss Staircase Phase 1 (Corsair & Steampunk realms + 110F/120F gatekeeper bosses)
+    // 101F~150F Abyss Staircase Phase 1 & 2 (5 Realms + 5 Gatekeeper Bosses)
     expect(resolveBgmTrack('mythic', 'corsair_gunner', 101)).toBe('realm_corsair');
     expect(resolveBgmTrack('mythic', 'blackbeard', 110)).toBe('boss_blackbeard');
     expect(resolveBgmTrack('mythic', 'steam_golem', 111)).toBe('realm_steampunk');
     expect(resolveBgmTrack('mythic', 'count_volt', 120)).toBe('boss_count_volt');
+    expect(resolveBgmTrack('mythic', 'crimson_thrall', 121)).toBe('realm_gothic');
+    expect(resolveBgmTrack('mythic', 'dracula', 130)).toBe('boss_dracula');
+    expect(resolveBgmTrack('mythic', 'anubis_guard', 131)).toBe('realm_pharaoh');
+    expect(resolveBgmTrack('mythic', 'ramses', 140)).toBe('boss_ramses');
+    expect(resolveBgmTrack('mythic', 'drake_knight', 141)).toBe('realm_dragon');
+    expect(resolveBgmTrack('mythic', 'bahamut', 150)).toBe('boss_bahamut');
     expect(BGM_TRACKS.boss_blackbeard.isBoss).toBe(true);
     expect(BGM_TRACKS.boss_count_volt.isBoss).toBe(true);
+    expect(BGM_TRACKS.boss_dracula.isBoss).toBe(true);
+    expect(BGM_TRACKS.boss_ramses.isBoss).toBe(true);
+    expect(BGM_TRACKS.boss_bahamut.isBoss).toBe(true);
 
     // Ensure Tower super-boss tracks do not collide with the 6 campaign league final boss tracks
     const campaignBossTracks = new Set(

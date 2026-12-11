@@ -331,12 +331,26 @@ class SoundEngine {
       // Deep-sea harpoon winch / crashing abyssal tsunami roar!
       this.playNoiseBurst(ctx, ev.move === 'tidal_wave' ? 0.34 : 0.16, 1600, 0.44, 0, 'bandpass');
       this.playSubPunch(ctx, 145, 32, 0.28, 0.46);
-    } else if (ev.move === 'solar_flare' || ev.move === 'phoenix_dive' || ev.move === 'cannon_blast' || ev.move === 'steam_cannon') {
-      // Blazing Prometheus sun-pillar / Corsair cannonball / Steampunk pressure blast!
+    } else if (
+      ev.move === 'solar_flare' ||
+      ev.move === 'phoenix_dive' ||
+      ev.move === 'cannon_blast' ||
+      ev.move === 'steam_cannon' ||
+      ev.move === 'solar_obelisk' ||
+      ev.move === 'dragon_breath'
+    ) {
+      // Blazing Prometheus sun-pillar / Corsair cannonball / Steampunk pressure / Pharaoh beam / Dragon breath!
       this.playShotgun(ctx);
       this.playNoiseBurst(ctx, 0.26, 2600, 0.36, 0.03, 'bandpass');
-    } else if (ev.move === 'musket_volley' || ev.move === 'piston_smash') {
-      // Corsair flintlock volley / Steampunk heavy piston punch!
+    } else if (
+      ev.move === 'musket_volley' ||
+      ev.move === 'piston_smash' ||
+      ev.move === 'blood_fang' ||
+      ev.move === 'bat_swarm' ||
+      ev.move === 'mummy_bind' ||
+      ev.move === 'tail_whip'
+    ) {
+      // Rapid multi-hit & heavy realm attacks!
       this.playSmg(ctx);
       this.playSubPunch(ctx, 165, 38, 0.22, 0.4);
     } else if (

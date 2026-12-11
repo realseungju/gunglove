@@ -33,11 +33,17 @@ export type BgmTrackId =
   | 'boss_zero_day'
   | 'boss_prometheus'
   | 'boss_alpha_omega'
-  // 101F~120F Abyss Staircase Phase 1 Realms (Corsair & Steampunk)
+  // 101F~150F Abyss Staircase Phase 1 & 2 Realms
   | 'realm_corsair'
   | 'boss_blackbeard'
   | 'realm_steampunk'
-  | 'boss_count_volt';
+  | 'boss_count_volt'
+  | 'realm_gothic'
+  | 'boss_dracula'
+  | 'realm_pharaoh'
+  | 'boss_ramses'
+  | 'realm_dragon'
+  | 'boss_bahamut';
 
 export type LeadVoice =
   | 'square'
@@ -1055,6 +1061,228 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       'T.K.S.H.K.KHS.H.|T.H.S.H.K.KHS.O.|' +
       'T.K.S.K.K.K.S.H.|T.T.D.D.K.K.S.O.',
   },
+
+  // 25. 121F~129F 고딕 블러드 캐슬 — Baroque Vampire Organ (64 steps)
+  realm_gothic: {
+    id: 'realm_gothic',
+    title: 'Crimson Moon Sonata',
+    subtitle: '121~129F 고딕 블러드 캐슬',
+    bpm: 134,
+    isBoss: false,
+    leadVoice: 'organ',
+    bassVoice: 'rock',
+    arpVoice: 'pluck',
+    lead:
+      'E4 G4 B4 E5 D#5 B4 A4 G4 | F#4 A4 B4 D#5 C5 B4 A4 F#4 | ' +
+      'G4 B4 E5 D5 C5 B4 A4 G4 | F#4 - B3 - . . . . | ' +
+      'E4 F#4 G4 A4 B4 C5 B4 A4 | G4 F#4 E4 D#4 E4 G4 B4 . | ' +
+      'C5 B4 A4 G4 F#4 E4 D#4 F#4 | E4 - - - . . . .',
+    bass:
+      'E2 . B2 E2 D#2 . B2 D#2 | B1 . F#2 B1 B1 . F#2 B1 | ' +
+      'C2 . G2 C2 A1 . E2 A1 | B1 . F#2 B1 B1 . A1 F#1 | ' +
+      'E2 . B2 E2 G2 . D3 G2 | C2 . G2 C2 E2 . B2 E2 | ' +
+      'A1 . E2 A1 B1 . F#2 B1 | E2 . B2 E2 E2 . . .',
+    arp:
+      'E4 G4 B4 G4 D#4 F#4 B4 F#4 | B3 D#4 F#4 B4 A3 C4 F#4 C4 | ' +
+      'C4 E4 G4 C5 A3 C4 E4 A4 | B3 D#4 F#4 B4 A3 F#4 D#4 B3 | ' +
+      'E4 G4 B4 G4 G4 B4 D4 B4 | C4 E4 G4 C5 E4 G4 B4 G4 | ' +
+      'A3 C4 E4 A4 B3 D#4 F#4 B4 | E4 G4 B4 E4 . . . .',
+    harmony:
+      'G4 - - - F#4 - - - | A4 - - - F#4 - - - | ' +
+      'B4 - - - C5 - - - | B4 - - - D#4 - - . | ' +
+      'G4 - - - B4 - - - | C5 - - - B4 - - - | ' +
+      'A4 - - - B4 - - - | G4 - - - . . . .',
+    drums:
+      'K.H.S.H.K.H.S.H.|K.H.S.H.K.HHS.O.|' +
+      'K.H.S.H.K.KHS.H.|K.H.S.H.M.S.T.O.|' +
+      'K.H.S.H.K.H.S.H.|K.KHS.H.K.H.S.O.|' +
+      'K.H.S.H.K.K.S.H.|K.K.S.K.T...S.O.',
+  },
+
+  // 26. 130F 진조 드라큘라 — Castlevania Pipe Organ Metal (64 steps)
+  boss_dracula: {
+    id: 'boss_dracula',
+    title: 'Bloodline Sovereign',
+    subtitle: '130F 진조 드라큘라',
+    bpm: 154,
+    isBoss: true,
+    leadVoice: 'organ',
+    bassVoice: 'gallop',
+    arpVoice: 'chip',
+    lead:
+      'F#4 A4 C#5 E5 D5 C#5 B4 A4 | G#4 B4 D5 C#5 B4 A4 G#4 F4 | ' +
+      'F#4 A4 C#5 F#4 B4 D5 C#5 B4 | C#5 - - - . . . . | ' +
+      'E5 D5 C#5 B4 A4 G#4 F#4 A4 | D5 C#5 B4 A4 G#4 F4 C#4 . | ' +
+      'F#4 G#4 A4 B4 C#5 B4 A4 G#4 | F#4 - - - . . . .',
+    bass:
+      'F#2 F#2 C#3 F#2 D2 D2 A2 D2 | G#1 G#1 D#2 G#1 C#2 C#2 G#2 C#2 | ' +
+      'F#2 F#2 C#3 F#2 B1 B1 F#2 B1 | C#2 C#2 G#2 C#2 C#2 B1 A1 G#1 | ' +
+      'A1 A1 E2 A1 F#1 F#1 C#2 F#1 | B1 B1 F#2 B1 C#2 C#2 G#2 C#2 | ' +
+      'D2 D2 A2 D2 C#2 C#2 G#2 C#2 | F#2 F#2 C#3 F#2 F#2 . . .',
+    arp:
+      'F#4 A4 C#4 A4 D4 F#4 A4 F#4 | G#3 B3 D4 B3 C#4 F4 G#4 F4 | ' +
+      'F#4 A4 C#4 A4 B3 D4 F#4 D4 | C#4 F4 G#4 C#4 B3 G#3 F3 C#4 | ' +
+      'A3 C#4 E4 C#4 F#3 A3 C#4 A3 | B3 D4 F#4 D4 C#4 F4 G#4 F4 | ' +
+      'D4 F#4 A4 F#4 C#4 F4 G#4 F4 | F#4 A4 C#4 F#4 . . . .',
+    harmony:
+      'A4 - - - D5 - - - | B4 - - - G#4 - - - | ' +
+      'C#5 - - - D5 - - - | G#4 - - - F4 - - . | ' +
+      'C#5 - - - A4 - - - | B4 - - - G#4 - - - | ' +
+      'A4 - - - G#4 - - - | A4 - - - . . . .',
+    drums:
+      'K.K.S.H.K.KHS.H.|K.K.S.H.K.HHS.O.|' +
+      'K.K.S.H.K.KHS.H.|K.H.S.D.M.S.T.O.|' +
+      'K.K.S.H.K.KHS.H.|K.K.S.H.K.KHS.O.|' +
+      'K.K.S.K.K.K.S.H.|K.T.S.D.K.K.S.O.',
+  },
+
+  // 27. 131F~139F 침몰한 피라미드 — Arabian Phrygian Synth (64 steps)
+  realm_pharaoh: {
+    id: 'realm_pharaoh',
+    title: 'Sands of Eternity',
+    subtitle: '131~139F 침몰한 피라미드',
+    bpm: 132,
+    isBoss: false,
+    leadVoice: 'pluck',
+    bassVoice: 'taiko',
+    arpVoice: 'bell',
+    lead:
+      'E4 F4 G#4 A4 B4 A4 G#4 F4 | E4 - B3 - . . . . | ' +
+      'G#4 A4 B4 C5 D5 C5 B4 A4 | G#4 - - - . . . . | ' +
+      'E5 D5 C5 B4 A4 G#4 F4 E4 | F4 G#4 A4 B4 A4 G#4 F4 . | ' +
+      'E4 G#4 B4 A4 G#4 F4 E4 D4 | E4 - - - . . . .',
+    bass:
+      'E2 . B2 E2 F2 . C3 F2 | E2 . B2 E2 B1 . F#2 B1 | ' +
+      'E2 . B2 E2 A1 . E2 A1 | E2 . B2 E2 F2 . E2 D2 | ' +
+      'C2 . G2 C2 F2 . C3 F2 | D2 . A2 D2 E2 . B2 E2 | ' +
+      'F2 . C3 F2 B1 . E2 B1 | E2 . B2 E2 E2 . . .',
+    arp:
+      'E4 G#4 B4 G#4 F4 A4 C5 A4 | E4 G#4 B4 E4 B3 D4 F4 D4 | ' +
+      'E4 G#4 B4 G#4 A3 C4 E4 C4 | E4 G#4 B4 G#4 F4 A4 G#4 F4 | ' +
+      'C4 E4 G4 C5 F4 A4 C5 A4 | D4 F4 A4 F4 E4 G#4 B4 G#4 | ' +
+      'F4 A4 C5 A4 E4 G#4 B4 G#4 | E4 G#4 B4 E4 . . . .',
+    harmony:
+      'G#4 - - - A4 - - - | B4 - - - G#4 - - . | ' +
+      'B4 - - - C5 - - - | B4 - - - G#4 - - . | ' +
+      'C5 - - - A4 - - - | B4 - - - G#4 - - - | ' +
+      'A4 - - - G#4 - - - | G#4 - - - . . . .',
+    drums:
+      'T..HS..HT..HS..H|T..HS..HM..HS.O.|' +
+      'T..HS..HT.KHS..H|T..HS..HT.M.S.O.|' +
+      'T..HS..HT..HS..H|T.KHS..HT..HS.O.|' +
+      'T..HS..HM.M.S..H|T.T.S.T.M...S.O.',
+  },
+
+  // 28. 140F 불멸의 파라오 람세스 — Solar Obelisk Anthem (64 steps)
+  boss_ramses: {
+    id: 'boss_ramses',
+    title: 'Immortal Sun Pharaoh',
+    subtitle: '140F 불멸의 파라오 람세스',
+    bpm: 148,
+    isBoss: true,
+    leadVoice: 'brass',
+    bassVoice: 'taiko',
+    arpVoice: 'pluck',
+    lead:
+      'D4 Eb4 F#4 G4 A4 - D5 - | C5 Bb4 A4 G4 F#4 - Eb4 . | ' +
+      'D4 F#4 A4 Bb4 C5 - Bb4 A4 | A4 - - - . . . . | ' +
+      'D5 C5 Bb4 A4 G4 F#4 Eb4 D4 | Eb4 F#4 G4 A4 Bb4 - A4 . | ' +
+      'G4 F#4 Eb4 D4 C4 Eb4 F#4 A4 | D4 - - - . . . .',
+    bass:
+      'D2 D2 A2 D2 Eb2 Eb2 Bb2 Eb2 | C2 C2 G2 C2 D2 D2 A2 D2 | ' +
+      'D2 D2 A2 D2 G2 G2 D2 G2 | A2 A2 E2 A2 A2 G2 F#2 Eb2 | ' +
+      'D2 D2 A2 D2 Bb1 Bb1 F2 Bb1 | Eb2 Eb2 Bb2 Eb2 D2 D2 A2 D2 | ' +
+      'G2 G2 D2 G2 A1 A1 E2 A1 | D2 D2 A2 D2 D2 . . .',
+    arp:
+      'D4 F#4 A4 F#4 Eb4 G4 Bb4 G4 | C4 Eb4 G4 Eb4 D4 F#4 A4 F#4 | ' +
+      'D4 F#4 A4 F#4 G3 Bb3 D4 Bb3 | A3 C#4 E4 A4 G4 F#4 Eb4 C4 | ' +
+      'D4 F#4 A4 F#4 Bb3 D4 F4 D4 | Eb4 G4 Bb4 G4 D4 F#4 A4 F#4 | ' +
+      'G4 Bb4 D4 Bb4 A3 C#4 E4 A4 | D4 F#4 A4 D4 . . . .',
+    harmony:
+      'F#4 - - - G4 - - - | Bb4 - - - A4 - - - | ' +
+      'F#4 - - - Bb4 - - - | C#5 - - - A4 - - . | ' +
+      'A4 - - - Bb4 - - - | G4 - - - F#4 - - - | ' +
+      'Bb4 - - - A4 - - - | F#4 - - - . . . .',
+    drums:
+      'T.H.S.H.K.KHS.H.|T.H.S.H.K.HHS.O.|' +
+      'T.K.S.H.K.KHS.H.|T.H.S.D.M.S.T.O.|' +
+      'T.K.S.H.K.KHS.H.|T.H.S.H.K.KHS.O.|' +
+      'T.K.S.K.K.K.S.H.|T.T.D.D.K.K.S.O.',
+  },
+
+  // 29. 141F~149F 용혈의 화산 성채 — Caldera Dragon Brass (64 steps)
+  realm_dragon: {
+    id: 'realm_dragon',
+    title: 'Caldera of Wyrms',
+    subtitle: '141~149F 용혈의 화산 성채',
+    bpm: 138,
+    isBoss: false,
+    leadVoice: 'brass',
+    bassVoice: 'rock',
+    arpVoice: 'organ',
+    lead:
+      'G4 - Bb4 C5 D5 - C5 Bb4 | A4 - F4 - G4 - D4 . | ' +
+      'G4 - Bb4 D5 Eb5 - D5 C5 | D5 - - - . . . . | ' +
+      'D5 - C5 Bb4 A4 - G4 F4 | G4 - Bb4 C5 D5 - A4 . | ' +
+      'Bb4 - A4 G4 F#4 - A4 D5 | G4 - - - . . . .',
+    bass:
+      'G2 . D3 G2 C2 . G2 C2 | F2 . C3 F2 G2 . D3 G2 | ' +
+      'G2 . D3 G2 Eb2 . Bb2 Eb2 | D2 . A2 D2 D2 . C2 A1 | ' +
+      'Bb1 . F2 Bb1 F2 . C3 F2 | G2 . D3 G2 D2 . A2 D2 | ' +
+      'Eb2 . Bb2 Eb2 D2 . A2 D2 | G2 . D3 G2 G2 . . .',
+    arp:
+      'G4 Bb4 D4 Bb4 C4 Eb4 G4 Eb4 | F4 A4 C5 A4 G4 Bb4 D4 Bb4 | ' +
+      'G4 Bb4 D4 Bb4 Eb4 G4 Bb4 G4 | D4 F#4 A4 D4 C4 A3 F#3 D4 | ' +
+      'Bb3 D4 F4 D4 F4 A4 C5 A4 | G4 Bb4 D4 Bb4 D4 F#4 A4 F#4 | ' +
+      'Eb4 G4 Bb4 G4 D4 F#4 A4 F#4 | G4 Bb4 D4 G4 . . . .',
+    harmony:
+      'Bb4 - - - G4 - - - | C5 - - - Bb4 - - . | ' +
+      'Bb4 - - - Bb4 - - - | A4 - - - F#4 - - . | ' +
+      'Bb4 - - - C5 - - - | Bb4 - - - A4 - - - | ' +
+      'G4 - - - F#4 - - - | Bb4 - - - . . . .',
+    drums:
+      'K..HS..HK.KHS..H|K..HS..HM..HS.O.|' +
+      'K..HS..HK.KHS..H|K..HS..HT.T.S.O.|' +
+      'K..HS..HK..HS..H|K.KHS..HK..HS.O.|' +
+      'K..HS..HM.M.S..H|K.K.S.K.T...S.O.',
+  },
+
+  // 30. 150F 화염 고룡 바하무트 — Dragon Sovereign Mega Flare (64 steps)
+  boss_bahamut: {
+    id: 'boss_bahamut',
+    title: 'Mega Flare Sovereign',
+    subtitle: '150F 화염 고룡 바하무트',
+    bpm: 156,
+    isBoss: true,
+    leadVoice: 'brass',
+    bassVoice: 'gallop',
+    arpVoice: 'organ',
+    lead:
+      'E4 - G4 A4 B4 - E5 - | D5 C5 B4 A4 B4 - E4 . | ' +
+      'E4 - G4 B4 C5 - B4 A4 | B4 - - - . . . . | ' +
+      'E5 - D5 C5 B4 - G4 A4 | B4 A4 G4 F#4 E4 - D#4 . | ' +
+      'C4 E4 G4 B4 A4 G4 F#4 D#4 | E4 - - - . . . .',
+    bass:
+      'E2 E2 B2 E2 C2 C2 G2 C2 | D2 D2 A2 D2 E2 E2 B2 E2 | ' +
+      'E2 E2 B2 E2 C2 C2 G2 C2 | B1 B1 F#2 B1 B1 A1 G1 F#1 | ' +
+      'E2 E2 B2 E2 G2 G2 D3 G2 | A1 A1 E2 A1 B1 B1 F#2 B1 | ' +
+      'C2 C2 G2 C2 B1 B1 F#2 B1 | E2 E2 B2 E2 E2 . . .',
+    arp:
+      'E4 G4 B4 G4 C4 E4 G4 E4 | D4 F#4 A4 F#4 E4 G4 B4 G4 | ' +
+      'E4 G4 B4 G4 C4 E4 G4 C5 | B3 D#4 F#4 B4 A3 F#4 D#4 B3 | ' +
+      'E4 G4 B4 G4 G4 B4 D4 B4 | A3 C4 E4 A4 B3 D#4 F#4 B4 | ' +
+      'C4 E4 G4 C5 B3 D#4 F#4 B4 | E4 G4 B4 E4 . . . .',
+    harmony:
+      'G4 - - - C5 - - - | A4 - - - B4 - - - | ' +
+      'G4 - - - C5 - - - | B4 - - - D#4 - - . | ' +
+      'B4 - - - D5 - - - | C5 - - - B4 - - - | ' +
+      'G4 - - - F#4 - - - | G4 - - - . . . .',
+    drums:
+      'T.K.S.H.K.KHS.H.|T.K.S.H.K.HHS.O.|' +
+      'T.K.S.H.K.KHS.H.|T.H.S.D.M.S.T.O.|' +
+      'T.K.S.H.K.KHS.H.|T.K.S.H.K.KHS.O.|' +
+      'T.K.S.K.K.K.S.H.|T.T.D.D.K.K.S.O.',
+  },
 };
 
 const LEAGUE_STAGE_TRACK: Record<LeagueId, BgmTrackId> = {
@@ -1082,9 +1310,12 @@ const BOSS_ENEMY_TRACK: Record<string, BgmTrackId> = {
   zero_day: 'boss_zero_day',
   prometheus: 'boss_prometheus',
   alpha_omega: 'boss_alpha_omega',
-  // 101F~120F Abyss Staircase Gatekeepers
+  // 101F~150F Abyss Staircase Gatekeepers
   blackbeard: 'boss_blackbeard',
   count_volt: 'boss_count_volt',
+  dracula: 'boss_dracula',
+  ramses: 'boss_ramses',
+  bahamut: 'boss_bahamut',
 };
 
 /**
@@ -1102,6 +1333,9 @@ export function resolveBgmTrack(
   const bossTrack = BOSS_ENEMY_TRACK[enemyId];
   if (bossTrack) return bossTrack;
   if (towerFloor !== null) {
+    if (towerFloor >= 141 && towerFloor <= 150) return 'realm_dragon';
+    if (towerFloor >= 131 && towerFloor <= 140) return 'realm_pharaoh';
+    if (towerFloor >= 121 && towerFloor <= 130) return 'realm_gothic';
     if (towerFloor >= 111 && towerFloor <= 120) return 'realm_steampunk';
     if (towerFloor >= 101 && towerFloor <= 110) return 'realm_corsair';
     return 'stage_tower';

@@ -244,7 +244,10 @@ function chooseBotPlan(
       eMove === 'ares_aegis' ||
       eMove === 'chrono_freeze' ||
       eMove === 'boiler_guard' ||
-      eMove === 'rum_rage'
+      eMove === 'rum_rage' ||
+      eMove === 'crimson_mist' ||
+      eMove === 'sarcophagus_guard' ||
+      eMove === 'dragon_scales'
     ) {
       // Break shields with Hook!
       prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'jab', 'cross'];
@@ -411,6 +414,16 @@ function chooseBotPlan(
           ? ['step_in', 'backstep']
           : ['backstep', 'step_in'];
     }
+    const isDragonEnemy = enemy.spriteId === 'bahamut' || enemy.spriteId === 'drake_knight';
+    if (isDragonEnemy && simEnemyShield > 0) {
+      // Respect Dragon Scales law: shatter shield with Hook first (Jab/Cross capped to 1 dmg while shield > 0!)
+      prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'hook', 'jab'];
+    }
+    const isPharaohEnemy = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard';
+    if (isPharaohEnemy && b === 2 && simDist <= 1) {
+      // Respect Pharaoh Quicksand law: avoid ending turn at dist 1!
+      prefs = ['backstep', 'cross', 'slip'];
+    }
 
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
@@ -450,7 +463,10 @@ function chooseBotPlan(
       eMove === 'ares_aegis' ||
       eMove === 'chrono_freeze' ||
       eMove === 'boiler_guard' ||
-      eMove === 'rum_rage'
+      eMove === 'rum_rage' ||
+      eMove === 'crimson_mist' ||
+      eMove === 'sarcophagus_guard' ||
+      eMove === 'dragon_scales'
     ) {
       if (picked !== 'hook') simEnemyShield = Math.min(3, simEnemyShield + 1);
     }

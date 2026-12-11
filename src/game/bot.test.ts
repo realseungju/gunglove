@@ -82,24 +82,41 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
       ['godslayer_rail', 'phase_step', 'railgun_cannon', 'phantom_counter', 'speed_demon'],
       ['relic_ali', 'relic_omega', 'relic_emperor'],
       90,
-      [110, 120],
+      [110, 120, 130, 140, 150],
     );
-    const abyssLv4 = simulateTowerBosses(
+    const abyssLv5 = simulateTowerBosses(
       80,
       maxGym,
       ['godslayer_rail', 'phase_step', 'railgun_cannon', 'phantom_counter', 'speed_demon'],
       ['relic_ali', 'relic_omega', 'relic_emperor'],
-      106,
-      [110, 120],
-      { iron_heart: 4, power_break: 4, od_core: 4, lucky_gunslinger: 4, relic_resonance: 0 },
+      110,
+      [110, 120, 130, 140, 150],
+      { iron_heart: 5, power_break: 5, od_core: 5, lucky_gunslinger: 5, relic_resonance: 0 },
     );
-    console.log('\n=== ABYSS STAIRCASE 110F & 120F GATEKEEPERS (Transcendent Gym Lv0 vs Lv4) ===');
+    console.log('\n=== ABYSS STAIRCASE 110F~150F GATEKEEPERS (Transcendent Gym Lv0 vs Lv5) ===');
     for (let i = 0; i < abyssLv0.length; i++) {
       console.log(
-        `${String(abyssLv0[i].floor + 'F').padEnd(5)} ${abyssLv0[i].name.padEnd(16)} | Lv0:${String(abyssLv0[i].winRate).padStart(5)}% (${abyssLv0[i].avgTurns}t) | Lv4:${String(abyssLv4[i].winRate).padStart(5)}% (${abyssLv4[i].avgTurns}t)`,
+        `${String(abyssLv0[i].floor + 'F').padEnd(5)} ${abyssLv0[i].name.padEnd(16)} | Lv0:${String(abyssLv0[i].winRate).padStart(5)}% (${abyssLv0[i].avgTurns}t) | Lv5:${String(abyssLv5[i].winRate).padStart(5)}% (${abyssLv5[i].avgTurns}t)`,
       );
       expect(abyssLv0[i].avgTurns).toBeGreaterThan(0);
-      expect(abyssLv4[i].avgTurns).toBeGreaterThan(0);
+      expect(abyssLv5[i].avgTurns).toBeGreaterThan(0);
+    }
+
+    const abyssBrawler = simulateTowerBosses(
+      80,
+      maxGym,
+      ['shield_eater', 'inferno_hammer', 'gunboxing_sonata', 'phantom_counter', 'iron_champ'],
+      ['relic_ali', 'relic_lubu', 'relic_asura'],
+      110,
+      [130, 140, 150],
+      { iron_heart: 5, power_break: 5, od_core: 5, lucky_gunslinger: 5, relic_resonance: 0 },
+    );
+    console.log('\n=== ABYSS 130F~150F COUNTER-BUILD (Hook/Brawler + Transcendent Lv5) ===');
+    for (const tb of abyssBrawler) {
+      console.log(
+        `${String(tb.floor + 'F').padEnd(5)} ${tb.name.padEnd(16)} | Win:${String(tb.winRate).padStart(5)}% (${tb.avgTurns}t)`,
+      );
+      expect(tb.avgTurns).toBeGreaterThan(0);
     }
 
     expect(maxArena.clearRate).toBeGreaterThanOrEqual(midArena.clearRate);

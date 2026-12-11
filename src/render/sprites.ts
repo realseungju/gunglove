@@ -1035,6 +1035,145 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     bootsDark: '#110a04',
     eye: '#fef08a',
   },
+  // Phase 2: Gothic Blood Castle, Sunken Pyramid, Dragon's Caldera
+  crimson_thrall: {
+    ink: '#090308',
+    skinHi: '#f8fafc',
+    skin: '#cbd5e1',
+    skinDark: '#64748b',
+    hairHi: '#f43f5e',
+    hair: '#4c0519',
+    gearHi: '#fb7185',
+    gear: '#881337',
+    gearDark: '#4c0519',
+    shorts: '#1e1b24',
+    shortsDark: '#09070d',
+    trim: '#f43f5e',
+    gloveHi: '#fda4af',
+    glove: '#be123c',
+    gloveDark: '#4c0519',
+    steelHi: '#f8fafc',
+    steel: '#94a3b8',
+    steelDark: '#334155',
+    boots: '#1f1018',
+    bootsDark: '#090308',
+    eye: '#f43f5e',
+  },
+  dracula: {
+    ink: '#060205',
+    skinHi: '#ffffff',
+    skin: '#e2e8f0',
+    skinDark: '#94a3b8',
+    hairHi: '#ffffff',
+    hair: '#cbd5e1',
+    gearHi: '#f43f5e',
+    gear: '#9f1239',
+    gearDark: '#4c0519',
+    shorts: '#0f0710',
+    shortsDark: '#050206',
+    trim: '#fde047',
+    gloveHi: '#fecdd3',
+    glove: '#e11d48',
+    gloveDark: '#881337',
+    steelHi: '#ffffff',
+    steel: '#e2e8f0',
+    steelDark: '#475569',
+    boots: '#1a060e',
+    bootsDark: '#060205',
+    eye: '#ff1e42',
+  },
+  anubis_guard: {
+    ink: '#0a0803',
+    skinHi: '#475569',
+    skin: '#1e293b',
+    skinDark: '#0f172a',
+    hairHi: '#fde047',
+    hair: '#ca8a04',
+    gearHi: '#fef08a',
+    gear: '#eab308',
+    gearDark: '#854d0e',
+    shorts: '#fef3c7',
+    shortsDark: '#a16207',
+    trim: '#38bdf8',
+    gloveHi: '#fef08a',
+    glove: '#d97706',
+    gloveDark: '#78350f',
+    steelHi: '#ffffff',
+    steel: '#fde047',
+    steelDark: '#a16207',
+    boots: '#451a03',
+    bootsDark: '#1c0a00',
+    eye: '#38bdf8',
+  },
+  ramses: {
+    ink: '#090602',
+    skinHi: '#f3d2a2',
+    skin: '#c9975b',
+    skinDark: '#7c5326',
+    hairHi: '#fde047',
+    hair: '#1d4ed8',
+    gearHi: '#ffffff',
+    gear: '#facc15',
+    gearDark: '#a16207',
+    shorts: '#1e3a8a',
+    shortsDark: '#0f172a',
+    trim: '#fde047',
+    gloveHi: '#ffffff',
+    glove: '#eab308',
+    gloveDark: '#854d0e',
+    steelHi: '#ffffff',
+    steel: '#fde047',
+    steelDark: '#b45309',
+    boots: '#713f12',
+    bootsDark: '#291504',
+    eye: '#fde047',
+  },
+  drake_knight: {
+    ink: '#0b0403',
+    skinHi: '#fca5a5',
+    skin: '#991b1b',
+    skinDark: '#450a0a',
+    hairHi: '#f97316',
+    hair: '#dc2626',
+    gearHi: '#fb923c',
+    gear: '#7f1d1d',
+    gearDark: '#2a0707',
+    shorts: '#1c1917',
+    shortsDark: '#0c0a09',
+    trim: '#f97316',
+    gloveHi: '#fde047',
+    glove: '#ea580c',
+    gloveDark: '#7c2d12',
+    steelHi: '#fed7aa',
+    steel: '#78716c',
+    steelDark: '#292524',
+    boots: '#291509',
+    bootsDark: '#0d0603',
+    eye: '#fde047',
+  },
+  bahamut: {
+    ink: '#080202',
+    skinHi: '#fb923c',
+    skin: '#b91c1c',
+    skinDark: '#450a0a',
+    hairHi: '#fef08a',
+    hair: '#f59e0b',
+    gearHi: '#fde047',
+    gear: '#dc2626',
+    gearDark: '#450a0a',
+    shorts: '#1c0a0a',
+    shortsDark: '#080202',
+    trim: '#fde047',
+    gloveHi: '#ffffff',
+    glove: '#f97316',
+    gloveDark: '#991b1b',
+    steelHi: '#fef08a',
+    steel: '#fbbf24',
+    steelDark: '#7f1d1d',
+    boots: '#450a0a',
+    bootsDark: '#120303',
+    eye: '#ffffff',
+  },
 };
 
 /**
@@ -2106,7 +2245,10 @@ export function drawFighterSprite(
     spriteId === 'kage' ||
     spriteId === 'magnum_emperor' ||
     spriteId === 'blackbeard' ||
-    spriteId === 'count_volt'
+    spriteId === 'count_volt' ||
+    spriteId === 'dracula' ||
+    spriteId === 'ramses' ||
+    spriteId === 'bahamut'
   ) {
     const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
     const capeCol = isRicochet || spriteId === 'kage' ? gear : shorts;
@@ -2602,6 +2744,33 @@ export function drawFighterSprite(
         pxRect(ctx, px, hx + 1, hy - 4, 3, 2, '#38bdf8'); // brass goggles
         pxRect(ctx, px, hx + 5, hy - 4, 3, 2, '#fde047');
         pxRect(ctx, px, hx + 3, hy + 2, 2, 2, '#fef08a');
+      } else if (spriteId === 'crimson_thrall' || spriteId === 'dracula') {
+        // Gothic Vampire High Collar + Crimson Eyes (+ Silver Crown for Dracula!)
+        box3(ctx, px, hx - 3, hy + 2, 3, 6, '#881337', ink, '#f43f5e', '#4c0519');
+        box3(ctx, px, hx + headW, hy + 2, 3, 6, '#881337', ink, '#f43f5e', '#4c0519');
+        if (spriteId === 'dracula') {
+          box3(ctx, px, hx - 1, hy - 5, headW + 2, 4, '#fde047', ink, '#ffffff', '#b45309');
+        }
+        pxRect(ctx, px, hx + 2, hy + 2, 2, 2, '#ff1e42');
+        pxRect(ctx, px, hx + 6, hy + 2, 2, 2, '#ff1e42');
+      } else if (spriteId === 'anubis_guard' || spriteId === 'ramses') {
+        // Egyptian Jackal Ears (Anubis) / Golden Nemes Pharaoh Crown (Ramses)!
+        if (spriteId === 'anubis_guard') {
+          box3(ctx, px, hx, hy - 7, 3, 6, '#1e293b', ink, '#fde047', '#0f172a');
+          box3(ctx, px, hx + headW - 3, hy - 7, 3, 6, '#1e293b', ink, '#fde047', '#0f172a');
+        } else {
+          box3(ctx, px, hx - 3, hy - 5, headW + 6, 7, '#facc15', ink, '#ffffff', '#a16207');
+          pxRect(ctx, px, hx - 2, hy - 2, headW + 4, 2, '#1d4ed8');
+          pxRect(ctx, px, hx + 4, hy - 6, 2, 3, '#fde047'); // cobra crest
+        }
+        pxRect(ctx, px, hx + 3, hy + 2, 2, 2, '#fde047');
+        pxRect(ctx, px, hx + 6, hy + 2, 2, 2, '#fde047');
+      } else if (spriteId === 'drake_knight' || spriteId === 'bahamut') {
+        // Swept Crimson-Gold Dragon Horns + Blazing Visor!
+        const hornH = spriteId === 'bahamut' ? 8 : 5;
+        box3(ctx, px, hx - 3, hy - hornH, 3, hornH + 1, '#fde047', ink, '#ffffff', '#b45309');
+        box3(ctx, px, hx + headW, hy - hornH, 3, hornH + 1, '#fde047', ink, '#ffffff', '#b45309');
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 3, 2, '#fef08a');
       }
     }
   }
@@ -2926,6 +3095,30 @@ export function moveIconSvg(moveId: string, color: string): string {
           `<rect x="4" y="4" width="4" height="4" fill="#fef08a"/>` +
           `<rect x="0" y="5" width="2" height="2" fill="#e2e8f0"/>` +
           `<rect x="10" y="5" width="2" height="2" fill="#e2e8f0"/>`,
+      );
+    case 'blood_fang':
+    case 'bat_swarm':
+    case 'crimson_mist':
+      return s(
+        `<rect x="1" y="3" width="4" height="3" fill="${color}"/>` +
+          `<rect x="7" y="3" width="4" height="3" fill="${color}"/>` +
+          `<rect x="4" y="5" width="4" height="4" fill="#fecdd3"/>`,
+      );
+    case 'mummy_bind':
+    case 'solar_obelisk':
+    case 'sarcophagus_guard':
+      return s(
+        `<rect x="4" y="1" width="4" height="10" fill="${color}"/>` +
+          `<rect x="2" y="4" width="8" height="2" fill="#fef08a"/>` +
+          `<rect x="3" y="8" width="6" height="3" fill="#b45309"/>`,
+      );
+    case 'dragon_breath':
+    case 'tail_whip':
+    case 'dragon_scales':
+      return s(
+        `<rect x="1" y="3" width="10" height="6" fill="${color}"/>` +
+          `<rect x="3" y="1" width="6" height="4" fill="#fde047"/>` +
+          `<rect x="4" y="4" width="4" height="3" fill="#ffffff"/>`,
       );
     default:
       return s(

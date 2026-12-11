@@ -532,6 +532,24 @@ export function fusePerks(owned: PerkId[], fusionId: PerkId): PerkId[] {
 }
 
 /**
+ * Direct-fuses an incoming reward `candidateId` with an already-owned ingredient in `owned`
+ * without requiring an empty slot (keeps total slot count unchanged when at MAX_PERK_SLOTS!).
+ */
+export function applyDirectFusionWithCandidate(
+  owned: PerkId[],
+  candidateId: PerkId,
+): { nextPerks: PerkId[]; fusedResult: PerkId } | null {
+  const recipe = getFusionHintForCandidate(owned, candidateId);
+  if (!recipe) return null;
+  const ownedIngredient = recipe.ingredients[0] === candidateId ? recipe.ingredients[1] : recipe.ingredients[0];
+  const idx = owned.indexOf(ownedIngredient);
+  if (idx < 0) return null;
+  const nextPerks = [...owned];
+  nextPerks[idx] = recipe.result;
+  return { nextPerks, fusedResult: recipe.result };
+}
+
+/**
  * Replaces an existing perk at `replaceIdx` with `newPerkId` (for 5-slot cap management).
  */
 export function replacePerkAt(owned: PerkId[], replaceIdx: number, newPerkId: PerkId): PerkId[] {
