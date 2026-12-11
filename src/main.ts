@@ -1811,6 +1811,8 @@ class GungloveApp {
     const s = this.state;
     if (s.mode !== 'origin_offer' || s.towerFloor !== ORIGIN_DUEL_FLOOR || s.originSecondChanceUsed) return;
     s.originSecondChanceUsed = true;
+    s.player.originSlipCounterReady = false;
+    s.player.originSlipCounteredLastTurn = false;
     s.player.exposed = false;
     s.player.counterReady = false;
     s.enemy.counterReady = false;

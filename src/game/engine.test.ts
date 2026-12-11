@@ -1902,6 +1902,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(getTowerAttackBonus(50)).toBe(2);
     expect(getTowerAttackBonus(70)).toBe(4);
     expect(getTowerAttackBonus(100)).toBe(5);
+    expect([87, 88, 89, 90, 91].map(getTowerAttackBonus)).toEqual([5, 4, 4, 4, 5]);
+    expect([88, 89, 90].map(floor => getTowerFloorConfig(floor).archetype.maxHp)).toEqual([67, 70, 90]);
     expect(calcScaledHeal(20, 0.35, 8)).toBe(8);
     expect(calcScaledHeal(60, 0.35, 8)).toBe(21);
     expect(calcGiantSlayerBonus(22, true)).toBe(0);

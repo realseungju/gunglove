@@ -288,7 +288,7 @@ export function getTowerAttackBonus(floor: number | null | undefined): number {
   if (floor === null || floor === undefined || floor < 31) return 0;
   if (floor <= 45) return 1;
   if (floor <= 65) return 2;
-  if (floor <= 85) return 4;
+  if (floor <= 85 || (floor >= 88 && floor <= 90)) return 4;
   if (floor <= 100) return 5;
   return 6 + Math.floor((floor - 101) / 10);
 }
@@ -407,7 +407,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'prometheus',
     name: '"프로메테우스"',
     title: '90F · 태초의 태양신',
-    maxHp: 96,
+    maxHp: 90,
     maxAmmo: 6,
     styleTip: '내 공격마다 태양열(+1뎀) 축적, 4스택 초과 시 화상(-2)! 백스텝·위빙 냉각 시 태양 폭발탄(+3뎀) 장전!',
     passiveDesc: '☀️ 양방향 태양열 (공격 시 +1뎀/스택 · 4스택 화상 → 백스텝/위빙 냉각 시 +3 태양 폭발!) · 페인트 50%',
@@ -939,7 +939,8 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
   const idx = (f * 7 + 3) % ALL_CAMPAIGN_ENEMIES.length;
   const base = ALL_CAMPAIGN_ENEMIES[idx];
   const archetypeOffset = Math.round((base.maxHp - 24) * 0.5);
-  const scaledHp = Math.max(26, Math.round(30 + (f - 31) * 0.78 + archetypeOffset));
+  const hpRelief = f === 88 || f === 89 ? 8 : 0;
+  const scaledHp = Math.max(26, Math.round(30 + (f - 31) * 0.78 + archetypeOffset) - hpRelief);
 
   // Assign 1 mutator on 31..50, 2 distinct mutators on 51..99!
   const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];

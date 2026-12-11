@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout } from './enemies';
 import { createEnemy, createPlayer, resolveExchange } from './engine';
 import {
-  clearActiveRun, createDefaultGymMeta, isTrueEndingUnlocked, loadActiveRun, loadGymMeta,
+  clearActiveRun, createDefaultGymMeta, createZeroTranscendentLevels, isTrueEndingUnlocked, loadActiveRun, loadGymMeta,
   recordOriginDuelClear, recordTowerProgress, resolveActiveRelics, saveActiveRun, saveGymMeta, TOWER_CHECKPOINTS, type SavedRunSnapshot,
 } from './meta';
 import { ORIGIN_UNASSISTED_PT } from './originDuel';
@@ -115,6 +115,32 @@ describe('Abyss Staircase 181–200F', () => {
         [true, 'fast'], [true, 'fast'], [false, undefined],
       ]);
     }
+  });
+
+  it('discounts consecutive slip counters at high power and restores the first-counter bonus after a gap', () => {
+    const initial = { ...createPlayer(), pos: 1 };
+    const enemy = { ...createEnemy(getTowerFloorConfig(200).archetype), pos: 3 };
+    const ordinary = createZeroTranscendentLevels();
+    const upgraded = { ...ordinary, power_break: 5 };
+    const slipCounter = (fighter = initial, level = upgraded) =>
+      resolveExchange({ ...fighter, pos: 1 }, enemy, ['slip', 'jab'], ['origin_jab', 'guard'],
+        [], undefined, () => 0, undefined, [], [], 200, level);
+    const tagged = (result: ReturnType<typeof resolveExchange>, bonus: number) => result.events.some(event =>
+      event.bonusTags.some(tag => tag.startsWith(`전진 압박 돌파 +${bonus}`)));
+
+    const first = slipCounter();
+    expect(first.player.originSlipCounteredLastTurn).toBe(true);
+    expect(tagged(first, 6)).toBe(true);
+
+    const repeat = slipCounter(first.player);
+    expect(tagged(repeat, 4)).toBe(true);
+    expect(tagged(slipCounter(first.player, ordinary), 6)).toBe(true);
+
+    const otherSource = resolveExchange({ ...repeat.player, pos: 1, ammo: 4, counterReady: true },
+      enemy, ['jab'], ['guard'], [], undefined, () => 0, undefined, [], [], 200, upgraded);
+    expect(tagged(otherSource, 6)).toBe(true);
+    expect(otherSource.player.originSlipCounteredLastTurn).toBe(false);
+    expect(tagged(slipCounter(otherSource.player), 6)).toBe(true);
   });
 
   it('awards the unassisted trophy once, including after an assisted or old ending', () => {

@@ -8,6 +8,8 @@ export const ORIGIN_UNASSISTED_TITLE = '한 번의 링';
 export const ORIGIN_UNASSISTED_PT = 5;
 export const ORIGIN_DUEL_ATTACK_BONUS = 8;
 export const ORIGIN_PLAYER_COUNTER_BONUS = 6;
+export const ORIGIN_REPEAT_COUNTER_BONUS = 4;
+export const ORIGIN_REPEAT_COUNTER_MIN_POWER = 3;
 
 export const ORIGIN_ENDING = [
   '이제 나도 할 만큼 한 것 같다.',

@@ -1,7 +1,10 @@
 import { isAbyssSpecialistMove } from './abyssSpecialists';
 import { createZeroGymLevels, createZeroTranscendentLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
-import { ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS } from './originDuel';
+import {
+  ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS,
+  ORIGIN_REPEAT_COUNTER_BONUS, ORIGIN_REPEAT_COUNTER_MIN_POWER,
+} from './originDuel';
 import { hasPerk } from './perks';
 import { hasRelic } from './relics';
 import { getRealmForFloor, getTowerAttackBonus, RAMSES_DESERT_AIM_BONUS } from './tower';
@@ -632,6 +635,7 @@ export function resolveExchange(
   const arkUsedMoves = new Set<MoveId>();
   const distinctArkPlan = activeRealm === 'ark' && playerPlan.length === 3 && new Set(playerPlan).size === 3;
   let originJabHits = 0;
+  let originSlipCounteredThisTurn = false;
   let metatronCritFinish = false;
 
   beats: for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
@@ -2580,6 +2584,7 @@ export function resolveExchange(
             if (isPlayer) playerComboHits = 0;
             target.slipping = false;
             target.counterReady = true;
+            if (originDuel && target.side === 'player') target.originSlipCounterReady = true;
             const slipAmmoGain = move === 'tommy_burst' ? 3 : 2;
             target.ammo = Math.min(target.maxAmmo, target.ammo + slipAmmoGain);
 
@@ -3461,8 +3466,14 @@ export function resolveExchange(
         actor.counterReady = false;
         bonusTags.push(`COUNTER +${counterBonus}`);
         if (isPlayer && originDuel) {
-          damage += ORIGIN_PLAYER_COUNTER_BONUS;
-          bonusTags.push(`전진 압박 돌파 +${ORIGIN_PLAYER_COUNTER_BONUS}!`);
+          const fromSlip = Boolean(actor.originSlipCounterReady);
+          const repeat = fromSlip && tl.power_break >= ORIGIN_REPEAT_COUNTER_MIN_POWER &&
+            (originSlipCounteredThisTurn || actor.originSlipCounteredLastTurn);
+          const bonus = repeat ? ORIGIN_REPEAT_COUNTER_BONUS : ORIGIN_PLAYER_COUNTER_BONUS;
+          originSlipCounteredThisTurn ||= fromSlip;
+          actor.originSlipCounterReady = false;
+          damage += bonus;
+          bonusTags.push(repeat ? `전진 압박 돌파 +${bonus} · 연속 반격!` : `전진 압박 돌파 +${bonus}!`);
         }
       }
 
@@ -5283,6 +5294,8 @@ export function resolveExchange(
       }
     }
   }
+
+  if (originDuel) player.originSlipCounteredLastTurn = originSlipCounteredThisTurn;
 
   return {
     events,

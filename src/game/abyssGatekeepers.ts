@@ -1,5 +1,5 @@
 import type { FighterSpriteId, MoveId } from './types';
-import { ORIGIN_PLAYER_COUNTER_BONUS } from './originDuel';
+import { ORIGIN_PLAYER_COUNTER_BONUS, ORIGIN_REPEAT_COUNTER_BONUS, ORIGIN_REPEAT_COUNTER_MIN_POWER } from './originDuel';
 
 interface GatekeeperGimmick {
   name: string;
@@ -60,7 +60,7 @@ const GIMMICKS: Partial<Record<FighterSpriteId, GatekeeperGimmick>> = {
   origin: {
     name: '무한 탄창 · 전진 잽',
     rule: '전진 잽과 관통 카운터를 쓰며, 플레이어가 위빙을 반복하면 박자를 바꿉니다. 카운터 박자는 표시됩니다. 공격을 헛치면 초대의 반격이 장전됩니다.',
-    counter: `잽을 위빙으로 흘리고 카운터를 맞히면 압박 돌파 피해 +${ORIGIN_PLAYER_COUNTER_BONUS}을 얻습니다. 초대가 위빙하는 박자에는 거리를 조절하세요.`,
+    counter: `위빙 뒤 반격으로 압박 돌파 피해 +${ORIGIN_PLAYER_COUNTER_BONUS}. 화력 돌파 Lv${ORIGIN_REPEAT_COUNTER_MIN_POWER} 이상은 같은 턴이나 바로 다음 턴에 위빙 반격을 이어가면 보너스 +${ORIGIN_REPEAT_COUNTER_BONUS}.`,
   },
 };
 

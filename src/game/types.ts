@@ -409,6 +409,8 @@ export interface FighterState {
   markStacks: number; // 0..2
   exposed: boolean;
   counterReady: boolean;
+  originSlipCounterReady?: boolean;
+  originSlipCounteredLastTurn?: boolean;
   guarding: boolean;
   guardReflect: boolean; // Spartan phalanx shield reflect
   shield: number; // Persistent shield stacks (0..3) that survive across beats & turns until shattered by Hook
