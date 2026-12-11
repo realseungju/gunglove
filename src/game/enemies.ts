@@ -1,3 +1,4 @@
+import { getAbyssSpecialist } from './abyssSpecialists';
 import { MOVES } from './moves';
 import type {
   BeatHintKind,
@@ -1147,7 +1148,9 @@ function repairAmmoForPattern(
     const def = MOVES[moveId];
     if (simAmmo < def.ammoCost) {
       let fallback: MoveId;
-      if (archetype.id === 'billy') {
+      if (getAbyssSpecialist(archetype.id)?.role === 'artillery') {
+        fallback = dist <= 2 ? 'backstep' : 'guard';
+      } else if (archetype.id === 'billy') {
         fallback = 'six_reload';
       } else if (archetype.id === 'rose') {
         fallback = 'mafia_guard';
@@ -1221,7 +1224,16 @@ export function planEnemyBeats(
   mutators?: MutatorId[],
 ): PlannedBeat[] {
   const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
-  if (archetype.id === 'dagon' || archetype.id === 'deep_acolyte') {
+  const specialist = getAbyssSpecialist(archetype.id);
+  const telegraph = specialist && !mutators?.includes('mut_fog')
+    ? beats.findIndex((beat) => beat.move === specialist.strike) : -1;
+  if (telegraph >= 0) {
+    const beat = beats[telegraph];
+    beat.hidden = false;
+    beat.hintKind = undefined;
+    if (beat.isFeint) beat.feintRevealed = true;
+  }
+  if (archetype.id === 'dagon' || archetype.id === 'deep_acolyte' || specialist?.realm === 'abyss') {
     if (enemy.abyssInsight) {
       beats.forEach((beat) => {
         beat.hidden = false;
@@ -1230,7 +1242,7 @@ export function planEnemyBeats(
         if (beat.isFeint) beat.feintRevealed = true;
       });
     } else {
-      const visibleIndex = Math.max(0, beats.findIndex((beat) => !beat.hidden));
+      const visibleIndex = telegraph >= 0 ? telegraph : Math.max(0, beats.findIndex((beat) => !beat.hidden));
       beats.forEach((beat, index) => {
         beat.hidden = index !== visibleIndex;
         if (!beat.hidden) beat.hintKind = undefined;
@@ -1421,6 +1433,7 @@ function planEnemyMoves(
         : archetype.patterns;
 
   const kitHasShield = basePool.some((pat) => pat.some((m) => SHIELD_MOVES.has(m)));
+  const specialist = getAbyssSpecialist(archetype.id);
 
   // Score every pattern dynamically against live state + player habits
   const scored = basePool.map((pat) => {
@@ -1432,13 +1445,14 @@ function planEnemyMoves(
 
     const firstDef = MOVES[pat[0]];
     if (dist >= 4) {
-      if (ADVANCE_MOVES.has(pat[0])) score += 4.5;
+      if (ADVANCE_MOVES.has(pat[0]) || (specialist?.role === 'vanguard' && firstDef.advanceBefore > 0)) score += 4.5;
       else if (firstDef.kind === 'attack' && firstDef.maxRange <= 2 && firstDef.advanceBefore === 0) {
         score -= 5;
       }
     } else if (dist <= 1) {
       if (firstDef.kind === 'attack' && firstDef.minRange >= 2) score -= 6;
       if (firstDef.kind === 'attack' && firstDef.maxRange <= 2) score += 2.5;
+      if (specialist?.role === 'artillery' && pat[0] === 'backstep') score += 3;
     } else {
       score += 1;
     }

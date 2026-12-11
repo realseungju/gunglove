@@ -1,3 +1,4 @@
+import { ABYSS_SPECIALIST_MOVES } from './abyssSpecialists';
 import { hasPerk } from './perks';
 import type { MoveDef, MoveId, PerkId, RelicId } from './types';
 
@@ -6,6 +7,7 @@ export const RING_MAX = 6;
 export const RING_TILES = 7;
 
 export const MOVES: Record<MoveId, MoveDef> = {
+  ...ABYSS_SPECIALIST_MOVES,
   // === PLAYER & GUN-BOXER MOVES ===
   jab: {
     id: 'jab',

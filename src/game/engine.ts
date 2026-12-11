@@ -1,3 +1,4 @@
+import { isAbyssSpecialistMove } from './abyssSpecialists';
 import { createZeroGymLevels, createZeroTranscendentLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import { hasPerk } from './perks';
@@ -2824,6 +2825,8 @@ export function resolveExchange(
 
       // Case C: HIT! Calculate base + boss + synergy bonuses
       // Interrupting Magnum King's Barrage (or Emperor's Decree with Hook/Upper) strictly requires close-range (1~2 tiles)!
+      const specialistCast = isPlayer && isAbyssSpecialistMove(eMove) && MOVES[eMove].interruptible;
+      if (specialistCast) beatHitReceived[target.side] = true;
       if (dist <= 2) {
         beatHitReceived[target.side] = true;
         if (isPlayer && (move === 'hook' || move === 'upper')) {
@@ -2859,7 +2862,7 @@ export function resolveExchange(
       }
       const abyssCast = eMove === 'whiteout' || eMove === 'royal_showdown' || eMove === 'abyssal_call' ||
         eMove === 'judgment_ray' || eMove === 'origin_pulse';
-      if (isPlayer && !abyssCast && MOVES[eMove].interruptible) {
+      if (isPlayer && !abyssCast && !specialistCast && MOVES[eMove].interruptible) {
         const isEmp = enemyPlan[beatIndex] === 'emperor_decree';
         if (isEmp) {
           bonusTags.push(

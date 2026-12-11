@@ -1,4 +1,5 @@
 import { sfx } from '../audio/sfx';
+import { isAbyssSpecialistMove } from '../game/abyssSpecialists';
 import { isAresLavaTile, kageWeaknessLabel } from '../game/engine';
 import { MOVES, RING_TILES } from '../game/moves';
 import { hasPerk as hasPerkEffect } from '../game/perks';
@@ -2404,7 +2405,11 @@ export class RingCanvas {
       });
       this.spawnRing(x2, y2, isBreath ? 70 : 48, '#ef4444');
       this.spawnParticles(x2, y2, dir, 28, '#fde047', 'spark');
-    } else if (move === 'ice_lance' || move === 'whiteout' || move === 'loaded_chip' ||
+    } else if (isAbyssSpecialistMove(move) && MOVES[move].minRange === 1) {
+      const color = MOVES[move].accent;
+      this.spawnRing(x2, y2, 36, color);
+      this.spawnParticles(x2, y2, dir, 15, color, 'spark');
+    } else if (isAbyssSpecialistMove(move) || move === 'ice_lance' || move === 'whiteout' || move === 'loaded_chip' ||
                move === 'royal_showdown' || move === 'tentacle_lash' || move === 'abyssal_call' ||
                move === 'arc_blade' || move === 'judgment_ray' || move === 'star_shard' || move === 'origin_pulse') {
       const color = MOVES[move].accent;

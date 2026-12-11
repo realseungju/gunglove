@@ -1,4 +1,5 @@
-import type { FighterSpriteId } from '../game/types';
+import { getAbyssSpecialist } from '../game/abyssSpecialists';
+import type { AbyssSpecialistId, FighterSpriteId, RealmId } from '../game/types';
 import { tryDrawSheetFrame } from './spriteSheet';
 
 export type { FighterSpriteId };
@@ -61,7 +62,22 @@ interface FighterPalette {
   eye: string;
 }
 
-const PALETTES: Record<FighterSpriteId, FighterPalette> = {
+type BaseFighterSpriteId = Exclude<FighterSpriteId, AbyssSpecialistId>;
+
+const REALM_FIGHTER_BASE: Record<RealmId, BaseFighterSpriteId> = {
+  corsair: 'corsair_gunner',
+  steampunk: 'steam_golem',
+  gothic: 'crimson_thrall',
+  pharaoh: 'anubis_guard',
+  dragon: 'drake_knight',
+  frost: 'frost_sentinel',
+  casino: 'neon_dealer',
+  abyss: 'deep_acolyte',
+  ark: 'ark_sentinel',
+  void: 'void_weaver',
+};
+
+const PALETTES: Record<BaseFighterSpriteId, FighterPalette> = {
   player: {
     ink: '#0d0910',
     skinHi: '#ffd9b3',
@@ -2092,7 +2108,7 @@ function drawWeaponGlove(
 
 export function drawFighterSprite(
   ctx: CanvasRenderingContext2D,
-  spriteId: FighterSpriteId,
+  fighterId: FighterSpriteId,
   pose: FighterPose,
   centerX: number,
   footY: number,
@@ -2108,7 +2124,12 @@ export function drawFighterSprite(
 ): void {
   // High-density unit size: scale relative to legacy pixelSize (legacy 3 -> high-density 2)
   const px = Math.max(1.5, (pixelSize * 2) / 3);
-  const pal = PALETTES[spriteId];
+  const specialist = getAbyssSpecialist(fighterId);
+  const spriteId = specialist ? REALM_FIGHTER_BASE[specialist.realm] : fighterId as BaseFighterSpriteId;
+  const basePalette = PALETTES[spriteId];
+  const pal = specialist
+    ? { ...basePalette, trim: specialist.kit.accent, gearHi: specialist.kit.accent }
+    : basePalette;
   const cfg = POSES[pose];
 
   const isSpartan = spriteId === 'spartan';
@@ -2152,7 +2173,7 @@ export function drawFighterSprite(
   }
 
   // Phase 2 hook: if a 64x64 sprite sheet PNG+JSON exists in public/sprites/, draw it directly!
-  if (!flashWhite && !tintColor && tryDrawSheetFrame(ctx, spriteId, pose, centerX, footY, facingLeft, alpha)) {
+  if (!flashWhite && !tintColor && tryDrawSheetFrame(ctx, fighterId, pose, centerX, footY, facingLeft, alpha)) {
     return;
   }
 
@@ -2229,6 +2250,15 @@ export function drawFighterSprite(
       : 11;
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
   const torsoY = shoulderY - 1;
+
+  if (specialist?.role === 'vanguard') {
+    box3(ctx, px, torsoX - 4, torsoY - 1, 10, 7, gear, ink, trim, gearDark);
+    box3(ctx, px, torsoX + torsoW - 5, torsoY, 9, 6, gear, ink, trim, gearDark);
+  } else if (specialist?.role === 'artillery') {
+    box3(ctx, px, torsoX - 6, torsoY - 7, 5, 18, gearDark, ink, gearHi, ink);
+    box3(ctx, px, torsoX - 8, torsoY - 11, 14, 5, gear, ink, trim, gearDark);
+    pxRect(ctx, px, torsoX + 5, torsoY - 10, 2, 3, trim);
+  }
 
   // 0. Flowing Cape / Duster / Scarf / Cyber Wings behind iconic bosses!
   if (spriteId === 'valkyrie') {
@@ -2875,6 +2905,13 @@ export function drawFighterSprite(
   pxLimb(ctx, px, shoulderX + 2, shoulderY + 2, fElbowX, fElbowY, 4, skin, ink, skinHi);
   pxLimb(ctx, px, fElbowX, fElbowY, cfg.fHandX, cfg.fHandY, 3, skin, ink, skinHi);
   drawWeaponGlove(ctx, px, cfg.fHandX, cfg.fHandY, cfg, pose, spriteId, pal, flashWhite, true, tintColor);
+  if (specialist?.role === 'vanguard') {
+    box3(ctx, px, cfg.fHandX + 1, cfg.fHandY - 6, 8, 6, gear, ink, trim, gearDark);
+    pxRect(ctx, px, cfg.fHandX + 7, cfg.fHandY - 7, 3, 3, trim);
+  } else if (specialist?.role === 'artillery') {
+    box3(ctx, px, cfg.fHandX + 2, cfg.fHandY - 4, 11, 4, gearDark, ink, gearHi, ink);
+    pxRect(ctx, px, cfg.fHandX + 12, cfg.fHandY - 3, 2, 2, trim);
+  }
 
   ctx.restore();
 }

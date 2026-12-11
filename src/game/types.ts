@@ -14,6 +14,9 @@ export type RealmId =
   | 'ark'
   | 'void';
 
+export type AbyssSpecialistId = `${RealmId}_${'vanguard' | 'artillery'}`;
+export type AbyssSpecialistMoveId = `${AbyssSpecialistId}_strike`;
+
 export type MutatorId =
   | 'mut_tempo'
   | 'mut_lava'
@@ -123,7 +126,8 @@ export type FighterSpriteId =
   | 'ark_sentinel'
   | 'metatron'
   | 'void_weaver'
-  | 'origin';
+  | 'origin'
+  | AbyssSpecialistId;
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -256,7 +260,8 @@ export type MoveId =
   | 'arc_blade'
   | 'judgment_ray'
   | 'star_shard'
-  | 'origin_pulse';
+  | 'origin_pulse'
+  | AbyssSpecialistMoveId;
 
 export type PerkId =
   // Sniper Build (6)

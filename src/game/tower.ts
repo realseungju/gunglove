@@ -1,3 +1,4 @@
+import { createAbyssSpecialists, getAbyssSpecialistHp } from './abyssSpecialists';
 import {
   BOXING_LEGENDS_ENEMIES,
   CYBER_ENEMIES,
@@ -6,7 +7,7 @@ import {
   MYTHIC_ENEMIES,
   WESTERN_ENEMIES,
 } from './enemies';
-import type { EnemyArchetype, MutatorId, RealmId, RelicId } from './types';
+import type { EnemyArchetype, FighterSpriteId, MutatorId, RealmId, RelicId } from './types';
 
 export const MAX_PLAYABLE_TOWER_FLOOR = 200;
 
@@ -651,7 +652,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
   },
 };
 
-export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = {
+const REALM_NORMAL_ENEMIES: Record<RealmId, EnemyArchetype[]> = {
   corsair: [
     {
       id: 'corsair_gunner',
@@ -854,6 +855,13 @@ export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = 
   ],
 };
 
+for (const id of Object.keys(REALM_NORMAL_ENEMIES) as RealmId[]) {
+  const lineup = REALM_NORMAL_ENEMIES[id];
+  lineup.push(...createAbyssSpecialists(id, lineup[0]));
+}
+
+const REALM_FLOOR_LINEUP = [0, 1, 2, 1, 2, 0, 2, 0, 1];
+
 export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 50) return 'relic_emperor';
   if (floor === 70) return 'relic_asura';
@@ -885,9 +893,9 @@ export interface TowerFloorConfig {
 }
 
 /**
- * Generates deterministic, varied configuration for any Ascension/Abyss Tower floor (31..120 in Phase 1).
+ * Generates a deterministic floor configuration. Resume an in-progress realm battle with its saved opponent.
  */
-export function getTowerFloorConfig(floor: number): TowerFloorConfig {
+export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteId): TowerFloorConfig {
   const f = Math.max(31, Math.min(MAX_PLAYABLE_TOWER_FLOOR, Math.floor(floor)));
   const isSuperBoss = f in TOWER_BOSSES;
   const isAltarAfter = f % 10 === 5;
@@ -905,10 +913,10 @@ export function getTowerFloorConfig(floor: number): TowerFloorConfig {
     };
   }
 
-  // 101F+ New Worldview Realms use their own brand-new native enemies!
-  if (realm && REALM_NORMAL_ENEMIES[realm.id]?.length) {
-    const pool = REALM_NORMAL_ENEMIES[realm.id]!;
-    const base = pool[(f - realm.floorStart) % pool.length];
+  if (realm) {
+    const pool = REALM_NORMAL_ENEMIES[realm.id];
+    const base = (savedEnemyId && pool.find((enemy) => enemy.id === savedEnemyId))
+      || pool[REALM_FLOOR_LINEUP[f - realm.floorStart]];
     const scaledHp = f >= 191 ? Math.round(196 + (f - 191) * 1.05)
       : f >= 151 ? Math.round(170 + (f - 151) * 0.86) : Math.round(92 + (f - 101) * 1.6);
     const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
@@ -920,7 +928,7 @@ export function getTowerFloorConfig(floor: number): TowerFloorConfig {
       archetype: {
         ...base,
         title: `${f}F · ${realm.icon} ${realm.name}`,
-        maxHp: scaledHp,
+        maxHp: getAbyssSpecialistHp(scaledHp, base.id),
       },
       mutators,
       realm,

@@ -1,3 +1,4 @@
+import { getAbyssSpecialist, isAbyssSpecialistMove } from './abyssSpecialists';
 import {
   createEnemyScoutState,
   LEAGUES,
@@ -96,7 +97,8 @@ function chooseGatekeeperPlan(
   enemyPlan: PlannedBeat[],
   gymLevels: GymLevels,
 ): MoveId[] {
-  const ramses = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard';
+  const ramses = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard'
+    || getAbyssSpecialist(enemy.spriteId)?.realm === 'pharaoh';
   const plan: MoveId[] = [];
   let playerPos = player.pos;
   let enemyPos = enemy.pos;
@@ -483,7 +485,8 @@ function chooseBotPlan(
       prefs = [...attacks, 'step_in'];
     }
 
-    const isSteampunkEnemy = enemy.spriteId === 'count_volt' || enemy.spriteId === 'steam_golem';
+    const isSteampunkEnemy = enemy.spriteId === 'count_volt' || enemy.spriteId === 'steam_golem'
+      || getAbyssSpecialist(enemy.spriteId)?.realm === 'steampunk';
     if (
       isSteampunkEnemy &&
       b === 2 &&
@@ -596,6 +599,9 @@ function chooseBotPlan(
 }
 
 function hasRealmCounterStrategy(enemy: FighterState): boolean {
+  const specialistRealm = getAbyssSpecialist(enemy.spriteId)?.realm;
+  if (specialistRealm === 'frost' || specialistRealm === 'casino' || specialistRealm === 'abyss' ||
+      specialistRealm === 'ark' || specialistRealm === 'void') return true;
   return enemy.spriteId === 'frost_sentinel' || enemy.spriteId === 'freyja' ||
     enemy.spriteId === 'neon_dealer' || enemy.spriteId === 'royal_flush' ||
     enemy.spriteId === 'deep_acolyte' || enemy.spriteId === 'dagon' ||
@@ -611,21 +617,27 @@ function chooseAbyssCounterPlan(
   let shield = enemy.shield;
   let frost = player.frostStacks ?? 0;
   const overdrive = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
+  const specialistRealm = getAbyssSpecialist(enemy.spriteId)?.realm;
+  const isArk = enemy.spriteId === 'ark_sentinel' || enemy.spriteId === 'metatron' || specialistRealm === 'ark';
+  const isVoid = enemy.spriteId === 'void_weaver' || enemy.spriteId === 'origin' || specialistRealm === 'void';
+  const isFrost = enemy.spriteId === 'freyja' || enemy.spriteId === 'frost_sentinel' || specialistRealm === 'frost';
 
   for (const beat of enemyPlan) {
     const visible = getVisibleMove(beat);
+    const signature = visible !== null && isAbyssSpecialistMove(visible) ? MOVES[visible] : null;
     const heavy = visible === 'whiteout' || visible === 'royal_showdown' || visible === 'abyssal_call' ||
-      visible === 'judgment_ray' || visible === 'origin_pulse';
-    const isArk = enemy.spriteId === 'ark_sentinel' || enemy.spriteId === 'metatron';
-    const isVoid = enemy.spriteId === 'void_weaver' || enemy.spriteId === 'origin';
+      visible === 'judgment_ray' || visible === 'origin_pulse' || signature?.interruptible;
     const canCounter = visible !== null && MOVES[visible].kind === 'attack' &&
       distance >= MOVES[visible].minRange && distance <= MOVES[visible].maxRange;
-    const isFrost = enemy.spriteId === 'freyja' || enemy.spriteId === 'frost_sentinel';
     let preferences: MoveId[];
     if (distance > 4) {
       preferences = ['step_in', 'jab', 'backstep', 'slip'];
     } else if (heavy) {
       preferences = distance > 2 ? ['jab', 'cross', 'step_in'] : ['hook', 'jab', 'upper', 'step_in'];
+    } else if (signature && !plan.includes('slip') && (!isFrost || frost === 0) &&
+        Math.max(1, distance - signature.advanceBefore) >= signature.minRange &&
+        distance <= signature.maxRange + signature.advanceBefore) {
+      preferences = ['slip', 'jab', 'hook', 'cross', 'step_in'];
     } else if (canCounter && !plan.includes('slip') &&
         (visible === 'tentacle_lash' || visible === 'loaded_chip' || visible === 'star_shard' ||
           (visible === 'ice_lance' && frost === 0))) {
@@ -667,8 +679,10 @@ export function chooseTowerRunPlan(
   gymLevels: GymLevels,
 ): MoveId[] {
   if (hasRealmCounterStrategy(enemy)) return chooseAbyssCounterPlan(player, enemy, enemyPlan, gymLevels);
+  const specialistRealm = getAbyssSpecialist(enemy.spriteId)?.realm;
   const realmCounter = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard' ||
-    enemy.spriteId === 'bahamut' || enemy.spriteId === 'drake_knight';
+    enemy.spriteId === 'bahamut' || enemy.spriteId === 'drake_knight' ||
+    specialistRealm === 'pharaoh' || specialistRealm === 'dragon';
   return realmCounter
     ? chooseGatekeeperPlan(player, enemy, enemyPlan, gymLevels)
     : chooseBotPlan('smart_reader', player, enemy, enemyPlan, gymLevels);

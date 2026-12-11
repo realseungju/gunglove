@@ -336,18 +336,7 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return '141~149F 🐉 용린 갑각 · 매 턴 실드+2(잽·라이트 1뎀 고정)! 훅으로 용린 폭발(+6·2턴 봉인) 후 어퍼 강타!';
     case 'bahamut':
       return '150F 🐉 화염 고룡 바하무트 · 훅 파쇄(+6·턴 시작 재생 2턴 봉인) 후 어퍼컷! 1칸으로 붙으면 용염 브레스 회피, 용미 강타는 위빙!';
-    case 'frost_sentinel':
-    case 'freyja':
-      return arch.styleTip;
-    case 'neon_dealer':
-    case 'royal_flush':
-      return arch.styleTip;
-    case 'deep_acolyte':
-    case 'dagon':
-    case 'ark_sentinel':
-    case 'metatron':
-    case 'void_weaver':
-    case 'origin':
+    default:
       return arch.styleTip;
   }
 }
@@ -427,7 +416,7 @@ class GungloveApp {
     if (!snap) return null;
     const reward = snap.pendingReward;
     try {
-      const towerCfg = snap.towerFloor !== null ? getTowerFloorConfig(snap.towerFloor) : null;
+      const towerCfg = snap.towerFloor !== null ? getTowerFloorConfig(snap.towerFloor, snap.enemy.spriteId) : null;
       const arch = towerCfg
         ? towerCfg.archetype
         : LEAGUES[snap.leagueId]?.enemies[snap.roundIndex];
