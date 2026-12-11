@@ -13,7 +13,7 @@ import {
   resolveExchange,
 } from './engine';
 import { calcTuneMaxHpGain, CORNER_TUNE_FLAT_HEAL, createZeroGymLevels, getCheckpointStarterMaxHp } from './meta';
-import { MOVES } from './moves';
+import { MOVES, RING_MAX, RING_MIN } from './moves';
 import {
   fusePerks,
   getAvailableFusions,
@@ -81,6 +81,94 @@ function buildPlanByPreference(
       }
     }
     plan.push(picked);
+  }
+  return plan;
+}
+
+function getVisibleMove(beat: PlannedBeat): MoveId | null {
+  if (beat.hidden) return null;
+  return beat.isFeint && !beat.feintRevealed ? beat.displayMove ?? beat.move : beat.move;
+}
+
+function chooseGatekeeperPlan(
+  player: FighterState,
+  enemy: FighterState,
+  enemyPlan: PlannedBeat[],
+  gymLevels: GymLevels,
+): MoveId[] {
+  const ramses = enemy.spriteId === 'ramses';
+  const plan: MoveId[] = [];
+  let playerPos = player.pos;
+  let enemyPos = enemy.pos;
+  let shielded = enemy.shield > 0 || (!ramses && !enemy.dragonScaleLockTurns);
+  let advanced = false;
+  let marked = enemy.markStacks > 0;
+  const overdrive = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
+
+  for (const [beatIndex, beat] of enemyPlan.entries()) {
+    const enemyMove = getVisibleMove(beat);
+    const distance = enemyPos - playerPos;
+    const canRetreat = playerPos > RING_MIN;
+    const nearOppositeCorners = playerPos <= 2 && enemyPos === RING_MAX;
+    const activeGuard = enemyMove === 'sarcophagus_guard' || enemyMove === 'dragon_scales';
+    const moveInRange = (move: MoveId) =>
+      distance >= MOVES[move].minRange && distance <= MOVES[move].maxRange;
+    let preferences: MoveId[];
+
+    if (ramses) {
+      if (enemyMove === 'mummy_bind' && moveInRange('mummy_bind')) {
+        // One step at the edge can defeat the pull. Closer in, weave it.
+        const canOutrangePull =
+          distance === 4 && canRetreat && !nearOppositeCorners && !(beatIndex === 0 && player.sandSlowed);
+        preferences = canOutrangePull ? ['backstep', 'slip'] : ['slip', 'backstep'];
+      } else if (enemyMove === 'solar_obelisk' && moveInRange('solar_obelisk')) {
+        preferences = distance === 5 && canRetreat && !nearOppositeCorners
+          ? ['backstep', 'slip']
+          : ['slip', 'step_in'];
+      } else if (distance <= 2) {
+        preferences = (activeGuard || shielded) && (distance === 2 || beatIndex < 2)
+          ? ['hook', 'backstep']
+          : canRetreat ? ['backstep', 'hook'] : ['hook', 'upper', 'backstep'];
+      } else if (distance <= 4) {
+        // Keep space to move through the floor's end-of-turn wind.
+        preferences = distance === 4 && nearOppositeCorners && !advanced
+          ? ['jab', 'step_in']
+          : ['cross', 'step_in'];
+      } else {
+        preferences = distance === 5 && marked ? ['cross', 'step_in'] : ['step_in'];
+      }
+    } else if (enemyMove === 'tail_whip' && moveInRange('tail_whip')) {
+      preferences = ['slip', 'hook'];
+    } else if (distance >= 3 || (enemyMove === 'dragon_breath' && distance === 2)) {
+      preferences = ['step_in'];
+    } else if (shielded || activeGuard) {
+      preferences = ['hook', 'backstep'];
+    } else if (distance === 2) {
+      preferences = ['step_in', 'upper', 'hook'];
+    } else {
+      preferences = ['upper', 'hook', 'step_in'];
+    }
+
+    const picked = preferences.find((move) =>
+      canAffordMoveAt(player.ammo, player.maxAmmo, plan, move, enemyPlan, gymLevels, overdrive),
+    ) ?? (ramses ? 'backstep' : 'step_in');
+    plan.push(picked);
+
+    if ((picked === 'step_in' || picked === 'jab') && (!ramses || !advanced)) {
+      playerPos = Math.min(enemyPos - 1, playerPos + 1);
+      advanced = true;
+      if (picked === 'jab') marked = true;
+    }
+    if (picked === 'cross' || picked === 'backstep') {
+      playerPos = Math.max(RING_MIN, playerPos - 1);
+      if (picked === 'cross') marked = false;
+    }
+    if (enemyMove === 'backstep') enemyPos = Math.min(RING_MAX, enemyPos + 1);
+    if (enemyMove === 'step_in') enemyPos = Math.max(playerPos + 1, enemyPos - 1);
+    if (picked === 'upper') enemyPos = Math.min(RING_MAX, enemyPos + 1);
+
+    if (activeGuard) shielded = true;
+    if (picked === 'hook' && distance <= 2) shielded = false;
   }
   return plan;
 }
@@ -173,11 +261,7 @@ function chooseBotPlan(
 
   for (let b = 0; b < 3; b++) {
     const eBeat = enemyPlan[b];
-    const eMove = eBeat.hidden
-      ? null
-      : eBeat.isFeint && !eBeat.feintRevealed && eBeat.displayMove
-        ? eBeat.displayMove
-        : eBeat.move;
+    const eMove = getVisibleMove(eBeat);
     const eDef = eMove ? MOVES[eMove] : null;
     const prevMove = b > 0 ? plan[b - 1] : null;
 
@@ -629,8 +713,22 @@ export function simulateStrategy(
 export interface TowerBossReport {
   floor: number;
   name: string;
+  wins: number;
+  timeouts: number;
   winRate: number;
   avgTurns: number;
+  tactics: {
+    desertAimHits: number;
+    sandErosions: number;
+    scaleShatters: number;
+    followUpUpperHits: number;
+    dragonBreathHits: number;
+  };
+}
+
+interface TowerSimulationOptions {
+  strategy?: 'smart_reader' | 'realm_counter';
+  seedOffset?: number;
 }
 
 export function simulateTowerBosses(
@@ -641,16 +739,21 @@ export function simulateTowerBosses(
   playerMaxHp: number | null = null,
   floors: number[] = [40, 50, 60, 70, 80, 90, 100],
   transcendentLevels?: TranscendentGymLevels,
+  { strategy = 'smart_reader', seedOffset = 0 }: TowerSimulationOptions = {},
 ): TowerBossReport[] {
   return floors.map((floor) => {
     const cfg = getTowerFloorConfig(floor);
     const arch = cfg.archetype;
     // Realistic checkpoint-climb arrival HP (starter HP at checkpoint floor-9 + ~10 HP tuned across 9 floors)
     const effectiveMaxHp = playerMaxHp ?? getCheckpointStarterMaxHp(floor - 9) + 10;
+    const isGatekeeper = arch.id === 'ramses' || arch.id === 'bahamut';
+    const useRealmCounter = strategy === 'realm_counter' && isGatekeeper;
+    const tactics = { desertAimHits: 0, sandErosions: 0, scaleShatters: 0, followUpUpperHits: 0, dragonBreathHits: 0 };
     let wins = 0;
     let totalTurns = 0;
+    let timeouts = 0;
     for (let i = 0; i < runs; i++) {
-      const rng = makeRng(9000 + floor * 101 + i * 7919);
+      const rng = makeRng(9000 + floor * 101 + i * 7919 + seedOffset);
       let player: FighterState = {
         ...createPlayer(perks),
         maxHp: effectiveMaxHp,
@@ -664,7 +767,9 @@ export function simulateTowerBosses(
         totalTurns += 1;
         if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
         const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout, cfg.mutators);
-        const pPlan = chooseBotPlan('smart_reader', player, enemy, ePlan, gymLevels);
+        const pPlan = useRealmCounter
+          ? chooseGatekeeperPlan(player, enemy, ePlan, gymLevels)
+          : chooseBotPlan('smart_reader', player, enemy, ePlan, gymLevels);
         const res = resolveExchange(
           player,
           enemy,
@@ -679,18 +784,40 @@ export function simulateTowerBosses(
           floor,
           transcendentLevels,
         );
+        if (isGatekeeper) {
+          let shatterWindow = (enemy.dragonScaleLockTurns ?? 0) > 0;
+          for (const event of res.events) {
+            if (event.type === 'attack_hit' && event.damage > 0) {
+              if (event.bonusTags.includes('☀️ 사막 조준 +3!')) tactics.desertAimHits++;
+              if (event.bonusTags.includes('🌪️ 모래 늪 침식 -4!')) tactics.sandErosions++;
+              if (event.actor === 'enemy' && event.move === 'dragon_breath') tactics.dragonBreathHits++;
+              if (shatterWindow && event.actor === 'player' && event.move === 'upper' && event.targetShieldAfter === 0) {
+                tactics.followUpUpperHits++;
+              }
+            }
+            if (event.actor === 'player' && event.move === 'hook' &&
+                event.bonusTags.includes('🔥 용린 폭발 +6 · 2턴 재생 봉인!')) {
+              tactics.scaleShatters++;
+              shatterWindow = true;
+            }
+          }
+        }
         recordPlayerTurnForScout(scout, pPlan);
         player = res.player;
         enemy = res.enemy;
         winner = res.winner;
       }
       if (winner === 'player') wins++;
+      if (winner === null) timeouts++;
     }
     return {
       floor,
       name: arch.name,
+      wins,
+      timeouts,
       winRate: Math.round((wins / runs) * 1000) / 10,
       avgTurns: Math.round((totalTurns / runs) * 10) / 10,
+      tactics,
     };
   });
 }

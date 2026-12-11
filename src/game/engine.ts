@@ -1560,7 +1560,7 @@ export function resolveExchange(
             actorShieldAfter: actor.shield,
             targetShieldAfter: target.shield,
             wasFeint: isFeintStep,
-            summary: `${actor.name} ⚱️ 황금 석관 방벽! (HP +5 · 지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+            summary: `${actor.name} ⚱️ 황금 석관 방벽! (HP +3 · 지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
           });
         } else if (move === 'dragon_scales') {
           actor.guarding = true;

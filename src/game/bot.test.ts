@@ -124,3 +124,50 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
     expect(legendReport.avgTurns).toBeGreaterThan(0);
   });
 });
+
+describe('Abyss gatekeepers with matched combat conditions', () => {
+  it('measures the Ramses outboxing and Bahamut scale-shatter strategies on paired seeds', () => {
+    const runs = 240;
+    // Use a separate seed sequence from the existing 80-run balance sample.
+    const seedOffset = 20_261_211;
+    const floors = [140, 150];
+    const gym = { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 } as const;
+    const perks = ['pierce_scope', 'shield_eater', 'inferno_hammer', 'phantom_counter', 'gunboxing_sonata'] as const;
+    const relics = ['relic_ali', 'relic_lubu', 'relic_creator'] as const;
+    const maxHp = 110;
+
+    const comparisons = [0, 5].flatMap((level) => {
+      const upgrades = {
+        iron_heart: level,
+        power_break: level,
+        od_core: level,
+        lucky_gunslinger: level,
+        relic_resonance: 0,
+      };
+      const simulate = (strategy: 'smart_reader' | 'realm_counter') =>
+        simulateTowerBosses(runs, gym, [...perks], [...relics], maxHp, floors, upgrades, { strategy, seedOffset });
+
+      const baseline = simulate('smart_reader');
+      const counter = simulate('realm_counter');
+      expect(baseline.map((report) => report.floor)).toEqual(floors);
+      expect(counter.map((report) => report.floor)).toEqual(floors);
+      return counter.map((report, index) => ({
+        floor: report.floor,
+        level,
+        baseline: baseline[index],
+        counter: report,
+      }));
+    });
+
+    for (const { floor, level, baseline, counter } of comparisons) {
+      console.log(`Gatekeeper ${floor}F Lv${level} (${runs} paired seeds): ${JSON.stringify({ baseline, counter })}`);
+      if (floor === 140) {
+        expect(counter.tactics.desertAimHits).toBeGreaterThan(baseline.tactics.desertAimHits);
+        expect(counter.tactics.sandErosions).toBeLessThan(baseline.tactics.sandErosions);
+      } else {
+        expect(counter.tactics.scaleShatters).toBeGreaterThan(baseline.tactics.scaleShatters);
+        expect(counter.tactics.followUpUpperHits).toBeGreaterThan(baseline.tactics.followUpUpperHits);
+      }
+    }
+  });
+});

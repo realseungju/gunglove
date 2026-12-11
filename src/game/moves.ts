@@ -2074,7 +2074,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#eab308',
-    desc: '빠름 · 1~4칸 · 4뎀 · 플레이어를 모래 늪(1칸 앞)으로 견인!',
+    desc: '빠름 · 1~4칸 · 4뎀 · 플레이어를 람세스 쪽으로 1칸 견인!',
   },
   solar_obelisk: {
     id: 'solar_obelisk',
@@ -2115,7 +2115,7 @@ export const MOVES: Record<MoveId, MoveDef> = {
     knockback: 0,
     playerSelectable: false,
     accent: '#ca8a04',
-    desc: '최우선 · 지속 실드 +2 · HP +5 회복 · 탄창 +2 (훅 파쇄!)',
+    desc: '최우선 · 지속 실드 +2 · HP +3 회복 · 탄창 +2 (훅 파쇄!)',
   },
   dragon_breath: {
     id: 'dragon_breath',
