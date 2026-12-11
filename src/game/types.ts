@@ -261,6 +261,8 @@ export type MoveId =
   | 'judgment_ray'
   | 'star_shard'
   | 'origin_pulse'
+  | 'origin_jab'
+  | 'origin_counter'
   | AbyssSpecialistMoveId;
 
 export type PerkId =
@@ -350,6 +352,7 @@ export interface GymMetaState {
   bossEncounters: Partial<Record<FighterSpriteId, number>>;
   highestTowerFloor?: number; // Highest reached Ascension/Abyss Tower floor (31..200)
   clearedTowerBossFloors?: number[]; // Tracks first-clear bonus on 110F..200F gatekeepers
+  originUnassistedClear?: boolean;
 }
 
 export interface MoveDef {
@@ -465,7 +468,6 @@ export interface FighterState {
   abyssLockedMove?: MoveId;
   abyssInsight?: boolean;
   metatronSealStrikes?: number;
-  originPhase?: 1 | 2;
   openingRelicReveal?: boolean;
   abyssCounterReady?: boolean;
   dragonScaleLockTurns?: number; // 141~150F Dragon Caldera: Hook scale-shatter pauses Dragon Scale regen for 2 turns!

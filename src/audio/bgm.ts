@@ -1375,7 +1375,7 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
     drums: 'T...C...M...C...|T...C...M...C...|T...C...M...C...|T.....C.T...M...|T...C...M...C...|T...C...M...C...|T...C...M...C...|T.....C.T...M...',
   },
   boss_origin: {
-    id: 'boss_origin', title: 'The Last Bell', subtitle: '200F 진·건글러브 오리진', isBoss: true, bpm: 132,
+    id: 'boss_origin', title: 'The Last Bell', subtitle: '200F 초대의 플레이어', isBoss: true, bpm: 132,
     leadVoice: 'organ', bassVoice: 'taiko', arpVoice: 'bell',
     lead: 'A3 C4 E4 - A4 - C5 B4 | F4 A4 C5 - D5 C5 A4 . | G#4 B4 D5 - E5 D5 B4 . | A4 E4 C4 E4 A4 - - . | A3 C4 E4 - A4 - C5 B4 | G#4 B4 D5 - E5 D5 B4 . | F4 A4 C5 - D5 C5 A4 . | A4 E4 C4 E4 A4 - - .',
     bass: 'A1 A1 . . A1 . F1 . | F1 F1 . . F1 . E2 . | E2 E2 . . E2 . A2 . | A2 A2 . . A2 . A1 . | A1 A1 . . A1 . F1 . | E2 E2 . . E2 . A2 . | F1 F1 . . F1 . E2 . | A2 A2 . . A2 . A1 .',

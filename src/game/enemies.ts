@@ -1,6 +1,7 @@
 import { getAbyssGatekeeper } from './abyssGatekeepers';
 import { getAbyssSpecialist } from './abyssSpecialists';
 import { MOVES } from './moves';
+import { ORIGIN_DUEL_PATTERNS } from './originDuel';
 import type {
   BeatHintKind,
   EnemyArchetype,
@@ -1224,6 +1225,12 @@ export function planEnemyBeats(
   scoutState?: EnemyScoutState,
   mutators?: MutatorId[],
 ): PlannedBeat[] {
+  if (archetype.id === 'origin') {
+    const counterTurn = turnNumber % 3 === 2 && Math.abs(enemy.pos - player.pos) <= 3;
+    const pattern = ORIGIN_DUEL_PATTERNS[counterTurn ? 1 : 0];
+    if (scoutState) scoutState.lastPatternKey = pattern.join(',');
+    return pattern.map((move) => ({ move, hidden: false, scouted: false }));
+  }
   const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
   const specialist = getAbyssSpecialist(archetype.id);
   const revealedMove = getAbyssGatekeeper(archetype.id)?.revealedMove ??
@@ -1416,9 +1423,7 @@ function planEnemyMoves(
 
   // Standard, Phase 2, and Chronos / Alpha & Omega Phase 3 patterns!
   const basePool =
-    archetype.id === 'origin' && enemy.originPhase === 2 && archetype.phase2Patterns
-      ? archetype.phase2Patterns
-      : ((archetype.id === 'chronos' && (enemy.chronosPhase ?? 1) >= 3) ||
+    ((archetype.id === 'chronos' && (enemy.chronosPhase ?? 1) >= 3) ||
       (archetype.id === 'alpha_omega' && (enemy.alphaPhase ?? 1) >= 3)) &&
     archetype.phase3Patterns
       ? archetype.phase3Patterns

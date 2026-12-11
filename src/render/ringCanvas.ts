@@ -2,6 +2,7 @@ import { sfx } from '../audio/sfx';
 import { isAbyssSpecialistMove } from '../game/abyssSpecialists';
 import { isAresLavaTile, kageWeaknessLabel } from '../game/engine';
 import { MOVES, RING_TILES } from '../game/moves';
+import { ORIGIN_DUEL_ACCENT, ORIGIN_DUEL_NAME } from '../game/originDuel';
 import { hasPerk as hasPerkEffect } from '../game/perks';
 import type { BeatEvent, FighterState, MoveId, PerkId, Side } from '../game/types';
 import {
@@ -730,7 +731,8 @@ export class RingCanvas {
     if (actorIsPlayer) this.playerPose = attackPose;
     else this.enemyPose = attackPose;
 
-    const muzzleTile = ev.actorPosBefore + (ev.move === 'jab' || ev.move === 'magnum_rush' ? dir : 0);
+    const effectMove = ev.move === 'origin_jab' ? 'jab' : ev.move === 'origin_counter' ? 'hook' : ev.move;
+    const muzzleTile = ev.actorPosBefore + (effectMove === 'jab' || ev.move === 'magnum_rush' ? dir : 0);
     const muzzleX = this.tileCenterX(muzzleTile) + dir * 24;
     const muzzleY = ev.move === 'upper' || ev.move === 'iaido_cleave' ? chestY - 12 : chestY;
 
@@ -747,9 +749,9 @@ export class RingCanvas {
           : prevTargetX;
     const targetHitY = ev.type === 'attack_dodged' ? chestY - 22 : chestY;
 
-    this.spawnGunVfx(ev.move, muzzleX, muzzleY, targetHitX, targetHitY, dir, actorIsPlayer ? perks : []);
+    this.spawnGunVfx(effectMove, muzzleX, muzzleY, targetHitX, targetHitY, dir, actorIsPlayer ? perks : []);
     const isGunMove =
-      ev.move === 'jab' ||
+      effectMove === 'jab' || ev.move === 'origin_counter' ||
       ev.move === 'cross' ||
       ev.move === 'upper' ||
       ev.move === 'hook' ||
@@ -1790,6 +1792,10 @@ export class RingCanvas {
 
   private spawnBanner(text: string, color: string): void {
     this.banner = { text, color, life: 0.72, maxLife: 0.72 };
+  }
+
+  public showOriginDialogue(line: string): void {
+    this.spawnMegaCutIn(line, ORIGIN_DUEL_NAME, ORIGIN_DUEL_ACCENT);
   }
 
   private spawnMegaCutIn(text: string, subText: string, color: string): void {

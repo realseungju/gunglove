@@ -2244,6 +2244,20 @@ export const MOVES: Record<MoveId, MoveDef> = {
     interruptible: true, cutInText: 'SINGULARITY COLLAPSE', cutInColor: '#a78bfa',
     playerSelectable: false, accent: '#a78bfa', desc: '느린 1~5칸 중력 파동 · 선공으로 저지',
   },
+  origin_jab: {
+    id: 'origin_jab', name: '초대의 전진 잽', gunLabel: '권총', shortLabel: '잽',
+    kind: 'attack', ammoCost: 1, ammoGain: 0, speed: 4,
+    minRange: 1, maxRange: 2, damage: 4, advanceBefore: 1, recoilAfter: 0, knockback: 0,
+    playerSelectable: false, accent: '#38bdf8',
+    desc: '최우선 · 1칸 접근 후 1~2칸 · 무한 탄창 · 3연속 적중 시 마지막 타격 +2',
+  },
+  origin_counter: {
+    id: 'origin_counter', name: '초대의 카운터', gunLabel: '카운터 건틀릿', shortLabel: '카운터',
+    kind: 'attack', ammoCost: 2, ammoGain: 0, speed: 3,
+    minRange: 1, maxRange: 2, damage: 5, advanceBefore: 1, recoilAfter: 0, knockback: 1,
+    playerSelectable: false, accent: '#7dd3fc',
+    desc: '빠름 · 1칸 접근 후 1~2칸 · 무한 탄창 · 카운터 장전 시 관통 및 추가 피해',
+  },
 };
 
 export const PLAYER_ATTACK_MOVES: MoveId[] = ['jab', 'cross', 'upper', 'hook'];

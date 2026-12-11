@@ -14,15 +14,15 @@ it('compares the last two gatekeepers and Omega crit support with matched starts
       const results = simulateTowerBosses(runs, gym, [...perks], [...relics], 145, [190, 200], upgrades, {
         strategy: 'realm_counter', seedOffset: 26_122_003,
       });
+      console.log(JSON.stringify({ level, set, runs, results: results.map(({ floor, wins, winRate, avgTurns, tactics }) => ({
+        floor, wins, winRate, avgTurns, criticalFinishes: tactics.criticalFinishes, sealBlocks: tactics.sealBlocks,
+      })) }));
       expect(results.map((result) => result.floor)).toEqual([190, 200]);
       expect(results[0].tactics.criticalFinishes).toBe(results[0].wins);
       for (const result of results) {
         expect(result.wins).toBeGreaterThan(0);
         expect(result.wins).toBeLessThan(runs);
       }
-      console.log(JSON.stringify({ level, set, runs, results: results.map(({ floor, wins, winRate, avgTurns, tactics }) => ({
-        floor, wins, winRate, avgTurns, criticalFinishes: tactics.criticalFinishes, sealBlocks: tactics.sealBlocks,
-      })) }));
     }
   }
 });

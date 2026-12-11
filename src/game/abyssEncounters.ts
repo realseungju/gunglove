@@ -1,9 +1,10 @@
 import type { RealmId } from './types';
+import { ORIGIN_DUEL_ACCENT, ORIGIN_DUEL_NAME } from './originDuel';
 
 export type AbyssBody = 'captain' | 'knight' | 'walker' | 'turret' | 'roller' | 'hound' | 'wraith' |
   'crab' | 'golem' | 'obelisk' | 'winged' | 'serpent' | 'orb' | 'drone' | 'octopus' |
   'dreadnought' | 'steamLord' | 'vampire' | 'sphinx' | 'leviathan' | 'iceQueen' | 'roulette' |
-  'deepGod' | 'archangel' | 'singularity';
+  'deepGod' | 'archangel' | 'mirror';
 export type AbyssGear = 'cannon' | 'blade' | 'hook' | 'rifle' | 'shield' | 'drill' | 'chains' |
   'spear' | 'prism' | 'claws' | 'hammer' | 'saw' | 'crossbow' | 'cards' | 'lantern' | 'fan' | 'staff' | 'bell';
 
@@ -78,7 +79,7 @@ const ENCOUNTERS: Record<RealmId, RealmEncounters> = {
     ['망각 유성포수', 'turret', 'cannon', '#f0abfc'], ['황도 왜곡수', 'serpent', 'claws'],
     ['흩어진 별의 눈', 'orb', 'prism', '#ddd6fe'], ['검은 위성 기사', 'knight', 'shield'],
     ['끝없는 밤의 부유체', 'octopus', 'chains', '#67e8f9'], ['잔광 탐사체', 'drone', 'rifle'],
-    ['붕괴 전령', 'winged', 'spear', '#c4b5fd'], ['진·건글러브 오리진', 'singularity', 'claws', '#f0abfc'],
+    ['붕괴 전령', 'winged', 'spear', '#c4b5fd'], [ORIGIN_DUEL_NAME, 'mirror', 'claws', ORIGIN_DUEL_ACCENT],
   ],
 };
 

@@ -418,7 +418,7 @@ class SoundEngine {
       this.playShotgun(ctx);
       this.playSniper(ctx);
     } else if (
-      ev.move === 'jab' ||
+      ev.move === 'jab' || ev.move === 'origin_jab' || ev.move === 'origin_counter' ||
       ev.move === 'quick_six' ||
       ev.move === 'gunkata_shot' ||
       ev.move === 'pencil_counter'

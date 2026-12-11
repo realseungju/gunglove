@@ -159,12 +159,7 @@ const DESIGNS: Record<AbyssBody, BodyDesign> = {
     silhouette: [[-14, -8, 4, 7, 'steel'], [-11, -6, 5, 11, 'steel'], [-8, -4, 7, 14, 'armor'], [-12, 6, 8, 3, 'steel'], [12, -6, 5, 10, 'steel'], [15, -8, 4, 6, 'armor']],
     armor: [[1, 1, 10, 4, 'steel'], [4, 4, 4, 6, 'accent']],
   },
-  singularity: {
-    torso: [15, 14], stance: 'hover',
-    helmet: [[-4, -5, 5, 7, 'armor'], [8, -5, 5, 7, 'armor'], [-1, -2, 11, 8, 'dark'], [2, 2, 8, 2, 'accent']],
-    silhouette: [[-10, -4, 6, 14, 'dark'], [-9, -7, 9, 3, 'accent'], [-3, 12, 7, 3, 'accent'], [14, 0, 6, 10, 'armor'], [13, 10, 6, 3, 'steel']],
-    armor: [[2, 1, 11, 11, 'dark'], [4, 2, 7, 2, 'steel'], [3, 4, 3, 5, 'accent'], [9, 4, 3, 5, 'accent'], [5, 9, 5, 2, 'steel']],
-  },
+  mirror: { torso: [10, 11], helmet: [] },
 };
 
 const WEAPONS: Record<AbyssGear, readonly AbyssArmorPiece[]> = {

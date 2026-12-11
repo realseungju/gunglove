@@ -1,4 +1,5 @@
 import type { FighterSpriteId, MoveId } from './types';
+import { ORIGIN_PLAYER_COUNTER_BONUS } from './originDuel';
 
 interface GatekeeperGimmick {
   name: string;
@@ -57,9 +58,9 @@ const GIMMICKS: Partial<Record<FighterSpriteId, GatekeeperGimmick>> = {
     counter: '잽·훅·어퍼컷처럼 세 기술을 섞고, 오버클럭 코어의 3-HIT 확정 치명타로 봉인을 빨리 푸세요.',
   },
   origin: {
-    name: '특이점 해방',
-    rule: '두 전투원을 링 가운데로 끌어당기고 단일 타격 피해를 최대 HP의 20%로 제한합니다. HP 절반에서 재장전하고 새 패턴을 씁니다.',
-    counter: '턴 끝에 바뀐 거리에서 연속 타격을 연결하고, 느린 특이점 붕괴를 선공으로 끊으세요.',
+    name: '무한 탄창 · 전진 잽',
+    rule: '전진 잽 3연타와 위빙 뒤 관통 카운터를 교대합니다. 공격을 헛치면 초대에게도 반격이 장전됩니다.',
+    counter: `잽을 위빙으로 흘리고 카운터를 맞히면 압박 돌파 피해 +${ORIGIN_PLAYER_COUNTER_BONUS}을 얻습니다. 초대가 위빙하는 박자에는 거리를 조절하세요.`,
   },
 };
 

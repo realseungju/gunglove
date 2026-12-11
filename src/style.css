@@ -312,6 +312,17 @@ body {
   line-height: 1.65;
 }
 
+.origin-ending-scene {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.origin-ending-line {
+  color: #f3e8ff;
+  font-weight: 700;
+}
+
 .cornerman-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

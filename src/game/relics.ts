@@ -111,9 +111,9 @@ export const RELICS: Record<RelicId, RelicDef> = {
     desc: '매 전투 첫 턴에 숨겨진 적 행동 1개를 공개.',
   },
   relic_origin: {
-    id: 'relic_origin', leagueId: 'mythic', bossName: '진·건글러브 오리진 (200F)',
+    id: 'relic_origin', leagueId: 'mythic', bossName: '초대의 플레이어 (200F)',
     name: '오리진 건틀릿', icon: '🌌', accent: '#c084fc',
-    desc: '매 턴 처음으로 서로 다른 공격 두 종류를 적중시키면 두 번째 공격 피해 +3.',
+    desc: '초대의 플레이어가 건넨 우승 기념 유물. 전투 효과는 미정입니다.',
   },
 };
 

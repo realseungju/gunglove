@@ -1,6 +1,7 @@
 import { isAbyssSpecialistMove } from './abyssSpecialists';
 import { createZeroGymLevels, createZeroTranscendentLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
+import { ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS } from './originDuel';
 import { hasPerk } from './perks';
 import { hasRelic } from './relics';
 import { getRealmForFloor, getTowerAttackBonus } from './tower';
@@ -520,10 +521,12 @@ export function resolveExchange(
   const effectiveGym = gymLevels ?? createZeroGymLevels();
   const tl = transcendentLevels ?? createZeroTranscendentLevels();
   const hasMut = (m: MutatorId) => mutators.includes(m);
-  const towerAtkBonus = getTowerAttackBonus(towerFloor);
-  const activeRealm = getRealmForFloor(towerFloor)?.id ?? null;
+  const originDuel = towerFloor === ORIGIN_DUEL_FLOOR && initialEnemy.spriteId === 'origin';
+  const towerAtkBonus = originDuel ? ORIGIN_DUEL_ATTACK_BONUS : getTowerAttackBonus(towerFloor);
+  const activeRealm = originDuel ? null : getRealmForFloor(towerFloor)?.id ?? null;
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
+  if (originDuel) enemy.ammo = enemy.maxAmmo;
   enemy.abyssInsight = false;
   player.stepGuardActive = false;
   player.backstepBonusUsed = false;
@@ -628,11 +631,12 @@ export function resolveExchange(
   const nextChronosEchoTiles: number[] = [];
   const arkUsedMoves = new Set<MoveId>();
   const distinctArkPlan = activeRealm === 'ark' && playerPlan.length === 3 && new Set(playerPlan).size === 3;
-  const originRelicHits = new Set<MoveId>();
+  let originJabHits = 0;
   let metatronCritFinish = false;
 
   for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
     if (winner) break;
+    const beatEventStart = events.length;
 
     let playerBacksteppedMoved = false;
     let playerSteppedMoved = false;
@@ -701,6 +705,9 @@ export function resolveExchange(
       if (winner) break;
       const { actor, target, move } = step;
       const isPlayer = actor.side === 'player';
+      if (originDuel && !isPlayer && events.slice(beatEventStart).some(
+        (event) => event.actor === 'player' && event.type === 'attack_whiff',
+      )) actor.counterReady = true;
       const actorPerks = isPlayer ? playerPerks : (actor.copiedPerks ?? []);
       const stats = getEffectiveMoveStats(
         move,
@@ -890,7 +897,7 @@ export function resolveExchange(
       }
 
       // 2. Check ammo (Overdrive turn costs 0 ammo!)
-      const effectiveAmmoCost = isPlayer && isOverdriveTurn ? 0 : stats.ammoCost;
+      const effectiveAmmoCost = (isPlayer ? isOverdriveTurn : originDuel) ? 0 : stats.ammoCost;
       if (actor.ammo < effectiveAmmoCost) {
         actor.exposed = true;
         actor.lastHitMove = null;
@@ -3447,11 +3454,15 @@ export function resolveExchange(
       // Synergy 3: Slip Counter (player OR Old Bolt with copied counter_gloves! + Transcendent Power Break!)
       if (actor.counterReady) {
         const counterBonus =
-          (hasPerk(actorPerks, 'counter_gloves') ? 4 : 2) + (isPlayer ? tl.power_break : 0);
+          !isPlayer && originDuel ? 5 : (hasPerk(actorPerks, 'counter_gloves') ? 4 : 2) + (isPlayer ? tl.power_break : 0);
         damage += counterBonus;
         pierceGuard = true;
         actor.counterReady = false;
         bonusTags.push(`COUNTER +${counterBonus}`);
+        if (isPlayer && originDuel) {
+          damage += ORIGIN_PLAYER_COUNTER_BONUS;
+          bonusTags.push(`전진 압박 돌파 +${ORIGIN_PLAYER_COUNTER_BONUS}!`);
+        }
       }
 
       // Synergy 4: Whiff Punish (Exposed target) + Fusion Reaper Pursuit (+2 ammo!)
@@ -3981,6 +3992,10 @@ export function resolveExchange(
       }
 
       if (damage > 0) {
+        if (!isPlayer && originDuel && move === 'origin_jab' && ++originJabHits === 3) {
+          damage += 2;
+          bonusTags.push('초대의 3연속 잽 +2!');
+        }
         if (isPlayer) {
           if (beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
             if (target.spriteId === 'blackbeard' && eMove === 'cannon_blast') {
@@ -3995,7 +4010,7 @@ export function resolveExchange(
             bonusTags.push('용린 핵 직격 +4!');
           }
           if (abyssCast && beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
-            const castPunish = target.spriteId === 'origin' ? 14 : 7;
+            const castPunish = 7;
             damage += castPunish;
             bonusTags.push(`💥 시전 붕괴 +${castPunish}!`);
           }
@@ -4047,14 +4062,6 @@ export function resolveExchange(
           enemy.casinoTax = false;
           damage += 2;
           bonusTags.push('🎰 딜러 세금 +2!');
-        }
-      }
-      if (isPlayer && damage > 0 && hasRelic(playerRelics, 'relic_origin') && originRelicHits.size < 2) {
-        const hitCount = originRelicHits.size;
-        originRelicHits.add(move);
-        if (hitCount === 1 && originRelicHits.size === 2) {
-          damage += 3;
-          bonusTags.push('🌌 오리진 건틀릿 +3!');
         }
       }
       if (isPlayer && activeRealm === 'void') {
@@ -4404,21 +4411,6 @@ export function resolveExchange(
       }
 
       // Check R100 Alpha & Omega 3-Phase Shifts (P2 <= 66% 6-Champion Arsenal; P3 <= 33% Pure 10 vs 10 Duel!)
-      if (target.spriteId === 'origin' && target.hp > 0 && target.hp <= target.maxHp / 2 &&
-          target.originPhase !== 2) {
-        target.originPhase = 2;
-        target.ammo = target.maxAmmo;
-        events.push({
-          beatIndex, actor: 'enemy', target: 'player', move, type: 'phase_shift', damage: 0,
-          bonusTags: ['🌌 특이점 해방 · 재장전'],
-          actorPosBefore: target.pos, actorPosAfter: target.pos, targetPosBefore: actor.pos, targetPosAfter: actor.pos,
-          actorHpAfter: target.hp, targetHpAfter: actor.hp,
-          actorAmmoAfter: target.ammo, targetAmmoAfter: actor.ammo,
-          cutInText: 'ORIGIN · SINGULARITY', cutInColor: '#c084fc',
-          summary: '오리진이 특이점을 해방하고 새로운 공격 패턴으로 전환합니다!',
-        });
-      }
-
       if (target.spriteId === 'alpha_omega' && target.hp > 0) {
         const aPhase = target.alphaPhase ?? 1;
         if (aPhase === 1 && target.hp <= Math.ceil(target.maxHp * 0.66)) {
@@ -4535,6 +4527,10 @@ export function resolveExchange(
         });
       }
     }
+
+    if (originDuel && !winner && !playerActsFirst && events.slice(beatEventStart).some(
+      (event) => event.actor === 'player' && event.type === 'attack_whiff',
+    )) enemy.counterReady = true;
 
     // End of beat: empty Slip Whiff penalty!
     if (!winner) {

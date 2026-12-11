@@ -1,4 +1,5 @@
 import { getAbyssSpecialist } from '../game/abyssSpecialists';
+import { ORIGIN_DUEL_ACCENT } from '../game/originDuel';
 import type { AbyssSpecialistId, FighterSpriteId, RealmId } from '../game/types';
 import { getAbyssFighterDesign, type AbyssArmorPiece } from './abyssFighter';
 import { tryDrawSheetFrame } from './spriteSheet';
@@ -1619,6 +1620,7 @@ function drawKoDownLayout(
   flashWhite: boolean,
   headgearOff: boolean,
   design?: NonNullable<ReturnType<typeof getAbyssFighterDesign>>,
+  headband?: string,
 ): void {
   const c = (col: string) => (flashWhite ? '#ffffff' : col);
   const ink = c(pal.ink);
@@ -1691,7 +1693,7 @@ function drawKoDownLayout(
     box3(ctx, px, -14, -10, 5, 3, hair, ink, hairHi);
   } else if (isPlayer) {
     box3(ctx, px, -22, -10, 8, 4, hair, ink, hairHi);
-    pxRect(ctx, px, -20, -8, 3, 2, gear);
+    pxRect(ctx, px, -20, -8, 3, 2, headband ?? gear);
   } else if (isKing && !headgearOff) {
     box3(ctx, px, -22, -10, 6, 4, gear, ink, gearHi);
   } else {
@@ -2143,11 +2145,12 @@ export function drawFighterSprite(
   tintColor?: string,
   abyssFloor?: number,
 ): void {
-  const design = getAbyssFighterDesign(abyssFloor);
+  const mirror = fighterId === 'origin';
+  const design = mirror ? null : getAbyssFighterDesign(abyssFloor);
   // High-density unit size: scale relative to legacy pixelSize (legacy 3 -> high-density 2)
   const px = Math.max(1.5, (pixelSize * 2) / 3);
   const specialist = getAbyssSpecialist(fighterId);
-  const spriteId = specialist ? REALM_FIGHTER_BASE[specialist.realm] : fighterId as BaseFighterSpriteId;
+  const spriteId = mirror ? 'player' : specialist ? REALM_FIGHTER_BASE[specialist.realm] : fighterId as BaseFighterSpriteId;
   const basePalette = PALETTES[spriteId];
   const pal = design ? {
     ...basePalette,
@@ -2214,7 +2217,7 @@ export function drawFighterSprite(
   }
 
   // Phase 2 hook: if a 64x64 sprite sheet PNG+JSON exists in public/sprites/, draw it directly!
-  if (!design && !flashWhite && !tintColor && tryDrawSheetFrame(ctx, fighterId, pose, centerX, footY, facingLeft, alpha)) {
+  if (!mirror && !design && !flashWhite && !tintColor && tryDrawSheetFrame(ctx, fighterId, pose, centerX, footY, facingLeft, alpha)) {
     return;
   }
 
@@ -2225,7 +2228,10 @@ export function drawFighterSprite(
     ctx.translate(Math.round(centerX), Math.round(footY));
     if (facingLeft) ctx.scale(-1, 1);
     if (pose === 'ko_down') {
-      drawKoDownLayout(ctx, px, pal, spriteId, flashWhite, headgearOff, design ?? undefined);
+      drawKoDownLayout(
+        ctx, px, pal, spriteId, flashWhite, headgearOff, design ?? undefined,
+        mirror && !flashWhite ? ORIGIN_DUEL_ACCENT : undefined,
+      );
     } else {
       drawKoAirLayout(ctx, px, pal, spriteId, pose, flashWhite, headgearOff);
     }
@@ -2243,6 +2249,9 @@ export function drawFighterSprite(
   const gearHi = c(pal.gearHi);
   const gear = c(pal.gear);
   const gearDark = c(pal.gearDark);
+  const band = mirror ? c(ORIGIN_DUEL_ACCENT) : gear;
+  const bandHi = mirror ? c('#bae6fd') : gearHi;
+  const bandDark = mirror ? c('#075985') : gearDark;
   const shorts = c(pal.shorts);
   const shortsDark = c(pal.shortsDark);
   const trim = c(pal.trim);
@@ -2647,7 +2656,7 @@ export function drawFighterSprite(
   if (pose === 'ko_spin_back') {
     // Dedicated rear head view during whirlwind hook spin!
     box3(ctx, px, hx, hy, headW, headH, isSpartan ? gear : hair, ink, hairHi);
-    if (isPlayer) pxRect(ctx, px, hx, hy + 3, headW, 2, gear);
+    if (isPlayer) pxRect(ctx, px, hx, hy + 3, headW, 2, band);
   } else {
     box3(ctx, px, hx, hy, headW, headH, skin, ink, skinHi, skinDark);
     pxRect(ctx, px, hx, hy + headH - 2, headW, 2, skinDark); // jawline shadow
@@ -2703,11 +2712,11 @@ export function drawFighterSprite(
         box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
         pxRect(ctx, px, hx - 3, hy - 5, 3, 3, hair);
         pxRect(ctx, px, hx + 2, hy - 5, 3, 2, hairHi);
-        pxRect(ctx, px, hx - 1, hy + 1, headW + 1, 2, gear);
-        pxRect(ctx, px, hx, hy + 1, headW - 1, 1, gearHi);
+      pxRect(ctx, px, hx - 1, hy + 1, headW + 1, 2, band);
+      pxRect(ctx, px, hx, hy + 1, headW - 1, 1, bandHi);
         const tw = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'upper_jump' ? 2 : 0;
-        box3(ctx, px, hx - 7, hy + 1 + tw, 6, 2, gear, ink, gearHi, gearDark);
-        box3(ctx, px, hx - 6, hy + 3 + tw, 4, 2, gearDark, ink, gear);
+      box3(ctx, px, hx - 7, hy + 1 + tw, 6, 2, band, ink, bandHi, bandDark);
+      box3(ctx, px, hx - 6, hy + 3 + tw, 4, 2, bandDark, ink, band);
       } else if (isRookie) {
         // Yellow sparring headgear
         box3(ctx, px, hx - 1, hy - 2, headW + 2, 4, gear, ink, gearHi, gearDark);

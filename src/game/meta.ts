@@ -1,4 +1,5 @@
 import { hasPerk } from './perks';
+import { ORIGIN_DUEL_FLOOR, ORIGIN_UNASSISTED_PT } from './originDuel';
 import { getRelicForLeague, RELICS } from './relics';
 import type {
   FighterSpriteId,
@@ -377,6 +378,22 @@ export function recordBossEncounter(
   };
 }
 
+export function recordOriginDuelClear(meta: GymMetaState, unassisted: boolean) {
+  const tower = recordTowerProgress(meta, ORIGIN_DUEL_FLOOR, 'relic_origin');
+  const achievementPt = unassisted && !meta.originUnassistedClear ? ORIGIN_UNASSISTED_PT : 0;
+  if (!achievementPt) return { ...tower, achievementPt };
+  return {
+    earnedPt: tower.earnedPt + achievementPt,
+    achievementPt,
+    nextMeta: {
+      ...tower.nextMeta,
+      points: tower.nextMeta.points + achievementPt,
+      totalEarned: tower.nextMeta.totalEarned + achievementPt,
+      originUnassistedClear: true,
+    },
+  };
+}
+
 export function getBossMasteryLevel(attempts = 1): 0 | 1 | 2 {
   if (attempts >= 4) return 2;
   if (attempts >= 2) return 1;
@@ -456,10 +473,10 @@ export function resolveActiveRelics(
   maxActiveRelics = MAX_ACTIVE_RELICS,
 ): RelicId[] {
   const result: RelicId[] = [];
-  if (equippedRelic) result.push(equippedRelic);
+  if (equippedRelic && equippedRelic !== 'relic_origin') result.push(equippedRelic);
   const absorbedUnique: RelicId[] = [];
   for (const rid of runAbsorbedRelics) {
-    if (!result.includes(rid) && !absorbedUnique.includes(rid)) {
+    if (rid !== 'relic_origin' && !result.includes(rid) && !absorbedUnique.includes(rid)) {
       absorbedUnique.push(rid);
     }
   }
@@ -680,7 +697,7 @@ export function loadGymMeta(): GymMetaState {
         ? parsed.unlockedRelics.filter((r): r is RelicId => typeof r === 'string' && r in RELICS)
         : [],
       equippedRelic:
-        typeof parsed.equippedRelic === 'string' && parsed.equippedRelic in RELICS
+        typeof parsed.equippedRelic === 'string' && parsed.equippedRelic !== 'relic_origin' && parsed.equippedRelic in RELICS
           ? (parsed.equippedRelic as RelicId)
           : null,
       bossEncounters:
@@ -698,6 +715,7 @@ export function loadGymMeta(): GymMetaState {
       clearedTowerBossFloors: Array.isArray(parsed.clearedTowerBossFloors)
         ? parsed.clearedTowerBossFloors.filter((n): n is number => typeof n === 'number' && n >= 100)
         : [],
+      originUnassistedClear: parsed.originUnassistedClear === true,
     };
   } catch {
     return createDefaultGymMeta();
@@ -776,6 +794,7 @@ export interface SavedRunSnapshot {
   perks: PerkId[];
   runAbsorbedRelics: RelicId[];
   reviveUsedThisRun: boolean;
+  originDuel?: 'active' | 'revived' | 'offer';
   pendingReward?: {
     perkChoices: PerkId[];
     cornerChoice: CornermanChoice;
@@ -812,7 +831,8 @@ export function loadActiveRun(): SavedRunSnapshot | null {
     if (parsed.version !== 1 || !parsed.player || !parsed.enemy || !Array.isArray(parsed.enemyPlan)) {
       return null;
     }
-    if (parsed.player.hp <= 0 || (parsed.enemy.hp <= 0 && !parsed.pendingReward)) return null;
+    const originOffer = parsed.towerFloor === ORIGIN_DUEL_FLOOR && parsed.originDuel === 'offer';
+    if ((parsed.player.hp <= 0 && !originOffer) || (parsed.enemy.hp <= 0 && !parsed.pendingReward)) return null;
     return parsed as SavedRunSnapshot;
   } catch {
     return null;

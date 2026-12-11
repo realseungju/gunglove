@@ -1,6 +1,7 @@
 import { getAbyssEncounter } from './abyssEncounters';
 import { getAbyssGatekeeper } from './abyssGatekeepers';
 import { createAbyssSpecialists, getAbyssSpecialistHp } from './abyssSpecialists';
+import { ORIGIN_DUEL_NAME, ORIGIN_DUEL_PATTERNS } from './originDuel';
 import {
   BOXING_LEGENDS_ENEMIES,
   CYBER_ENEMIES,
@@ -628,29 +629,14 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
   },
   200: {
     id: 'origin',
-    name: '진·건글러브 오리진',
-    title: '200F · 공허의 성좌 수문장',
-    maxHp: 250,
+    name: ORIGIN_DUEL_NAME,
+    title: '200F · 마지막 결투',
+    maxHp: 180,
     maxAmmo: 6,
-    styleTip: '중력으로 바뀐 거리를 확인하고 공격을 나눠 적중시키세요. 체력이 절반이 되면 오리진이 재장전하고 새 패턴으로 전환합니다.',
-    passiveDesc: '턴 종료 시 중앙으로 1칸 견인 · 한 번의 타격은 적 최대 HP의 20%까지',
-    hideOneBeat: true,
-    feintChance: 0.50,
-    patterns: [
-      ['origin_pulse', 'star_shard', 'star_shard'],
-      ['star_shard', 'origin_pulse', 'guard'],
-      ['guard', 'star_shard', 'origin_pulse'],
-      ['star_shard', 'star_shard', 'guard'],
-      ['origin_pulse', 'step_in', 'star_shard'],
-      ['star_shard', 'guard', 'origin_pulse'],
-    ],
-    phase2Patterns: [
-      ['star_shard', 'star_shard', 'origin_pulse'],
-      ['origin_pulse', 'step_in', 'star_shard'],
-      ['guard', 'origin_pulse', 'star_shard'],
-      ['star_shard', 'origin_pulse', 'star_shard'],
-      ['origin_pulse', 'star_shard', 'guard'],
-    ],
+    styleTip: '위빙으로 전진 잽을 흘리고 반격하세요. 초대가 위빙을 준비한 박자는 재정비 기회입니다.',
+    passiveDesc: '무한 탄창 · 최우선 전진 잽 3연타 · 회피나 헛친 공격 뒤 관통 카운터',
+    hideOneBeat: false,
+    patterns: ORIGIN_DUEL_PATTERNS.map((pattern) => [...pattern]),
   },
 };
 

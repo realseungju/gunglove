@@ -608,7 +608,33 @@ function hasRealmCounterStrategy(enemy: FighterState): boolean {
     enemy.spriteId === 'neon_dealer' || enemy.spriteId === 'royal_flush' ||
     enemy.spriteId === 'deep_acolyte' || enemy.spriteId === 'dagon' ||
     enemy.spriteId === 'ark_sentinel' || enemy.spriteId === 'metatron' ||
-    enemy.spriteId === 'void_weaver' || enemy.spriteId === 'origin';
+    enemy.spriteId === 'void_weaver';
+}
+
+function chooseOriginDuelPlan(
+  player: FighterState, enemy: FighterState, enemyPlan: PlannedBeat[], gym: GymLevels,
+): MoveId[] {
+  const preferences: MoveId[][] = [];
+  let distance = Math.abs(enemy.pos - player.pos);
+  let dodged = player.counterReady;
+  for (const beat of enemyPlan) {
+    if (beat.move === 'slip') {
+      preferences.push(distance >= 3 ? ['step_in', 'backstep'] : ['backstep', 'step_in']);
+      distance = distance >= 3 ? distance - 1 : distance + 1;
+    } else {
+      distance = Math.max(1, distance - 1);
+      if (!dodged && (distance <= 2 || beat.move === 'origin_counter')) {
+        preferences.push(['slip', 'backstep']);
+        dodged = true;
+      } else if (distance <= 2) {
+        preferences.push(['upper', 'hook', 'jab', 'slip']);
+        dodged = false;
+      } else {
+        preferences.push(['jab', 'cross', 'step_in']);
+      }
+    }
+  }
+  return buildPlanByPreference(player, preferences, enemyPlan, gym);
 }
 
 function chooseAbyssCounterPlan(
@@ -621,7 +647,7 @@ function chooseAbyssCounterPlan(
   const overdrive = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
   const specialistRealm = getAbyssSpecialist(enemy.spriteId)?.realm;
   const isArk = enemy.spriteId === 'ark_sentinel' || enemy.spriteId === 'metatron' || specialistRealm === 'ark';
-  const isVoid = enemy.spriteId === 'void_weaver' || enemy.spriteId === 'origin' || specialistRealm === 'void';
+  const isVoid = enemy.spriteId === 'void_weaver' || specialistRealm === 'void';
   const isFrost = enemy.spriteId === 'freyja' || enemy.spriteId === 'frost_sentinel' || specialistRealm === 'frost';
 
   for (const beat of enemyPlan) {
@@ -680,6 +706,7 @@ export function chooseTowerRunPlan(
   enemyPlan: PlannedBeat[],
   gymLevels: GymLevels,
 ): MoveId[] {
+  if (enemy.spriteId === 'origin') return chooseOriginDuelPlan(player, enemy, enemyPlan, gymLevels);
   if (hasRealmCounterStrategy(enemy)) return chooseAbyssCounterPlan(player, enemy, enemyPlan, gymLevels);
   const specialistRealm = getAbyssSpecialist(enemy.spriteId)?.realm;
   const realmCounter = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard' ||

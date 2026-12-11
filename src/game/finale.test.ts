@@ -3,8 +3,9 @@ import { createEnemyScoutState, planEnemyBeats } from './enemies';
 import { createEnemy, createPlayer, resolveExchange } from './engine';
 import {
   clearActiveRun, createDefaultGymMeta, isTrueEndingUnlocked, loadActiveRun, loadGymMeta,
-  recordTowerProgress, saveActiveRun, saveGymMeta, TOWER_CHECKPOINTS, type SavedRunSnapshot,
+  recordOriginDuelClear, recordTowerProgress, resolveActiveRelics, saveActiveRun, saveGymMeta, TOWER_CHECKPOINTS, type SavedRunSnapshot,
 } from './meta';
+import { ORIGIN_UNASSISTED_PT } from './originDuel';
 import { getTowerBossRelic, getTowerFloorConfig } from './tower';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -68,18 +69,43 @@ describe('Abyss Staircase 181–200F', () => {
     expect(result.events.some((event) => event.isLucky && event.bonusTags.some((tag) => tag.includes('오버클럭 확정 크리')))).toBe(true);
   });
 
-  it('clamps single hits, pulls toward the center, and transitions Origin to its final phase', () => {
+  it('uses the void rules on regular floors and a pressure duel on the top floor', () => {
     const player = { ...createPlayer(['drum_mag']), pos: 1, hp: 180, maxHp: 180 };
+    const weaver = createEnemy(getTowerFloorConfig(191).archetype);
     const origin = createEnemy(getTowerFloorConfig(200).archetype);
-    const gravity = resolveExchange(player, { ...origin, pos: 5 }, ['slip'], ['guard'], [],
-      undefined, () => 0.05, undefined, [], [], 200);
+    const gravity = resolveExchange(player, { ...weaver, pos: 5 }, ['slip'], ['guard'], [],
+      undefined, () => 0.05, undefined, [], [], 191);
     expect([gravity.player.pos, gravity.enemy.pos]).toEqual([2, 4]);
-    const capped = resolveExchange(player, { ...origin, pos: 2, hp: 12, maxHp: 20 }, ['upper'], ['step_in'],
-      ['dragons_breath'], undefined, () => 0.05, undefined, [], [], 200);
+    const capped = resolveExchange(player, { ...weaver, pos: 2, hp: 12, maxHp: 20 }, ['upper'], ['step_in'],
+      ['dragons_breath'], undefined, () => 0.05, undefined, [], [], 191);
     expect(capped.events.some((event) => event.bonusTags.includes('🕳️ 사건의 지평선 · 단일 피해 20% 제한'))).toBe(true);
     expect(capped.enemy.hp).toBe(8);
-    expect(capped.enemy.originPhase).toBe(2);
-    expect(capped.enemy.ammo).toBe(capped.enemy.maxAmmo);
+    const plan = planEnemyBeats(getTowerFloorConfig(200).archetype, origin, player, 1);
+    expect(plan.map((beat) => beat.move)).toEqual(['origin_jab', 'origin_jab', 'origin_jab']);
+    const rush = resolveExchange(player, { ...origin, pos: 6, ammo: 0 }, ['guard', 'guard', 'guard'],
+      plan.map((beat) => beat.move), [], undefined, () => 0.05, undefined, [], [], 200);
+    expect(rush.enemy.pos).toBe(3);
+    expect(rush.enemy.ammo).toBe(origin.maxAmmo);
+    expect(rush.events.some((event) => event.type === 'no_ammo' || event.bonusTags.some((tag) => tag.includes('중앙 견인')))).toBe(false);
+    const counter = resolveExchange({ ...player, pos: 1 }, { ...origin, pos: 4 }, ['hook'], ['origin_counter'],
+      [], undefined, () => 0.05, undefined, [], [], 200);
+    const punish = resolveExchange({ ...player, pos: 1 }, { ...origin, pos: 5 }, ['hook', 'guard'], ['origin_counter', 'origin_jab'],
+      [], undefined, () => 0.05, undefined, [], [], 200);
+    expect(counter.events.some((event) => event.actor === 'enemy' && event.type === 'attack_hit')).toBe(true);
+    expect(punish.events.some((event) => event.actor === 'enemy' && event.bonusTags.includes('COUNTER +5'))).toBe(true);
+    expect(resolveActiveRelics('relic_origin', ['relic_origin', 'relic_omega'])).toEqual(['relic_omega']);
+  });
+
+  it('awards the unassisted trophy once, including after an assisted or old ending', () => {
+    const assisted = recordOriginDuelClear(createDefaultGymMeta(), false);
+    expect(assisted.earnedPt).toBe(5);
+    expect(assisted.achievementPt).toBe(0);
+    expect(assisted.nextMeta.originUnassistedClear).toBeFalsy();
+    const clean = recordOriginDuelClear(assisted.nextMeta, true);
+    expect(clean.earnedPt).toBe(3 + ORIGIN_UNASSISTED_PT);
+    expect(clean.nextMeta.originUnassistedClear).toBe(true);
+    expect(recordOriginDuelClear(clean.nextMeta, true).earnedPt).toBe(3);
+    expect(recordOriginDuelClear(createDefaultGymMeta(), true).earnedPt).toBe(5 + ORIGIN_UNASSISTED_PT);
   });
 
   it('restores legacy combat saves, the ending unlock, and an unclaimed reward without paying it twice', () => {
@@ -94,8 +120,7 @@ describe('Abyss Staircase 181–200F', () => {
     for (const floor of [180, 190, 200]) {
       const arch = getTowerFloorConfig(floor).archetype;
       const player = { ...createPlayer(['drum_mag']), hp: 44, maxHp: 100 };
-      const enemy = { ...createEnemy(arch), hp: floor === 190 ? 1 : 100, metatronSealStrikes: floor === 190 ? 1 : undefined,
-        originPhase: floor === 200 ? 2 as const : undefined };
+      const enemy = { ...createEnemy(arch), hp: floor === 190 ? 1 : 100, metatronSealStrikes: floor === 190 ? 1 : undefined };
       const scout = createEnemyScoutState(4);
       const enemyPlan = planEnemyBeats(arch, enemy, player, 2, () => 0.05, scout);
       const oldCombat: SavedRunSnapshot = {
@@ -108,6 +133,13 @@ describe('Abyss Staircase 181–200F', () => {
       saveActiveRun(oldCombat);
       expect(loadActiveRun()).toEqual(oldCombat);
       expect(getTowerFloorConfig(loadActiveRun()!.towerFloor!).archetype.id).toBe(arch.id);
+      if (floor === 200) {
+        const down = { ...oldCombat, player: { ...player, hp: 0 }, originDuel: 'offer' as const };
+        saveActiveRun(down);
+        expect(loadActiveRun()).toEqual(down);
+        saveActiveRun({ ...down, originDuel: 'revived' });
+        expect(loadActiveRun()).toBeNull();
+      }
       if (floor === 190) {
         const meta = recordTowerProgress(createDefaultGymMeta(), 190).nextMeta;
         saveGymMeta(meta);
