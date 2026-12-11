@@ -2438,3 +2438,23 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     ).toHaveLength(4);
   });
 });
+
+describe('Ramses 140F distance counterplay', () => {
+  it('improves desert aim and limits guard healing only in the Ramses fight', () => {
+    const player = { ...createPlayer(), pos: 1 };
+    const fight = (floor: number, playerMove: PlannedBeat['move'], enemyMove: PlannedBeat['move']) => {
+      const archetype = getTowerFloorConfig(floor).archetype;
+      const enemy = { ...createEnemy(archetype), pos: 4, hp: archetype.maxHp - 12 };
+      return resolveExchange(player, enemy, [playerMove], [enemyMove], [], undefined, () => 0.05,
+        undefined, [], [], floor);
+    };
+    for (const [floor, bonus, heal] of [[139, 3, 3], [140, 6, 1]]) {
+      const shot = fight(floor, 'cross', 'guard');
+      expect(shot.events.some(event => event.actor === 'player' &&
+        event.bonusTags.includes(`☀️ 사막 조준 +${bonus}!`))).toBe(true);
+      const guard = fight(floor, 'slip', 'sarcophagus_guard');
+      expect(guard.enemy.hp).toBe(guard.enemy.maxHp - 12 + heal);
+      expect(guard.enemy.shield).toBe(2);
+    }
+  });
+});

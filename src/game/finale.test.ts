@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createEnemyScoutState, planEnemyBeats } from './enemies';
+import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout } from './enemies';
 import { createEnemy, createPlayer, resolveExchange } from './engine';
 import {
   clearActiveRun, createDefaultGymMeta, isTrueEndingUnlocked, loadActiveRun, loadGymMeta,
@@ -94,6 +94,27 @@ describe('Abyss Staircase 181–200F', () => {
     expect(counter.events.some((event) => event.actor === 'enemy' && event.type === 'attack_hit')).toBe(true);
     expect(punish.events.some((event) => event.actor === 'enemy' && event.bonusTags.includes('COUNTER +5'))).toBe(true);
     expect(resolveActiveRelics('relic_origin', ['relic_origin', 'relic_omega'])).toEqual(['relic_omega']);
+  });
+
+  it('varies the tempo against repeated slips while always showing the incoming counter', () => {
+    const { archetype } = getTowerFloorConfig(200);
+    const player = { ...createPlayer(), pos: 1 };
+    const enemy = { ...createEnemy(archetype), pos: 3 };
+    const scout = createEnemyScoutState(1);
+    expect(planEnemyBeats(archetype, enemy, player, 3, () => 0, scout).map(beat => beat.move))
+      .toEqual(['origin_jab', 'origin_jab', 'origin_jab']);
+    recordPlayerTurnForScout(scout, ['slip', 'jab', 'slip']);
+
+    const earlyJab = planEnemyBeats(archetype, enemy, player, 3, () => 0, scout);
+    const random = vi.fn().mockReturnValueOnce(0).mockReturnValue(0.75);
+    const earlySlip = planEnemyBeats(archetype, enemy, player, 3, random, scout);
+    expect(earlyJab.map(beat => beat.move)).toEqual(['origin_jab', 'slip', 'origin_counter']);
+    expect(earlySlip.map(beat => beat.move)).toEqual(['slip', 'origin_jab', 'origin_counter']);
+    for (const plan of [earlyJab, earlySlip]) {
+      expect(plan.map(({ hidden, hintKind }) => [hidden, hintKind])).toEqual([
+        [true, 'fast'], [true, 'fast'], [false, undefined],
+      ]);
+    }
   });
 
   it('awards the unassisted trophy once, including after an assisted or old ending', () => {

@@ -59,7 +59,7 @@ const GIMMICKS: Partial<Record<FighterSpriteId, GatekeeperGimmick>> = {
   },
   origin: {
     name: '무한 탄창 · 전진 잽',
-    rule: '전진 잽 3연타와 위빙 뒤 관통 카운터를 교대합니다. 공격을 헛치면 초대에게도 반격이 장전됩니다.',
+    rule: '전진 잽과 관통 카운터를 쓰며, 플레이어가 위빙을 반복하면 박자를 바꿉니다. 카운터 박자는 표시됩니다. 공격을 헛치면 초대의 반격이 장전됩니다.',
     counter: `잽을 위빙으로 흘리고 카운터를 맞히면 압박 돌파 피해 +${ORIGIN_PLAYER_COUNTER_BONUS}을 얻습니다. 초대가 위빙하는 박자에는 거리를 조절하세요.`,
   },
 };

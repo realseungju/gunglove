@@ -4,7 +4,7 @@ import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import { ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS } from './originDuel';
 import { hasPerk } from './perks';
 import { hasRelic } from './relics';
-import { getRealmForFloor, getTowerAttackBonus } from './tower';
+import { getRealmForFloor, getTowerAttackBonus, RAMSES_DESERT_AIM_BONUS } from './tower';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -1613,7 +1613,8 @@ export function resolveExchange(
         } else if (move === 'sarcophagus_guard') {
           actor.guarding = true;
           actor.shield = Math.min(3, actor.shield + 2);
-          actor.hp = Math.min(actor.maxHp, actor.hp + 3);
+          const heal = actor.spriteId === 'ramses' ? 1 : 3;
+          actor.hp = Math.min(actor.maxHp, actor.hp + heal);
           events.push({
             beatIndex,
             actor: actor.side,
@@ -1622,8 +1623,8 @@ export function resolveExchange(
             type: 'guard_up',
             damage: 0,
             bonusTags: isFeintStep
-              ? ['페인트!', '석관 방벽', `HP+3 · 실드 ${actor.shield}`]
-              : ['⚱️ 석관 방벽', 'HP +3', `실드 ${actor.shield}`],
+              ? ['페인트!', '석관 방벽', `HP+${heal} · 실드 ${actor.shield}`]
+              : ['⚱️ 석관 방벽', `HP +${heal}`, `실드 ${actor.shield}`],
             actorPosBefore,
             actorPosAfter: actor.pos,
             targetPosBefore,
@@ -1635,7 +1636,7 @@ export function resolveExchange(
             actorShieldAfter: actor.shield,
             targetShieldAfter: target.shield,
             wasFeint: isFeintStep,
-            summary: `${actor.name} ⚱️ 황금 석관 방벽! (HP +3 · 지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
+            summary: `${actor.name} ⚱️ 황금 석관 방벽! (HP +${heal} · 지속 실드 ${actor.shield} · +${stats.ammoGain}탄)`,
           });
         } else if (move === 'dragon_scales') {
           actor.guarding = true;
@@ -3307,10 +3308,10 @@ export function resolveExchange(
         }
       }
 
-      // Realm 4 (Pharaoh): 3+ tile outboxing grants Desert Aim +3! Relic Ramses grants +2 on ranged 3+!
       if (isPlayer && activeRealm === 'pharaoh' && dist >= 3) {
-        damage += 3;
-        bonusTags.push('☀️ 사막 조준 +3!');
+        const desertAim = target.spriteId === 'ramses' ? RAMSES_DESERT_AIM_BONUS : 3;
+        damage += desertAim;
+        bonusTags.push(`☀️ 사막 조준 +${desertAim}!`);
       }
       if (isPlayer && hasRelic(playerRelics, 'relic_ramses') && (move === 'jab' || move === 'cross') && dist >= 3) {
         damage += 2;

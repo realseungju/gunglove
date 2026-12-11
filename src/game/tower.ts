@@ -13,6 +13,7 @@ import {
 import type { EnemyArchetype, FighterSpriteId, MutatorId, RealmId, RelicId } from './types';
 
 export const MAX_PLAYABLE_TOWER_FLOOR = 200;
+export const RAMSES_DESERT_AIM_BONUS = 6;
 
 export interface RealmDef {
   id: RealmId;
@@ -519,8 +520,8 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     title: '140F · 침몰한 피라미드 수문장',
     maxHp: 158,
     maxAmmo: 6,
-    styleTip: '🌪️ 모래 늪(1칸 종료 시 -4·속도-1)! 붕대 견인 후 백스텝으로 거리 벌려 3칸↑ 사막 조준(+3뎀)으로 제압!',
-    passiveDesc: '🏜️ 모래 늪 + 붕대 견인 + 가드관통 태양석 빔 + 석관 회복 방벽 · 3칸↑ 원거리 +3뎀! · 페인트 55%',
+    styleTip: `🌪️ 모래 늪(1칸 종료 시 -4·속도-1)! 견인을 끊고 3칸↑ 사막 조준(+${RAMSES_DESERT_AIM_BONUS}뎀)으로 제압!`,
+    passiveDesc: '🏜️ 모래 늪 + 붕대 견인 + 가드관통 태양석 빔 + 석관 회복 방벽(HP +1) · 3칸↑ 사막 조준! · 페인트 55%',
     hideOneBeat: true,
     feintChance: 0.55,
     patterns: [
@@ -633,8 +634,8 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     title: '200F · 마지막 결투',
     maxHp: 180,
     maxAmmo: 6,
-    styleTip: '위빙으로 전진 잽을 흘리고 반격하세요. 초대가 위빙을 준비한 박자는 재정비 기회입니다.',
-    passiveDesc: '무한 탄창 · 최우선 전진 잽 3연타 · 회피나 헛친 공격 뒤 관통 카운터',
+    styleTip: '전진 잽을 위빙으로 흘리고 반격하세요. 초대의 카운터는 마지막 박자에 표시됩니다.',
+    passiveDesc: '무한 탄창 · 전진 잽 3연타 · 위빙이 반복되면 카운터 순서를 바꿈',
     hideOneBeat: false,
     patterns: ORIGIN_DUEL_PATTERNS.map((pattern) => [...pattern]),
   },

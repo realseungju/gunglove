@@ -15,10 +15,11 @@ export const ORIGIN_ENDING = [
   '초대의 플레이어가 오리진 건틀릿을 건넨다.',
 ] as const;
 
-export const ORIGIN_DUEL_PATTERNS: readonly [readonly MoveId[], readonly MoveId[]] = [
+export const ORIGIN_DUEL_PATTERNS = [
   ['origin_jab', 'origin_jab', 'origin_jab'],
   ['slip', 'origin_jab', 'origin_counter'],
-];
+  ['origin_jab', 'slip', 'origin_counter'],
+] as const satisfies readonly (readonly MoveId[])[];
 
 export function getOriginDuelDialogue(turn: number): string | undefined {
   if (turn === 1) return '느린데?';

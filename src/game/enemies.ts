@@ -1239,10 +1239,16 @@ export function planEnemyBeats(
   mutators?: MutatorId[],
 ): PlannedBeat[] {
   if (archetype.id === 'origin') {
-    const counterTurn = turnNumber % 3 === 2 && Math.abs(enemy.pos - player.pos) <= 3;
-    const pattern = ORIGIN_DUEL_PATTERNS[counterTurn ? 1 : 0];
+    const close = Math.abs(enemy.pos - player.pos) <= 3;
+    const repeatedSlip = (scoutState?.recentPlayerMoves.filter((move) => move === 'slip').length ?? 0) >= 2;
+    const adapt = close && turnNumber > 2 && repeatedSlip && rng() < 0.4;
+    const counterTurn = close && (turnNumber % 3 === 2 || adapt);
+    const pattern = counterTurn ? ORIGIN_DUEL_PATTERNS[adapt && rng() < 0.5 ? 2 : 1] : ORIGIN_DUEL_PATTERNS[0];
     if (scoutState) scoutState.lastPatternKey = pattern.join(',');
-    return pattern.map((move) => ({ move, hidden: false, scouted: false }));
+    return pattern.map((move) => {
+      const hidden = adapt && move !== 'origin_counter';
+      return { move, hidden, hintKind: hidden ? getTempoHint(move) : undefined, scouted: false };
+    });
   }
   const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
   const specialist = getAbyssSpecialist(archetype.id);

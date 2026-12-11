@@ -738,12 +738,13 @@ function chooseOriginDuelPlan(
   let distance = Math.abs(enemy.pos - player.pos);
   let dodged = player.counterReady;
   for (const beat of enemyPlan) {
-    if (beat.move === 'slip') {
+    const visible = getVisibleMove(beat);
+    if (visible === 'slip') {
       preferences.push(distance >= 3 ? ['step_in', 'backstep'] : ['backstep', 'step_in']);
       distance = distance >= 3 ? distance - 1 : distance + 1;
     } else {
       distance = Math.max(1, distance - 1);
-      if (!dodged && (distance <= 2 || beat.move === 'origin_counter')) {
+      if (!dodged && (distance <= 2 || visible === 'origin_counter')) {
         preferences.push(['slip', 'backstep']);
         dodged = true;
       } else if (distance <= 2) {
@@ -1046,7 +1047,7 @@ export function simulateTowerBosses(
                   tag.includes('심연 간파 +3'))) tactics.realmCounterHits++;
             }
             if (event.type === 'attack_hit' && event.damage > 0) {
-              if (event.bonusTags.includes('☀️ 사막 조준 +3!')) tactics.desertAimHits++;
+              if (event.bonusTags.some((tag) => tag.startsWith('☀️ 사막 조준 +'))) tactics.desertAimHits++;
               if (event.bonusTags.includes('🌪️ 모래 늪 침식 -4!')) tactics.sandErosions++;
               if (event.actor === 'enemy' && event.move === 'dragon_breath') tactics.dragonBreathHits++;
               if (shatterWindow && event.actor === 'player' && event.move === 'upper' && event.targetShieldAfter === 0) {

@@ -2084,7 +2084,9 @@ class GungloveApp {
       return `${shieldPrefix}⚖️ 치명타로 마무리 · 봉인 균열 ${e.metatronSealStrikes ?? 0}/2`;
     }
     if (e.spriteId === 'origin') {
-      return `${shieldPrefix}무한 탄창 · ${e.counterReady ? '관통 카운터 장전' : '전진 잽 3연타'}`;
+      const counterShown = this.state.enemyPlan.some(beat => !beat.hidden && beat.move === 'origin_counter');
+      const currentTactic = e.counterReady ? '관통 카운터 장전' : counterShown ? '카운터 예고' : '전진 잽 3연타';
+      return `${shieldPrefix}무한 탄창 · ${currentTactic}`;
     }
     if (gimmick) return `${shieldPrefix}${gimmick.name}`;
     if (e.spriteId === 'samurai') {
