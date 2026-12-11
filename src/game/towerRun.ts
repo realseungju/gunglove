@@ -101,6 +101,12 @@ export function simulateTowerRun(
       relics = resolveActiveRelics(equippedRelic, absorbed, relicCap);
       if (overflow) player.hp = Math.min(player.maxHp, player.hp + calcScaledHeal(player.maxHp, 0.25, 6));
     }
+    if (floor === 100) {
+      // Entering 101F from the victory screen carries the build and refills HP with a fresh fighter.
+      player = { ...createPlayer(perks), maxHp: player.maxHp, hp: player.maxHp };
+      cornerChoice = 'heal';
+      continue;
+    }
     if (config.isAltarAfter) player.hp = player.maxHp;
 
     const restoredMaxHp = player.maxHp + (player.reaperMaxHpEroded ?? 0);

@@ -634,7 +634,7 @@ export function resolveExchange(
   let originJabHits = 0;
   let metatronCritFinish = false;
 
-  for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
+  beats: for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
     if (winner) break;
     const beatEventStart = events.length;
 
@@ -4457,7 +4457,7 @@ export function resolveExchange(
             move: 'omega_genesis',
             type: 'phase_shift',
             damage: 0,
-            bonusTags: ['👑 3막: 순수 건복싱 라스트 라운드!', 'HP 10 vs 10 · 풀탄창 · 실드 0!'],
+            bonusTags: ['👑 3막: 순수 건복싱 라스트 라운드!', 'HP 10 vs 10 · 남은 박자 취소'],
             actorPosBefore: target.pos,
             actorPosAfter: target.pos,
             targetPosBefore: actor.pos,
@@ -4471,8 +4471,9 @@ export function resolveExchange(
             rangeInvertedAfter: false,
             cutInText: 'FINAL ACT — PURE 10 vs 10!!',
             cutInColor: '#fde047',
-            summary: `${target.name} 3막 최후의 결투! 양쪽 HP 10 · 풀탄창 · 순수 복싱 승부!!`,
+            summary: `${target.name} 3막 최후의 결투! 양쪽 HP 10 · 새 턴에서 3박자를 다시 선택!`,
           });
+          break beats;
         }
       }
     }

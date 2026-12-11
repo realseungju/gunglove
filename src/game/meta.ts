@@ -766,7 +766,7 @@ export function getCheckpointStarterMaxHp(floor: number): number {
   if (floor >= 121) return 60;
   if (floor >= 111) return 56;
   if (floor >= 101) return 52;
-  if (floor >= 91) return 48;
+  if (floor >= 91) return 88;
   if (floor >= 81) return 44;
   if (floor >= 71) return 40;
   if (floor >= 61) return 36;

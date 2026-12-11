@@ -427,8 +427,8 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     title: '100F · 링의 창조주 (진 최종보스)',
     maxHp: 108,
     maxAmmo: 6,
-    styleTip: 'P1 원거리↔근접 사거리 반전 → P2 6리그 보스 필살기 소환 → P3 HP 10 vs 10 순수 라스트 라운드!',
-    passiveDesc: '👁️ 3막 법칙 개변: P1 사거리 반전 · P2 6챔피언 필살기 소환 · P3 10 vs 10 순수 결투!! · 페인트 55%',
+    styleTip: '1막 사거리 반전 · 2막 공개된 필살기 1개를 읽기 · 3막은 HP 10 대 10에서 새 턴 시작',
+    passiveDesc: '👁️ 1막 사거리 반전 · 2막 챔피언 필살기 1개 확정 공개 · 3막 남은 박자 취소 후 새 결투',
     hideOneBeat: true,
     feintChance: 0.55,
     patterns: [

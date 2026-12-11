@@ -11,6 +11,7 @@ import {
   LEAGUES,
   planEnemyBeats,
   recordPlayerTurnForScout,
+  revealAlphaChampionMove,
   revealOpeningMove,
 } from './game/enemies';
 import {
@@ -325,7 +326,7 @@ function shortRoundTip(arch: EnemyArchetype): string {
     case 'prometheus':
       return '90F 프로메테우스 · 공격마다 태양열(+1뎀·4스택 화상)! 백스텝/위빙 냉각 시 +3 태양 폭발탄 장전!';
     case 'alpha_omega':
-      return '100F 알파 & 오메가 · P1 사거리 반전(원거리↔근접) → P2 6챔피언 소환 → P3 10 vs 10 순수 건복싱!!';
+      return `100F 알파 & 오메가 · ${arch.styleTip}`;
     case 'corsair_gunner':
       return '101~109F 🏴‍☠️ 폭풍 갑판 · 3칸↑ 원거리 명중-20%·넉백0 + 매 턴 파도 표류! 중근접 돌진!';
     case 'steam_golem':
@@ -446,19 +447,24 @@ class GungloveApp {
         lastBarrageTurn: snap.enemyLastBarrageTurn,
         stageAttempts: snap.enemyStageAttempts ?? 1,
       };
+      const turnNumber = legacyFinale ? 1 : snap.turnNumber;
+      const enemyPlan = snap.enemyPlan.map((beat) => ({ ...beat }));
+      const replan = legacyFinale || (
+        arch.id === 'alpha_omega' && enemy.alphaPhase === 2 && !revealAlphaChampionMove(enemyPlan)
+      );
       return {
         leagueId: snap.leagueId,
         towerFloor: snap.towerFloor,
         towerArchetype: towerCfg ? towerCfg.archetype : null,
         activeMutators: snap.activeMutators ?? [],
         roundIndex: snap.roundIndex,
-        turnNumber: legacyFinale ? 1 : snap.turnNumber,
+        turnNumber,
         player,
         enemy,
         enemyScout: scout,
-        enemyPlan: legacyFinale
-          ? planEnemyBeats(arch, enemy, player, 1, Math.random, scout, [])
-          : snap.enemyPlan.map((b) => ({ ...b })),
+        enemyPlan: replan
+          ? planEnemyBeats(arch, enemy, player, turnNumber, Math.random, scout, snap.activeMutators ?? [])
+          : enemyPlan,
         playerPlan: [],
         perks: [...(snap.perks ?? [])],
         relics,
@@ -3097,7 +3103,8 @@ class GungloveApp {
       const checkpointBtnsHtml = TOWER_CHECKPOINTS.filter((cp) => cp <= MAX_PLAYABLE_TOWER_FLOOR)
         .map((cp) => {
           const unlocked = cp <= highestF;
-          const label = `${getRealmForFloor(cp)?.icon ?? ''}${cp}F`;
+          const startHp = getCheckpointStarterMaxHp(cp) + getEffectiveTranscendentLevels(this.meta).iron_heart * 4;
+          const label = `${getRealmForFloor(cp)?.icon ?? ''}${cp}F${cp === 91 ? ` · HP ${startHp}` : ''}`;
           return `<button type="button" class="tower-cp-btn ${s.towerFloor !== null && s.towerFloor >= cp && s.towerFloor < cp + 10 ? 'active' : ''}" data-tower-cp="${cp}" ${unlocked ? '' : 'disabled'}>${unlocked ? label : `🔒${cp}F`}</button>`;
         })
         .join('');

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeRng } from './bot';
 import {
   BOXING_LEGENDS_ENEMIES,
   createEnemyScoutState,
@@ -22,6 +23,7 @@ import {
   resolveExchange,
 } from './engine';
 import type { PlannedBeat } from './types';
+import { MOVES } from './moves';
 import { getRealmForFloor, getTowerAttackBonus, getTowerFloorConfig, MAX_PLAYABLE_TOWER_FLOOR, TOWER_BOSSES } from './tower';
 import {
   buildRoundHighlightReel,
@@ -62,6 +64,43 @@ import {
 } from './meta';
 
 describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
+  it('reveals a real, affordable champion signature every turn of Alpha & Omega act two', () => {
+    const { archetype, mutators } = getTowerFloorConfig(100);
+    const signatures = new Set(['magnum_barrage', 'ricochet_shot', 'musou_rampage',
+      'butterfly_sting', 'omega_overdrive', 'chrono_collapse']);
+    const player = createPlayer();
+    for (const ammo of [0, 1, archetype.maxAmmo]) {
+      for (let seed = 1; seed <= 24; seed++) {
+        const enemy = { ...createEnemy(archetype), alphaPhase: 2 as const, rangeInverted: false, enraged: true, ammo };
+        const plan = planEnemyBeats(archetype, enemy, player, 2, makeRng(seed * 7919), createEnemyScoutState(1), mutators);
+        expect(plan).toHaveLength(3);
+        expect(plan.some((beat) => signatures.has(beat.move) && !beat.hidden && (!beat.isFeint || beat.feintRevealed))).toBe(true);
+        let available = ammo;
+        for (const { move } of plan) {
+          expect(MOVES[move].ammoCost).toBeLessThanOrEqual(available);
+          available = Math.min(enemy.maxAmmo, available - MOVES[move].ammoCost + MOVES[move].ammoGain);
+        }
+      }
+    }
+  });
+
+  it('cancels the current reply and all later beats on Alpha & Omega act three entry', () => {
+    const { archetype, mutators } = getTowerFloorConfig(100);
+    const player = { ...createPlayer(), pos: 1, hp: 33, maxHp: 88 };
+    const enemy = {
+      ...createEnemy(archetype), pos: 2, hp: 37,
+      alphaPhase: 2 as const, rangeInverted: false, enraged: true, tempoReversedBeat: 2,
+    };
+    const result = resolveExchange(player, enemy, ['jab', 'upper', 'upper'],
+      ['omega_genesis', 'omega_genesis', 'omega_genesis'], [], undefined, () => 0.05, undefined, [], mutators, 100);
+    expect(result.winner).toBeNull();
+    expect(result.enemy.alphaPhase).toBe(3);
+    expect([result.player.hp, result.enemy.hp]).toEqual([10, 10]);
+    expect(result.events.map(({ beatIndex, type }) => [beatIndex, type])).toEqual([[0, 'attack_hit'], [0, 'phase_shift']]);
+    const freshPlan = planEnemyBeats(archetype, result.enemy, result.player, 2, makeRng(42), createEnemyScoutState(1), mutators);
+    expect(freshPlan.some(({ move }) => move === 'omega_genesis')).toBe(false);
+  });
+
   it('reveals exactly one hidden opening move without changing the planned attacks', () => {
     const opening: PlannedBeat[] = [
       { move: 'step_in', hidden: false },
@@ -2078,7 +2117,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(getCheckpointStarterMaxHp(31)).toBe(24);
     expect(getCheckpointStarterMaxHp(51)).toBe(32);
     expect(getCheckpointStarterMaxHp(81)).toBe(44);
-    expect(getCheckpointStarterMaxHp(91)).toBe(48);
+    expect(getCheckpointStarterMaxHp(91)).toBe(88);
     expect(getCheckpointStarterPerkCount(81)).toBe(4);
 
     // 3. Cornerman diminishing max-HP gain + recovery choices

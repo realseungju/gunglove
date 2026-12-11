@@ -53,6 +53,10 @@ const ADVANCE_MOVES = new Set<MoveId>([
   'emperor_decree',
 ]);
 
+const ALPHA_CHAMPION_MOVES = new Set<MoveId>([
+  'magnum_barrage', 'ricochet_shot', 'musou_rampage', 'butterfly_sting', 'omega_overdrive', 'chrono_collapse',
+]);
+
 export const ENEMIES: EnemyArchetype[] = [
   {
     id: 'rookie',
@@ -1211,6 +1215,15 @@ function repairAmmoForPattern(
   });
 }
 
+export function revealAlphaChampionMove(beats: PlannedBeat[]): boolean {
+  const beat = beats.find((candidate) => ALPHA_CHAMPION_MOVES.has(candidate.move));
+  if (!beat) return false;
+  beat.hidden = false;
+  beat.hintKind = undefined;
+  if (beat.isFeint) beat.feintRevealed = true;
+  return true;
+}
+
 /**
  * Generates an ammo-valid, adaptive, unpredictable 3-beat plan.
  * - Uses battlefield distance, shield state, and recent player habits (anti-slip, anti-sniper).
@@ -1233,6 +1246,7 @@ export function planEnemyBeats(
   }
   const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
   const specialist = getAbyssSpecialist(archetype.id);
+  if (archetype.id === 'alpha_omega' && enemy.alphaPhase === 2) revealAlphaChampionMove(beats);
   const revealedMove = getAbyssGatekeeper(archetype.id)?.revealedMove ??
     (mutators?.includes('mut_fog') ? undefined : specialist?.strike);
   const telegraph = revealedMove ? beats.findIndex((beat) => beat.move === revealedMove) : -1;
@@ -1516,6 +1530,11 @@ function planEnemyMoves(
   }
 
   const repaired = repairAmmoForPattern(chosen, archetype, enemy, dist, rng);
+  if (archetype.id === 'alpha_omega' && enemy.alphaPhase === 2 &&
+      !repaired.some((move) => ALPHA_CHAMPION_MOVES.has(move))) {
+    // Reserve the final beat for the zero-cost champion move when no other signature survived ammo repair.
+    repaired[repaired.length - 1] = 'magnum_barrage';
+  }
   if (scoutState) scoutState.lastPatternKey = repaired.join(',');
 
   return applyScoutVisibility(repaired, archetype, turnNumber, scoutState, rng, mutators);
