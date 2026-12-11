@@ -32,7 +32,12 @@ export type BgmTrackId =
   | 'boss_asura'
   | 'boss_zero_day'
   | 'boss_prometheus'
-  | 'boss_alpha_omega';
+  | 'boss_alpha_omega'
+  // 101F~120F Abyss Staircase Phase 1 Realms (Corsair & Steampunk)
+  | 'realm_corsair'
+  | 'boss_blackbeard'
+  | 'realm_steampunk'
+  | 'boss_count_volt';
 
 export type LeadVoice =
   | 'square'
@@ -902,6 +907,154 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       'T...H...D...H...|T..KH...D...M.O.|' +
       'T...K...D...K...|T.T.D.D.T...T...',
   },
+
+  // 21. 101F~109F 심연의 해적선 — 6/8 Pirate Shanty Rock (48 steps)
+  realm_corsair: {
+    id: 'realm_corsair',
+    title: 'Storm Deck Shanty',
+    subtitle: '101~109F 심연의 해적선',
+    bpm: 142,
+    isBoss: false,
+    leadVoice: 'whistle',
+    bassVoice: 'gallop',
+    arpVoice: 'pluck',
+    lead:
+      'D4 E4 F4 A4 G4 F4 | E4 C4 D4 - . A3 | ' +
+      'D4 E4 F4 A4 C5 A4 | G4 F4 E4 - . . | ' +
+      'A4 G4 F4 E4 F4 G4 | A4 - D5 C5 A4 G4 | ' +
+      'F4 E4 D4 C4 D4 E4 | D4 - - - . .',
+    bass:
+      'D2 . A2 D2 . A2 | C2 . G2 D2 . A2 | ' +
+      'D2 . A2 F2 . C3 | G2 . D2 A2 . E2 | ' +
+      'F2 . C3 C2 . G2 | D2 . A2 Bb2 . F2 | ' +
+      'G2 . D2 A2 . E2 | D2 . A2 D2 . .',
+    arp:
+      'D4 F4 A4 D4 F4 A4 | C4 E4 G4 D4 F4 A4 | ' +
+      'D4 F4 A4 F4 A4 C5 | G4 B4 D4 A4 C4 E4 | ' +
+      'F4 A4 C5 C4 E4 G4 | D4 F4 A4 Bb3 D4 F4 | ' +
+      'G4 Bb4 D4 A4 C#4 E4 | D4 F4 A4 D4 . .',
+    harmony:
+      'F4 - - A4 - - | G4 - - F4 - - | ' +
+      'A4 - - C5 - - | B4 - - A4 - - | ' +
+      'C5 - - G4 - - | F4 - - D4 - - | ' +
+      'Bb4 - - A4 - - | F4 - - - . .',
+    drums:
+      'K..H..S..H..|K..H..S.KH..|' +
+      'K..H..S..H..|K.KH..S..M..|' +
+      'K..H..S..H..|K..H..S.KH..|' +
+      'K..H..S..H..|K.K.S.K..O..',
+  },
+
+  // 22. 110F 해적왕 블랙비어드 — Broadside Storm Cannon Metal (64 steps)
+  boss_blackbeard: {
+    id: 'boss_blackbeard',
+    title: 'Blackbeard Broadside',
+    subtitle: '110F 해적왕 블랙비어드',
+    bpm: 152,
+    isBoss: true,
+    leadVoice: 'brass',
+    bassVoice: 'gallop',
+    arpVoice: 'organ',
+    lead:
+      'D4 - F4 G4 A4 - D5 - | C5 A4 G4 F4 E4 - A3 . | ' +
+      'D4 - F4 A4 Bb4 - A4 G4 | A4 - - - . . . . | ' +
+      'D5 - C5 Bb4 A4 - F4 G4 | A4 G4 F4 E4 D4 - C4 . | ' +
+      'Bb3 D4 F4 A4 G4 F4 E4 C#4 | D4 - - - . . . .',
+    bass:
+      'D2 D2 A2 D2 D2 A2 D2 F2 | C2 C2 G2 C2 A2 A2 E2 A2 | ' +
+      'D2 D2 A2 D2 Bb2 Bb2 F2 G2 | A2 A2 E2 A2 A2 G2 F2 E2 | ' +
+      'D2 D2 A2 D2 F2 F2 C2 F2 | G2 G2 D2 G2 A2 A2 E2 A2 | ' +
+      'Bb1 Bb1 F2 Bb1 A1 A1 E2 A1 | D2 D2 A2 D2 D2 . . .',
+    arp:
+      'D4 F4 A4 F4 D4 F4 A4 F4 | C4 E4 G4 E4 A3 C#4 E4 G4 | ' +
+      'D4 F4 A4 F4 Bb3 D4 F4 D4 | A3 C#4 E4 A4 G4 E4 C#4 A3 | ' +
+      'D4 F4 A4 F4 F4 A4 C5 A4 | G4 Bb4 D4 Bb4 A3 C#4 E4 G4 | ' +
+      'Bb3 D4 F4 D4 A3 C#4 E4 G4 | D4 F4 A4 D4 . . . .',
+    harmony:
+      'F4 - - - A4 - - - | G4 - - - E4 - - - | ' +
+      'F4 - - - D4 - - - | E4 - - - C#4 - - . | ' +
+      'A4 - - - C5 - - - | Bb4 - - - A4 - - - | ' +
+      'F4 - - - E4 - - - | F4 - - - . . . .',
+    drums:
+      'K.H.S.H.K.KHS.H.|K.H.S.H.K.HHS.O.|' +
+      'K.H.S.H.K.KHS.H.|K.H.S.H.M.S.T.O.|' +
+      'K.K.S.H.K.KHS.H.|K.H.S.H.K.KHS.O.|' +
+      'K.K.S.K.K.K.S.H.|K.T.S.D.K.K.S.O.',
+  },
+
+  // 23. 111F~119F 황동 스팀펑크 — Clockwork Brass Foundry March (64 steps)
+  realm_steampunk: {
+    id: 'realm_steampunk',
+    title: 'Clockwork Brass Foundry',
+    subtitle: '111~119F 황동 스팀펑크',
+    bpm: 128,
+    isBoss: false,
+    leadVoice: 'brass',
+    bassVoice: 'rock',
+    arpVoice: 'bell',
+    lead:
+      'C4 . Eb4 G4 F4 . Eb4 D4 | C4 - G3 - . . . . | ' +
+      'Eb4 . G4 Bb4 Ab4 . G4 F4 | G4 - - - . . . . | ' +
+      'C5 . Bb4 Ab4 G4 . F4 Eb4 | F4 . G4 Ab4 G4 - D4 . | ' +
+      'Eb4 . D4 C4 B3 . D4 G4 | C4 - - - . . . .',
+    bass:
+      'C2 . C2 G2 F2 . Eb2 D2 | C2 . G2 C2 G2 . B1 G1 | ' +
+      'Eb2 . Eb2 Bb2 Ab2 . G2 F2 | G2 . D2 G2 G2 . F2 D2 | ' +
+      'C2 . C2 G2 Eb2 . Eb2 Bb2 | F2 . F2 C3 G2 . D2 G2 | ' +
+      'Ab1 . Ab1 Eb2 G1 . G1 D2 | C2 . G2 C2 C2 . . .',
+    arp:
+      'C4 Eb4 G4 Eb4 F4 Ab4 C5 Ab4 | C4 Eb4 G4 C4 B3 D4 G4 D4 | ' +
+      'Eb4 G4 Bb4 G4 Ab3 C4 Eb4 C4 | G3 B3 D4 G4 B3 D4 G4 D4 | ' +
+      'C4 Eb4 G4 C5 Eb4 G4 Bb4 G4 | F4 Ab4 C5 Ab4 G4 B4 D4 G4 | ' +
+      'Ab3 C4 Eb4 Ab4 G3 B3 D4 G4 | C4 Eb4 G4 C4 . . . .',
+    harmony:
+      'Eb4 - - - Ab4 - - - | G4 - - - D4 - - . | ' +
+      'G4 - - - C5 - - - | B4 - - - G4 - - . | ' +
+      'Eb4 - - - Bb4 - - - | Ab4 - - - B4 - - - | ' +
+      'C5 - - - B4 - - - | Eb4 - - - . . . .',
+    drums:
+      'K..HS..HK..HS..H|K..HS..HM..HS.O.|' +
+      'K..HS..HK.KHS..H|K..HS..HT.T.S.O.|' +
+      'K..HS..HK..HS..H|K.KHS..HK..HS.O.|' +
+      'K..HS..HM.M.S..H|K.K.S.K.T...S.O.',
+  },
+
+  // 24. 120F 증기 황제 볼트 백작 — Overpressure Steam Emperor (64 steps)
+  boss_count_volt: {
+    id: 'boss_count_volt',
+    title: 'Overpressure Emperor Volt',
+    subtitle: '120F 증기 황제 볼트 백작',
+    bpm: 146,
+    isBoss: true,
+    leadVoice: 'organ',
+    bassVoice: 'taiko',
+    arpVoice: 'bell',
+    lead:
+      'C#4 - E4 F#4 G#4 - B4 - | A4 G#4 F#4 E4 D#4 - G#3 . | ' +
+      'C#4 - E4 G#4 C#5 - B4 A4 | G#4 - - - . . . . | ' +
+      'E5 - D#5 C#5 B4 - G#4 A4 | B4 A4 G#4 F#4 E4 - D#4 . | ' +
+      'C#4 E4 G#4 C#5 B4 A4 G#4 F#4 | C#4 - - - . . . .',
+    bass:
+      'C#2 C#2 G#2 C#2 F#2 F#2 C#2 F#2 | A1 A1 E2 A1 G#1 G#1 D#2 G#1 | ' +
+      'C#2 C#2 G#2 C#2 A1 A1 E2 A1 | G#1 G#1 D#2 G#1 G#1 F#1 E1 D#1 | ' +
+      'E2 E2 B2 E2 G#1 G#1 D#2 G#1 | A1 A1 E2 A1 B1 B1 F#2 B1 | ' +
+      'C#2 C#2 G#2 C#2 G#1 G#1 D#2 G#1 | C#2 C#2 G#2 C#2 C#2 . . .',
+    arp:
+      'C#4 E4 G#4 E4 F#4 A4 B4 A4 | A3 C#4 E4 A4 G#3 B3 D#4 G#4 | ' +
+      'C#4 E4 G#4 E4 A3 C#4 E4 C#4 | G#3 C4 D#4 G#4 D#4 C4 G#3 D#4 | ' +
+      'E4 G#4 B4 G#4 G#3 B3 D#4 B3 | A3 C#4 E4 A4 B3 D#4 F#4 B4 | ' +
+      'C#4 E4 G#4 E4 G#3 C4 D#4 G#4 | C#4 E4 G#4 C#4 . . . .',
+    harmony:
+      'E4 - - - A4 - - - | C#5 - - - B4 - - - | ' +
+      'G#4 - - - E4 - - - | D#4 - - - C4 - - . | ' +
+      'G#4 - - - B4 - - - | C#5 - - - B4 - - - | ' +
+      'G#4 - - - F#4 - - - | E4 - - - . . . .',
+    drums:
+      'T.H.S.H.K.KHS.H.|T.H.S.H.K.HHS.O.|' +
+      'T.K.S.H.K.KHS.H.|T.H.S.D.M.S.T.O.|' +
+      'T.K.S.H.K.KHS.H.|T.H.S.H.K.KHS.O.|' +
+      'T.K.S.K.K.K.S.H.|T.T.D.D.K.K.S.O.',
+  },
 };
 
 const LEAGUE_STAGE_TRACK: Record<LeagueId, BgmTrackId> = {
@@ -929,12 +1082,16 @@ const BOSS_ENEMY_TRACK: Record<string, BgmTrackId> = {
   zero_day: 'boss_zero_day',
   prometheus: 'boss_prometheus',
   alpha_omega: 'boss_alpha_omega',
+  // 101F~120F Abyss Staircase Gatekeepers
+  blackbeard: 'boss_blackbeard',
+  count_volt: 'boss_count_volt',
 };
 
 /**
- * Resolves the musical track for any campaign round or Ascension Tower floor.
- * - Bosses (6 league champions + 7 Tower super-bosses) ALWAYS play their unique boss theme.
- * - Regular Tower floors play the Ascension Tower theme.
+ * Resolves the musical track for any campaign round or Ascension/Abyss Tower floor.
+ * - Bosses (6 league champions + 7 Tower super-bosses + Abyss gatekeepers) ALWAYS play their unique boss theme.
+ * - 101F+ Abyss Realms play their dedicated worldview track.
+ * - Regular Tower floors (31~99F) play the Ascension Tower theme.
  * - Regular campaign rounds play their league's theme track.
  */
 export function resolveBgmTrack(
@@ -944,7 +1101,11 @@ export function resolveBgmTrack(
 ): BgmTrackId {
   const bossTrack = BOSS_ENEMY_TRACK[enemyId];
   if (bossTrack) return bossTrack;
-  if (towerFloor !== null) return 'stage_tower';
+  if (towerFloor !== null) {
+    if (towerFloor >= 111 && towerFloor <= 120) return 'realm_steampunk';
+    if (towerFloor >= 101 && towerFloor <= 110) return 'realm_corsair';
+    return 'stage_tower';
+  }
   return LEAGUE_STAGE_TRACK[leagueId] ?? 'stage_arena';
 }
 

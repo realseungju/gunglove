@@ -12,6 +12,8 @@ import type {
   PerkId,
   PlannedBeat,
   RelicId,
+  TranscendentGymLevels,
+  TranscendentGymSkillId,
 } from './types';
 
 export const GYM_STORAGE_KEY = 'gunglove_meta_v1';
@@ -129,6 +131,172 @@ export function createZeroGymLevels(): GymLevels {
   };
 }
 
+export const ALL_TRANSCENDENT_SKILLS: TranscendentGymSkillId[] = [
+  'iron_heart',
+  'power_break',
+  'od_core',
+  'lucky_gunslinger',
+  'relic_resonance',
+];
+
+export interface TranscendentGymSkillDef {
+  id: TranscendentGymSkillId;
+  icon: string;
+  name: string;
+  maxLevel: number;
+  costs: readonly number[];
+  unlockFloor: number;
+  accent: string;
+  summary: string;
+  levelDesc: (lv: number) => string;
+}
+
+export const TRANSCENDENT_GYM_DEFS: Record<TranscendentGymSkillId, TranscendentGymSkillDef> = {
+  iron_heart: {
+    id: 'iron_heart',
+    icon: '🫀',
+    name: '강철 심장',
+    maxLevel: 5,
+    costs: [2, 3, 4, 6, 8],
+    unlockFloor: 101,
+    accent: '#f43f5e',
+    summary: '시작 최대 HP +4/Lv · 코너맨 회복 효율 +3%/Lv',
+    levelDesc: (lv) => `시작 최대 HP +${lv * 4} · 회복 효율 +${lv * 3}%`,
+  },
+  power_break: {
+    id: 'power_break',
+    icon: '💥',
+    name: '화력 돌파',
+    maxLevel: 5,
+    costs: [2, 3, 4, 6, 8],
+    unlockFloor: 101,
+    accent: '#f97316',
+    summary: '콤보 피니셔·카운터 피해 +1/Lv · Lv3/5 벽꿍 +1/+2',
+    levelDesc: (lv) =>
+      `피니셔·카운터 +${lv}뎀${lv >= 5 ? ' · 벽꿍 +2' : lv >= 3 ? ' · 벽꿍 +1' : ''}`,
+  },
+  od_core: {
+    id: 'od_core',
+    icon: '⚡',
+    name: '오버드라이브 코어',
+    maxLevel: 5,
+    costs: [2, 3, 4, 6, 8],
+    unlockFloor: 101,
+    accent: '#fde047',
+    summary: '라운드 시작 OD +10%/Lv · OD 충전률 +10%/Lv',
+    levelDesc: (lv) => `라운드 시작 OD +${lv * 10}% · 충전 +${lv * 10}%`,
+  },
+  lucky_gunslinger: {
+    id: 'lucky_gunslinger',
+    icon: '🎰',
+    name: '운명의 건슬링거',
+    maxLevel: 5,
+    costs: [2, 3, 4, 6, 8],
+    unlockFloor: 101,
+    accent: '#e879f9',
+    summary: '크리 +2%/Lv · 투혼 +5%/Lv · 무료 리롤 (Lv3:1 / Lv5:2)',
+    levelDesc: (lv) =>
+      `크리 +${lv * 2}% · 투혼 +${lv * 5}%${lv >= 5 ? ' · 무료 리롤 2회' : lv >= 3 ? ' · 무료 리롤 1회' : ''}`,
+  },
+  relic_resonance: {
+    id: 'relic_resonance',
+    icon: '🔮',
+    name: '유물 공명 해방',
+    maxLevel: 1,
+    costs: [15],
+    unlockFloor: 150,
+    accent: '#38bdf8',
+    summary: '연전 활성 유물 상한 3슬롯 → 4슬롯 해방 (150F 해금)',
+    levelDesc: (lv) => (lv >= 1 ? '연전 활성 유물 4슬롯 해방 완료!' : '150F 돌파 시 해금 · 유물 상한 3→4'),
+  },
+};
+
+export function createZeroTranscendentLevels(): TranscendentGymLevels {
+  return {
+    iron_heart: 0,
+    power_break: 0,
+    od_core: 0,
+    lucky_gunslinger: 0,
+    relic_resonance: 0,
+  };
+}
+
+export function isTranscendentGymUnlocked(meta?: GymMetaState | null): boolean {
+  return (meta?.highestTowerFloor ?? 31) >= 101;
+}
+
+export function getEffectiveTranscendentLevels(meta?: GymMetaState | null): TranscendentGymLevels {
+  if (!meta || meta.pureMode || !meta.transcendentUpgrades) return createZeroTranscendentLevels();
+  return { ...createZeroTranscendentLevels(), ...meta.transcendentUpgrades };
+}
+
+export function getEffectiveMaxActiveRelics(meta?: GymMetaState | null): number {
+  const tl = getEffectiveTranscendentLevels(meta);
+  return MAX_ACTIVE_RELICS + (tl.relic_resonance >= 1 ? 1 : 0);
+}
+
+export function getTranscendentUpgradeCost(
+  skill: TranscendentGymSkillId,
+  currentLevel: number,
+): number | null {
+  const def = TRANSCENDENT_GYM_DEFS[skill];
+  if (currentLevel < 0 || currentLevel >= def.maxLevel) return null;
+  return def.costs[currentLevel] ?? null;
+}
+
+export function canUpgradeTranscendentSkill(
+  meta: GymMetaState,
+  skill: TranscendentGymSkillId,
+): boolean {
+  const def = TRANSCENDENT_GYM_DEFS[skill];
+  if ((meta.highestTowerFloor ?? 31) < def.unlockFloor) return false;
+  const cur = meta.transcendentUpgrades?.[skill] ?? 0;
+  const cost = getTranscendentUpgradeCost(skill, cur);
+  return cost !== null && meta.points >= cost;
+}
+
+export function purchaseTranscendentUpgrade(
+  meta: GymMetaState,
+  skill: TranscendentGymSkillId,
+): GymMetaState {
+  if (!canUpgradeTranscendentSkill(meta, skill)) return meta;
+  const prev = meta.transcendentUpgrades ?? createZeroTranscendentLevels();
+  const cur = prev[skill] ?? 0;
+  const cost = getTranscendentUpgradeCost(skill, cur);
+  if (cost === null) return meta;
+  return {
+    ...meta,
+    points: meta.points - cost,
+    transcendentUpgrades: {
+      ...prev,
+      [skill]: cur + 1,
+    },
+  };
+}
+
+export function getTotalSpentTranscendentPoints(upgrades?: TranscendentGymLevels): number {
+  if (!upgrades) return 0;
+  let spent = 0;
+  for (const id of ALL_TRANSCENDENT_SKILLS) {
+    const def = TRANSCENDENT_GYM_DEFS[id];
+    const lv = Math.max(0, Math.min(def.maxLevel, upgrades[id] ?? 0));
+    for (let i = 0; i < lv; i++) {
+      spent += def.costs[i] ?? 0;
+    }
+  }
+  return spent;
+}
+
+export function resetTranscendentUpgrades(meta: GymMetaState): GymMetaState {
+  const refund = getTotalSpentTranscendentPoints(meta.transcendentUpgrades);
+  if (refund === 0) return meta;
+  return {
+    ...meta,
+    points: meta.points + refund,
+    transcendentUpgrades: createZeroTranscendentLevels(),
+  };
+}
+
 export function createDefaultGymMeta(): GymMetaState {
   return {
     points: 0,
@@ -142,15 +310,17 @@ export function createDefaultGymMeta(): GymMetaState {
       mythic: 0,
     },
     upgrades: createZeroGymLevels(),
+    transcendentUpgrades: createZeroTranscendentLevels(),
     pureMode: false,
     unlockedRelics: [],
     equippedRelic: null,
     bossEncounters: {},
     highestTowerFloor: 31,
+    clearedTowerBossFloors: [],
   };
 }
 
-export const TOWER_CHECKPOINTS = [31, 41, 51, 61, 71, 81, 91] as const;
+export const TOWER_CHECKPOINTS = [31, 41, 51, 61, 71, 81, 91, 101, 111] as const;
 
 export function recordTowerProgress(
   meta: GymMetaState,
@@ -158,9 +328,23 @@ export function recordTowerProgress(
   unlockedRelic?: RelicId | null,
 ): { nextMeta: GymMetaState; earnedPt: number } {
   const prevBest = meta.highestTowerFloor ?? 31;
-  const nextBest = Math.max(prevBest, Math.min(100, clearedFloor + 1));
+  const nextBest = Math.max(prevBest, Math.min(200, clearedFloor + 1));
   const isBossFloor = clearedFloor % 10 === 0;
-  const earnedPt = isBossFloor ? (clearedFloor >= 90 ? 4 : clearedFloor >= 60 ? 3 : 2) : 0;
+  const prevClearedBosses = meta.clearedTowerBossFloors ?? [];
+  const isFirstAbyssBossClear = clearedFloor >= 110 && isBossFloor && !prevClearedBosses.includes(clearedFloor);
+  const earnedPt = isBossFloor
+    ? clearedFloor >= 110
+      ? isFirstAbyssBossClear
+        ? 5
+        : 3
+      : clearedFloor >= 90
+        ? 4
+        : clearedFloor >= 60
+          ? 3
+          : 2
+    : 0;
+  const nextClearedBosses =
+    isFirstAbyssBossClear ? [...prevClearedBosses, clearedFloor] : prevClearedBosses;
   const prevRelics = meta.unlockedRelics ?? [];
   const nextRelics =
     unlockedRelic && !prevRelics.includes(unlockedRelic)
@@ -173,6 +357,7 @@ export function recordTowerProgress(
       points: meta.points + earnedPt,
       totalEarned: meta.totalEarned + earnedPt,
       highestTowerFloor: nextBest,
+      clearedTowerBossFloors: nextClearedBosses,
       unlockedRelics: nextRelics,
     },
   };
@@ -268,6 +453,7 @@ export const MAX_ACTIVE_RELICS = 3;
 export function resolveActiveRelics(
   equippedRelic: RelicId | null,
   runAbsorbedRelics: RelicId[] = [],
+  maxActiveRelics = MAX_ACTIVE_RELICS,
 ): RelicId[] {
   const result: RelicId[] = [];
   if (equippedRelic) result.push(equippedRelic);
@@ -277,7 +463,7 @@ export function resolveActiveRelics(
       absorbedUnique.push(rid);
     }
   }
-  const maxAbsorbed = Math.max(0, MAX_ACTIVE_RELICS - result.length);
+  const maxAbsorbed = Math.max(0, maxActiveRelics - result.length);
   const kept = absorbedUnique.slice(-maxAbsorbed);
   return [...result, ...kept];
 }
@@ -441,6 +627,12 @@ export function loadGymMeta(): GymMetaState {
       const val = parsed.upgrades?.[id];
       upgrades[id] = typeof val === 'number' ? Math.max(0, Math.min(GYM_MAX_LEVEL, Math.floor(val))) : 0;
     }
+    const transcendentUpgrades = createZeroTranscendentLevels();
+    for (const id of ALL_TRANSCENDENT_SKILLS) {
+      const val = parsed.transcendentUpgrades?.[id];
+      const maxLv = TRANSCENDENT_GYM_DEFS[id].maxLevel;
+      transcendentUpgrades[id] = typeof val === 'number' ? Math.max(0, Math.min(maxLv, Math.floor(val))) : 0;
+    }
     return {
       points: typeof parsed.points === 'number' && parsed.points >= 0 ? Math.floor(parsed.points) : defaults.points,
       totalEarned:
@@ -471,6 +663,7 @@ export function loadGymMeta(): GymMetaState {
             : 0,
       },
       upgrades,
+      transcendentUpgrades,
       pureMode: Boolean(parsed.pureMode),
       unlockedRelics: Array.isArray(parsed.unlockedRelics)
         ? parsed.unlockedRelics.filter((r): r is RelicId => typeof r === 'string' && r in RELICS)
@@ -489,8 +682,11 @@ export function loadGymMeta(): GymMetaState {
           : {},
       highestTowerFloor:
         typeof parsed.highestTowerFloor === 'number'
-          ? Math.max(31, Math.min(100, Math.floor(parsed.highestTowerFloor)))
+          ? Math.max(31, Math.min(200, Math.floor(parsed.highestTowerFloor)))
           : 31,
+      clearedTowerBossFloors: Array.isArray(parsed.clearedTowerBossFloors)
+        ? parsed.clearedTowerBossFloors.filter((n): n is number => typeof n === 'number' && n >= 100)
+        : [],
     };
   } catch {
     return createDefaultGymMeta();
@@ -527,6 +723,8 @@ export function getCheckpointStarterPerkCount(floor: number): number {
 }
 
 export function getCheckpointStarterMaxHp(floor: number): number {
+  if (floor >= 111) return 56;
+  if (floor >= 101) return 52;
   if (floor >= 91) return 48;
   if (floor >= 81) return 44;
   if (floor >= 71) return 40;

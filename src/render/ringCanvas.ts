@@ -2320,6 +2320,40 @@ export class RingCanvas {
       this.spawnRing(x2, y2, 68, '#fde047');
       this.spawnRing(x2, y2, 46, '#c084fc');
       this.spawnParticles(x2, y2, 0, 28, '#fef08a', 'spark');
+    } else if (move === 'musket_volley' || move === 'cannon_blast') {
+      // Corsair Storm Deck Flintlock Volley / Heavy Cannonball Blast!
+      const isCannon = move === 'cannon_blast';
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: isCannon ? '#f97316' : '#38bdf8',
+        coreColor: '#fef08a',
+        width: isCannon ? 14 : 6,
+        life: isCannon ? 0.36 : 0.24,
+        maxLife: isCannon ? 0.36 : 0.24,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isCannon ? 62 : 34, isCannon ? '#fb923c' : '#7dd3fc');
+      this.spawnParticles(x2, y2, dir, isCannon ? 26 : 14, isCannon ? '#fde047' : '#e2e8f0', 'spark');
+    } else if (move === 'piston_smash' || move === 'steam_cannon') {
+      // Steampunk Hydraulic Piston Shockwave / High-Pressure Steam Cannon!
+      const isSteam = move === 'steam_cannon';
+      this.beams.push({
+        x1,
+        y1,
+        x2,
+        y2,
+        color: isSteam ? '#ea580c' : '#f59e0b',
+        coreColor: '#f8fafc',
+        width: isSteam ? 15 : 10,
+        life: 0.34,
+        maxLife: 0.34,
+        delay: 0,
+      });
+      this.spawnRing(x2, y2, isSteam ? 60 : 44, '#fbbf24');
+      this.spawnParticles(x2, y2, dir, 22, '#e2e8f0', 'smoke');
     } else if (move === 'russian_roulette') {
       // High-caliber golden-crimson fateful round!
       this.beams.push({
@@ -2828,13 +2862,70 @@ export class RingCanvas {
 
     const fy = this.floorY();
 
-    // 1. Gritty Underground Fight Night Arena Backdrop
+    // 1. Gritty Underground Arena OR 101F+ New Worldview Realm Backdrops!
+    const eSprite = this.enemyState?.spriteId;
+    const isCorsairRealm = eSprite === 'corsair_gunner' || eSprite === 'blackbeard';
+    const isSteampunkRealm = eSprite === 'steam_golem' || eSprite === 'count_volt';
+
     const bg = ctx.createLinearGradient(0, 0, 0, this.height);
-    bg.addColorStop(0, '#140c14');
-    bg.addColorStop(0.58, '#211520');
-    bg.addColorStop(1, '#120d14');
+    if (isCorsairRealm) {
+      bg.addColorStop(0, '#04101f');
+      bg.addColorStop(0.58, '#0c2540');
+      bg.addColorStop(1, '#071324');
+    } else if (isSteampunkRealm) {
+      bg.addColorStop(0, '#1c1108');
+      bg.addColorStop(0.58, '#2e1b0b');
+      bg.addColorStop(1, '#140c06');
+    } else {
+      bg.addColorStop(0, '#140c14');
+      bg.addColorStop(0.58, '#211520');
+      bg.addColorStop(1, '#120d14');
+    }
     ctx.fillStyle = bg;
     ctx.fillRect(-30, -30, this.width + 60, this.height + 60);
+
+    if (isCorsairRealm) {
+      // Stormy Ocean Waves + Diagonal Rain Streaks on the Ghost Galleon Deck!
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 18; i++) {
+        const rx = ((i * 27 + this.time * 90) % (this.width + 40)) - 20;
+        const ry = ((i * 19 + this.time * 180) % (fy + 10)) - 10;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 6, ry + 14);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      for (let i = 0; i < 12; i++) {
+        const wx = i * 36 + Math.sin(this.time * 3 + i) * 6;
+        ctx.fillRect(wx, fy - 12 + Math.sin(this.time * 4 + i * 0.9) * 3, 28, 6);
+      }
+      ctx.restore();
+    } else if (isSteampunkRealm) {
+      // Rotating Brass Gears + Rising White Steam Plumes in the Clockwork Foundry!
+      ctx.save();
+      [78, this.width - 78].forEach((gx, idx) => {
+        ctx.save();
+        ctx.translate(gx, 46);
+        ctx.rotate(this.time * (idx === 0 ? 0.8 : -1.1));
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.12)';
+      for (let i = 0; i < 8; i++) {
+        const sx = 36 + i * 48 + Math.sin(this.time * 2 + i) * 5;
+        const sy = fy - ((this.time * 28 + i * 19) % 80);
+        ctx.fillRect(Math.round(sx), Math.round(sy), 10, 8);
+      }
+      ctx.restore();
+    }
 
     // Overhead hanging lamps + volumetric cones
     [110, this.width - 110].forEach((lx, i) => {
@@ -2905,8 +2996,8 @@ export class RingCanvas {
       ctx.globalAlpha = 1;
     });
 
-    // 2. Ring Canvas Mat & 7 Tiles
-    ctx.fillStyle = '#2a222b';
+    // 2. Ring Canvas Mat & 7 Tiles (Wooden Galleon Planks / Brass Riveted Floor / Boxing Mat)
+    ctx.fillStyle = isCorsairRealm ? '#4a2c17' : isSteampunkRealm ? '#3f2812' : '#2a222b';
     ctx.fillRect(14, fy, this.width - 28, 28);
     ctx.fillStyle = '#d92d20';
     ctx.fillRect(14, fy + 26, this.width - 28, 4);

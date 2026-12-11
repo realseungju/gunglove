@@ -76,6 +76,32 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
       expect(tb.avgTurns).toBeGreaterThan(0);
     }
 
+    const abyssLv0 = simulateTowerBosses(
+      80,
+      maxGym,
+      ['godslayer_rail', 'phase_step', 'railgun_cannon', 'phantom_counter', 'speed_demon'],
+      ['relic_ali', 'relic_omega', 'relic_emperor'],
+      90,
+      [110, 120],
+    );
+    const abyssLv4 = simulateTowerBosses(
+      80,
+      maxGym,
+      ['godslayer_rail', 'phase_step', 'railgun_cannon', 'phantom_counter', 'speed_demon'],
+      ['relic_ali', 'relic_omega', 'relic_emperor'],
+      106,
+      [110, 120],
+      { iron_heart: 4, power_break: 4, od_core: 4, lucky_gunslinger: 4, relic_resonance: 0 },
+    );
+    console.log('\n=== ABYSS STAIRCASE 110F & 120F GATEKEEPERS (Transcendent Gym Lv0 vs Lv4) ===');
+    for (let i = 0; i < abyssLv0.length; i++) {
+      console.log(
+        `${String(abyssLv0[i].floor + 'F').padEnd(5)} ${abyssLv0[i].name.padEnd(16)} | Lv0:${String(abyssLv0[i].winRate).padStart(5)}% (${abyssLv0[i].avgTurns}t) | Lv4:${String(abyssLv4[i].winRate).padStart(5)}% (${abyssLv4[i].avgTurns}t)`,
+      );
+      expect(abyssLv0[i].avgTurns).toBeGreaterThan(0);
+      expect(abyssLv4[i].avgTurns).toBeGreaterThan(0);
+    }
+
     expect(maxArena.clearRate).toBeGreaterThanOrEqual(midArena.clearRate);
     expect(westernReport.avgTurns).toBeGreaterThan(0);
     expect(legendReport.avgTurns).toBeGreaterThan(0);

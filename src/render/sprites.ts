@@ -942,6 +942,99 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     bootsDark: '#09061a',
     eye: '#fde047',
   },
+  // 101F~120F Abyss Staircase Phase 1: Corsair Armada & Clockwork Steampunk
+  corsair_gunner: {
+    ink: '#070a12',
+    skinHi: '#f3cfb3',
+    skin: '#d8a47f',
+    skinDark: '#8c5a3c',
+    hairHi: '#38bdf8',
+    hair: '#0369a1',
+    gearHi: '#7dd3fc',
+    gear: '#0c4a6e',
+    gearDark: '#082f49',
+    shorts: '#1e293b',
+    shortsDark: '#0f172a',
+    trim: '#f5b82e',
+    gloveHi: '#fcd34d',
+    glove: '#b45309',
+    gloveDark: '#78350f',
+    steelHi: '#e2e8f0',
+    steel: '#94a3b8',
+    steelDark: '#475569',
+    boots: '#451a03',
+    bootsDark: '#1c0a00',
+    eye: '#38bdf8',
+  },
+  blackbeard: {
+    ink: '#05040a',
+    skinHi: '#e8c1a0',
+    skin: '#c48f68',
+    skinDark: '#7c4d32',
+    hairHi: '#fb923c',
+    hair: '#1e1b24',
+    gearHi: '#f5b82e',
+    gear: '#7f1d1d',
+    gearDark: '#450a0a',
+    shorts: '#111827',
+    shortsDark: '#030712',
+    trim: '#fbbf24',
+    gloveHi: '#fef08a',
+    glove: '#d97706',
+    gloveDark: '#78350f',
+    steelHi: '#fb923c',
+    steel: '#475569',
+    steelDark: '#1e293b',
+    boots: '#291509',
+    bootsDark: '#0d0603',
+    eye: '#fb923c',
+  },
+  steam_golem: {
+    ink: '#0d0905',
+    skinHi: '#fde68a',
+    skin: '#b45309',
+    skinDark: '#78350f',
+    hairHi: '#ffffff',
+    hair: '#f59e0b',
+    gearHi: '#fef08a',
+    gear: '#d97706',
+    gearDark: '#713f12',
+    shorts: '#292524',
+    shortsDark: '#1c1917',
+    trim: '#38bdf8',
+    gloveHi: '#fed7aa',
+    glove: '#ea580c',
+    gloveDark: '#7c2d12',
+    steelHi: '#f5f5f4',
+    steel: '#a8a29e',
+    steelDark: '#57534e',
+    boots: '#44403c',
+    bootsDark: '#1c1917',
+    eye: '#38bdf8',
+  },
+  count_volt: {
+    ink: '#0b0704',
+    skinHi: '#f5d0b5',
+    skin: '#d4a373',
+    skinDark: '#8b5e34',
+    hairHi: '#fef08a',
+    hair: '#f59e0b',
+    gearHi: '#fde047',
+    gear: '#92400e',
+    gearDark: '#451a03',
+    shorts: '#1c1917',
+    shortsDark: '#0c0a09',
+    trim: '#fde047',
+    gloveHi: '#fef08a',
+    glove: '#f59e0b',
+    gloveDark: '#9a3412',
+    steelHi: '#ffffff',
+    steel: '#fbbf24',
+    steelDark: '#78350f',
+    boots: '#291a0d',
+    bootsDark: '#110a04',
+    eye: '#fef08a',
+  },
 };
 
 /**
@@ -2011,7 +2104,9 @@ export function drawFighterSprite(
     spriteId === 'ares' ||
     spriteId === 'musashi' ||
     spriteId === 'kage' ||
-    spriteId === 'magnum_emperor'
+    spriteId === 'magnum_emperor' ||
+    spriteId === 'blackbeard' ||
+    spriteId === 'count_volt'
   ) {
     const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
     const capeCol = isRicochet || spriteId === 'kage' ? gear : shorts;
@@ -2482,6 +2577,31 @@ export function drawFighterSprite(
         box3(ctx, px, hx - 3, hy - 8, headW + 6, 3, '#fde047', ink, '#ffffff', '#b45309');
         pxRect(ctx, px, hx + 2, hy + 2, headW - 2, 4, '#0f0a24');
         pxRect(ctx, px, hx + 4, hy + 3, 3, 2, '#fde047');
+      } else if (spriteId === 'corsair_gunner') {
+        // Pirate Bandana + Eye Patch!
+        box3(ctx, px, hx - 1, hy - 3, headW + 2, 4, '#0c4a6e', ink, '#38bdf8', '#082f49');
+        pxRect(ctx, px, hx + 2, hy + 2, 3, 2, '#020617'); // eyepatch
+        pxRect(ctx, px, hx + 6, hy + 2, 2, 2, '#38bdf8');
+      } else if (spriteId === 'blackbeard') {
+        // Pirate Captain Tricorne Hat + Flaming Matchlock Beard!
+        box3(ctx, px, hx - 4, hy - 6, headW + 8, 5, '#1e1b24', ink, '#f5b82e', '#05040a');
+        pxRect(ctx, px, hx + 3, hy - 4, 3, 2, '#fde047'); // skull emblem
+        box3(ctx, px, hx, hy + 6, headW, 5, '#111827', ink, '#374151', '#030712'); // full beard
+        pxRect(ctx, px, hx + 1, hy + 9, 2, 2, '#fb923c'); // lit fuses in beard!
+        pxRect(ctx, px, hx + headW - 3, hy + 9, 2, 2, '#fde047');
+      } else if (spriteId === 'steam_golem') {
+        // Brass Boiler Dome Head + Glowing Cyan Furnace Eye + Exhaust Pipe!
+        box3(ctx, px, hx - 1, hy - 4, headW + 2, headH + 3, '#b45309', ink, '#fde68a', '#78350f');
+        pxRect(ctx, px, hx + 3, hy - 7, 3, 4, '#57534e'); // chimney stack
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 3, 3, '#082f49');
+        pxRect(ctx, px, hx + 4, hy + 2, 3, 3, '#38bdf8');
+      } else if (spriteId === 'count_volt') {
+        // Steampunk Brass Top Hat + Glowing Goggles + Pressure Monocle!
+        box3(ctx, px, hx - 3, hy - 2, headW + 6, 2, '#451a03', ink, '#fbbf24', '#0b0704');
+        box3(ctx, px, hx - 1, hy - 8, headW + 2, 6, '#78350f', ink, '#f59e0b', '#451a03');
+        pxRect(ctx, px, hx + 1, hy - 4, 3, 2, '#38bdf8'); // brass goggles
+        pxRect(ctx, px, hx + 5, hy - 4, 3, 2, '#fde047');
+        pxRect(ctx, px, hx + 3, hy + 2, 2, 2, '#fef08a');
       }
     }
   }
@@ -2784,6 +2904,28 @@ export function moveIconSvg(moveId: string, color: string): string {
         `<rect x="2" y="2" width="8" height="8" fill="${color}"/>` +
           `<rect x="4" y="4" width="4" height="4" fill="#fde047"/>` +
           `<rect x="1" y="5" width="10" height="2" fill="#ffffff"/>`,
+      );
+    case 'musket_volley':
+    case 'cannon_blast':
+      return s(
+        `<rect x="1" y="4" width="7" height="4" fill="${color}"/>` +
+          `<rect x="8" y="3" width="3" height="6" fill="#fef08a"/>` +
+          `<rect x="2" y="8" width="4" height="2" fill="#78350f"/>`,
+      );
+    case 'rum_rage':
+      return s(
+        `<rect x="4" y="1" width="4" height="2" fill="#fde047"/>` +
+          `<rect x="3" y="3" width="6" height="8" fill="${color}"/>` +
+          `<rect x="4" y="5" width="4" height="3" fill="#fef08a"/>`,
+      );
+    case 'piston_smash':
+    case 'steam_cannon':
+    case 'boiler_guard':
+      return s(
+        `<rect x="2" y="2" width="8" height="8" fill="${color}"/>` +
+          `<rect x="4" y="4" width="4" height="4" fill="#fef08a"/>` +
+          `<rect x="0" y="5" width="2" height="2" fill="#e2e8f0"/>` +
+          `<rect x="10" y="5" width="2" height="2" fill="#e2e8f0"/>`,
       );
     default:
       return s(

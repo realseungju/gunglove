@@ -2,6 +2,18 @@ export type Side = 'player' | 'enemy';
 
 export type LeagueId = 'arena' | 'western' | 'legends' | 'martial' | 'cyber' | 'mythic';
 
+export type RealmId =
+  | 'corsair'
+  | 'steampunk'
+  | 'gothic'
+  | 'pharaoh'
+  | 'dragon'
+  | 'frost'
+  | 'casino'
+  | 'abyss'
+  | 'ark'
+  | 'void';
+
 export type MutatorId =
   | 'mut_tempo'
   | 'mut_lava'
@@ -29,7 +41,8 @@ export type RelicId =
   | 'relic_chronos'
   | 'relic_emperor'
   | 'relic_asura'
-  | 'relic_creator';
+  | 'relic_creator'
+  | 'relic_volt';
 
 export interface RelicDef {
   id: RelicId;
@@ -85,7 +98,12 @@ export type FighterSpriteId =
   | 'asura'
   | 'zero_day'
   | 'prometheus'
-  | 'alpha_omega';
+  | 'alpha_omega'
+  // 101F~200F Abyss Staircase Realms — Phase 1: Corsair & Steampunk
+  | 'corsair_gunner'
+  | 'blackbeard'
+  | 'steam_golem'
+  | 'count_volt';
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -192,7 +210,14 @@ export type MoveId =
   | 'solar_flare'
   | 'phoenix_dive'
   | 'rule_rewrite'
-  | 'omega_genesis';
+  | 'omega_genesis'
+  // 101F~120F Abyss Staircase Phase 1 Moves (Corsair & Steampunk)
+  | 'musket_volley'
+  | 'cannon_blast'
+  | 'rum_rage'
+  | 'piston_smash'
+  | 'steam_cannon'
+  | 'boiler_guard';
 
 export type PerkId =
   // Sniper Build (6)
@@ -260,16 +285,27 @@ export type GymSkillId = 'jab' | 'cross' | 'upper' | 'hook' | 'step_in' | 'backs
 
 export type GymLevels = Record<GymSkillId, number>; // 0..3 per skill
 
+export type TranscendentGymSkillId =
+  | 'iron_heart'
+  | 'power_break'
+  | 'od_core'
+  | 'lucky_gunslinger'
+  | 'relic_resonance';
+
+export type TranscendentGymLevels = Record<TranscendentGymSkillId, number>; // 0..5 (relic_resonance 0..1)
+
 export interface GymMetaState {
   points: number;
   totalEarned: number;
   clearsByLeague: Record<LeagueId, number>;
   upgrades: GymLevels;
+  transcendentUpgrades?: TranscendentGymLevels;
   pureMode: boolean;
   unlockedRelics: RelicId[];
   equippedRelic: RelicId | null;
   bossEncounters: Partial<Record<FighterSpriteId, number>>;
-  highestTowerFloor?: number; // Highest reached Ascension Tower floor (31..100)
+  highestTowerFloor?: number; // Highest reached Ascension/Abyss Tower floor (31..200)
+  clearedTowerBossFloors?: number[]; // Tracks first-clear bonus on 110F..200F gatekeepers
 }
 
 export interface MoveDef {
@@ -374,6 +410,9 @@ export interface FighterState {
   solarBurstReady?: boolean; // R90 Prometheus cooled heat converted into +3 Solar Blast!
   rangeInverted?: boolean; // R100 Alpha & Omega P1: swaps close/long ranges!
   alphaPhase?: 1 | 2 | 3; // R100 Alpha & Omega 3-phase tracker!
+  corsairWaveDir?: 1 | -1; // 101~110F Corsair Storm Deck alternating wave drift direction
+  steamVentReady?: boolean; // 111~120F Steampunk Overpressure Boiler: footwork vented -> next attack +2 dmg & +1 ammo!
+  relicVoltReady?: boolean; // Relic Volt (120F): next attack after footwork/slip +2 dmg & +1 ammo!
   mutatorTurnCount?: number; // Tracks turns elapsed for mut_lava / mut_sudden!
   luckyGutsUsed?: boolean; // Player: 1-per-round clutch 1HP survival trigger
   relicKingUsed?: boolean; // Relic King: 1-per-round HP<=50% refill

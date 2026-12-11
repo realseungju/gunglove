@@ -6,7 +6,58 @@ import {
   MYTHIC_ENEMIES,
   WESTERN_ENEMIES,
 } from './enemies';
-import type { EnemyArchetype, MutatorId, RelicId } from './types';
+import type { EnemyArchetype, MutatorId, RealmId, RelicId } from './types';
+
+export const MAX_PLAYABLE_TOWER_FLOOR = 120;
+
+export interface RealmDef {
+  id: RealmId;
+  icon: string;
+  name: string;
+  lawName: string;
+  lawShort: string;
+  lawDesc: string;
+  counterHint: string;
+  accent: string;
+  floorStart: number;
+  floorEnd: number;
+}
+
+export const REALM_DEFS: Partial<Record<RealmId, RealmDef>> = {
+  corsair: {
+    id: 'corsair',
+    icon: '🏴‍☠️',
+    name: '심연의 해적선',
+    lawName: '🌊 폭풍 갑판',
+    lawShort: '원거리 -20%/넉백0 · 파도 표류',
+    lawDesc:
+      '폭풍우 갑판! 3칸↑ 원거리 공격은 명중 -20% & 넉백 0(벽꿍·고정 저격 봉쇄). 매 턴 종료 시 파도로 양쪽이 1칸씩 교대 표류!',
+    counterHint: '스텝인·전진 잽으로 매 턴 거리를 다시 잡는 중·근접 유동전으로 돌파!',
+    accent: '#38bdf8',
+    floorStart: 101,
+    floorEnd: 110,
+  },
+  steampunk: {
+    id: 'steampunk',
+    icon: '⚙️',
+    name: '황동 스팀펑크',
+    lawName: '♨️ 과압 보일러',
+    lawShort: '3공격 과압(-6·탄-2) / 풋워크 배기(+2·+1탄)',
+    lawDesc:
+      '한 턴에 공격 3회 배치 시 증기 과압 폭발(-6 고정·탄-2)! 반대로 스텝인·백스텝·위빙을 1박자 이상 섞으면 증기 배기(+2뎀·+1탄)!',
+    counterHint: '3연타 풀공격 날먹 금지 → 풋워크·위빙을 섞은 2박자 템포·카운터전으로 돌파!',
+    accent: '#f59e0b',
+    floorStart: 111,
+    floorEnd: 120,
+  },
+};
+
+export function getRealmForFloor(floor: number | null | undefined): RealmDef | null {
+  if (floor === null || floor === undefined || floor < 101) return null;
+  if (floor <= 110) return REALM_DEFS.corsair ?? null;
+  if (floor <= 120) return REALM_DEFS.steampunk ?? null;
+  return null;
+}
 
 export interface MutatorDef {
   id: MutatorId;
@@ -136,7 +187,8 @@ export function getTowerAttackBonus(floor: number | null | undefined): number {
   if (floor <= 45) return 1;
   if (floor <= 65) return 2;
   if (floor <= 85) return 4;
-  return 5;
+  if (floor <= 100) return 5;
+  return 6 + Math.floor((floor - 101) / 10);
 }
 
 export const TOWER_BOSS_MUTATORS: Partial<Record<number, MutatorId[]>> = {
@@ -144,6 +196,8 @@ export const TOWER_BOSS_MUTATORS: Partial<Record<number, MutatorId[]>> = {
   80: ['mut_giant_slayer'],
   90: ['mut_lava'],
   100: ['mut_tempo'],
+  110: ['mut_blood'],
+  120: ['mut_shield'],
 };
 
 export const ALL_MUTATOR_IDS: MutatorId[] = Object.keys(MUTATORS) as MutatorId[];
@@ -298,12 +352,94 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
       ['hook', 'jab', 'cross'],
     ],
   },
+  110: {
+    id: 'blackbeard',
+    name: '해적왕 "블랙비어드"',
+    title: '110F · 심연의 해적선 수문장',
+    maxHp: 120,
+    maxAmmo: 6,
+    styleTip: '🌊 폭풍 갑판(원거리 -20%/넉백0·파도 표류)! 럼주 광폭 실드는 훅으로 부수고 갑판 대포는 위빙 카운터!',
+    passiveDesc: '🏴‍☠️ 폭풍 갑판 + 럼주 광폭(실드+회복+각성) · 가드관통 대포 넉백 2! · 페인트 55%',
+    hideOneBeat: true,
+    feintChance: 0.55,
+    patterns: [
+      ['musket_volley', 'cannon_blast', 'rum_rage'],
+      ['rum_rage', 'musket_volley', 'cannon_blast'],
+      ['step_in', 'musket_volley', 'cannon_blast'],
+      ['musket_volley', 'rum_rage', 'musket_volley'],
+      ['cannon_blast', 'musket_volley', 'backstep'],
+      ['musket_volley', 'guard', 'cannon_blast'],
+    ],
+  },
+  120: {
+    id: 'count_volt',
+    name: '증기 황제 "볼트 백작"',
+    title: '120F · 황동 스팀펑크 수문장',
+    maxHp: 132,
+    maxAmmo: 6,
+    styleTip: '♨️ 과압 보일러(3공격 -6 / 풋워크 배기 +2·+1탄)! 2~5칸 증기 캐논은 1칸 스텝인으로 사각지대 회피 + 보일러 방벽 훅 파쇄(-5)!',
+    passiveDesc: '⚙️ 과압 보일러 + 위빙불가 증기 캐논(1칸 사각지대!) · 보일러 반사방벽 훅 파쇄 시 역폭발 -5! · 페인트 55%',
+    hideOneBeat: true,
+    feintChance: 0.55,
+    patterns: [
+      ['boiler_guard', 'piston_smash', 'steam_cannon'],
+      ['piston_smash', 'steam_cannon', 'boiler_guard'],
+      ['steam_cannon', 'boiler_guard', 'piston_smash'],
+      ['step_in', 'piston_smash', 'steam_cannon'],
+      ['boiler_guard', 'steam_cannon', 'piston_smash'],
+      ['piston_smash', 'boiler_guard', 'steam_cannon'],
+    ],
+  },
+};
+
+export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = {
+  corsair: [
+    {
+      id: 'corsair_gunner',
+      name: '유령선 포수',
+      title: '심연의 해적선 갑판원',
+      maxHp: 96,
+      maxAmmo: 5,
+      styleTip: '🌊 폭풍 갑판! 원거리 저격 명중 -20% & 매 턴 파도 표류 → 중근접으로 파고들어 제압!',
+      passiveDesc: '🏴‍☠️ 머스킷 연사 + 갑판 대포 · 럼주 실드 전개',
+      hideOneBeat: true,
+      feintChance: 0.45,
+      patterns: [
+        ['musket_volley', 'cannon_blast', 'guard'],
+        ['step_in', 'musket_volley', 'musket_volley'],
+        ['rum_rage', 'musket_volley', 'cannon_blast'],
+        ['musket_volley', 'backstep', 'cannon_blast'],
+        ['guard', 'musket_volley', 'cannon_blast'],
+      ],
+    },
+  ],
+  steampunk: [
+    {
+      id: 'steam_golem',
+      name: '황동 증기 골렘',
+      title: '황동 공방 파수꾼',
+      maxHp: 108,
+      maxAmmo: 5,
+      styleTip: '♨️ 과압 보일러! 3공격 연타 금지(과압 폭발 -6) → 풋워크·위빙 섞어 증기 배기(+2·+1탄)로 격파!',
+      passiveDesc: '⚙️ 피스톤 강타 + 고압 증기 캐논 · 보일러 반사방벽',
+      hideOneBeat: true,
+      feintChance: 0.45,
+      patterns: [
+        ['boiler_guard', 'piston_smash', 'steam_cannon'],
+        ['piston_smash', 'piston_smash', 'boiler_guard'],
+        ['steam_cannon', 'guard', 'piston_smash'],
+        ['step_in', 'piston_smash', 'steam_cannon'],
+        ['boiler_guard', 'steam_cannon', 'backstep'],
+      ],
+    },
+  ],
 };
 
 export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 50) return 'relic_emperor';
   if (floor === 70) return 'relic_asura';
   if (floor === 100) return 'relic_creator';
+  if (floor === 120) return 'relic_volt';
   return null;
 }
 
@@ -317,20 +453,22 @@ const ALL_CAMPAIGN_ENEMIES: EnemyArchetype[] = [
 ];
 
 export interface TowerFloorConfig {
-  floor: number; // 31..100
+  floor: number; // 31..MAX_PLAYABLE_TOWER_FLOOR (Phase 1: 120, roadmap: 200)
   archetype: EnemyArchetype;
   mutators: MutatorId[];
+  realm: RealmDef | null;
   isSuperBoss: boolean;
-  isAltarAfter: boolean; // True on X5 floors (35, 45, 55, 65, 75, 85, 95)
+  isAltarAfter: boolean; // True on X5 floors (35, 45, ..., 115)
 }
 
 /**
- * Generates deterministic, varied configuration for any Ascension Tower floor 31..100.
+ * Generates deterministic, varied configuration for any Ascension/Abyss Tower floor (31..120 in Phase 1).
  */
 export function getTowerFloorConfig(floor: number): TowerFloorConfig {
-  const f = Math.max(31, Math.min(100, Math.floor(floor)));
+  const f = Math.max(31, Math.min(MAX_PLAYABLE_TOWER_FLOOR, Math.floor(floor)));
   const isSuperBoss = f in TOWER_BOSSES;
   const isAltarAfter = f % 10 === 5;
+  const realm = getRealmForFloor(f);
 
   if (isSuperBoss) {
     const boss = TOWER_BOSSES[f];
@@ -338,12 +476,35 @@ export function getTowerFloorConfig(floor: number): TowerFloorConfig {
       floor: f,
       archetype: boss,
       mutators: TOWER_BOSS_MUTATORS[f] ?? [],
+      realm,
       isSuperBoss: true,
       isAltarAfter: false,
     };
   }
 
-  // Pick a campaign boss deterministically across floors with uncapped floor-based HP scaling
+  // 101F+ New Worldview Realms use their own brand-new native enemies!
+  if (realm && REALM_NORMAL_ENEMIES[realm.id]?.length) {
+    const pool = REALM_NORMAL_ENEMIES[realm.id]!;
+    const base = pool[(f - realm.floorStart) % pool.length];
+    const scaledHp = Math.round(92 + (f - 101) * 1.6);
+    const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
+    const m2 = ALL_MUTATOR_IDS[(f * 11 + 4) % ALL_MUTATOR_IDS.length];
+    const mutators: MutatorId[] = m2 !== m1 ? [m1, m2] : [m1];
+    return {
+      floor: f,
+      archetype: {
+        ...base,
+        title: `${f}F · ${realm.icon} ${realm.name}`,
+        maxHp: scaledHp,
+      },
+      mutators,
+      realm,
+      isSuperBoss: false,
+      isAltarAfter,
+    };
+  }
+
+  // 31F~99F: Pick a campaign boss deterministically across floors with uncapped floor-based HP scaling
   // Preserves each boss's relative tankiness (+/-4 around baseline) while scaling 31F (~30) -> 52F (~46) -> 99F (~83)!
   const idx = (f * 7 + 3) % ALL_CAMPAIGN_ENEMIES.length;
   const base = ALL_CAMPAIGN_ENEMIES[idx];
@@ -364,6 +525,7 @@ export function getTowerFloorConfig(floor: number): TowerFloorConfig {
       feintChance: Math.min(0.55, (base.feintChance ?? 0.2) + 0.1),
     },
     mutators,
+    realm: null,
     isSuperBoss: false,
     isAltarAfter,
   };

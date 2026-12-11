@@ -1,8 +1,8 @@
-import { createZeroGymLevels, getPlayerAttackAccuracy } from './meta';
+import { createZeroGymLevels, createZeroTranscendentLevels, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import { hasPerk } from './perks';
 import { hasRelic } from './relics';
-import { getTowerAttackBonus } from './tower';
+import { getRealmForFloor, getTowerAttackBonus } from './tower';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -13,8 +13,10 @@ import type {
   MutatorId,
   PerkId,
   PlannedBeat,
+  RealmId,
   RelicId,
   Side,
+  TranscendentGymLevels,
 } from './types';
 
 export const KAGE_WEAKNESSES: ('jab' | 'cross' | 'hook' | 'upper' | 'counter')[] = [
@@ -200,9 +202,12 @@ export function applyRoundStartEffects(
   enemy: FighterState,
   mutators: MutatorId[] = [],
   playerRelics: RelicId[] = [],
+  transcendentLevels?: TranscendentGymLevels,
 ): void {
-  if (hasRelic(playerRelics, 'relic_creator')) {
-    player.overdrive = Math.max(player.overdrive ?? 0, 50);
+  const tl = transcendentLevels ?? createZeroTranscendentLevels();
+  const baseStartOd = (hasRelic(playerRelics, 'relic_creator') ? 50 : 0) + tl.od_core * 10;
+  if (baseStartOd > 0) {
+    player.overdrive = Math.min(100, Math.max(player.overdrive ?? 0, baseStartOd));
   }
   if (mutators.includes('mut_ammo')) {
     player.ammo = Math.max(1, player.ammo - 1);
@@ -474,6 +479,8 @@ const GIANT_SLAYER_MOVES = new Set<MoveId>([
   'malware_spike',
   'solar_flare',
   'omega_genesis',
+  'cannon_blast',
+  'steam_cannon',
 ]);
 
 /**
@@ -503,10 +510,13 @@ export function resolveExchange(
   playerRelics: RelicId[] = [],
   mutators: MutatorId[] = [],
   towerFloor: number | null = null,
+  transcendentLevels?: TranscendentGymLevels,
 ): ExchangeResult {
   const effectiveGym = gymLevels ?? createZeroGymLevels();
+  const tl = transcendentLevels ?? createZeroTranscendentLevels();
   const hasMut = (m: MutatorId) => mutators.includes(m);
   const towerAtkBonus = getTowerAttackBonus(towerFloor);
+  const activeRealm = getRealmForFloor(towerFloor)?.id ?? null;
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
   player.stepGuardActive = false;
@@ -514,6 +524,8 @@ export function resolveExchange(
   player.breakStormReady = false;
   player.trapStepReady = false;
   player.phantomPriority = false;
+  player.steamVentReady = false;
+  player.relicVoltReady = false;
   player.aliAutoDodgeUsed = false;
   if (player.aliDodgeCharges === undefined) player.aliDodgeCharges = 2;
   if ((player.aliDodgeCooldown ?? 0) > 0) {
@@ -522,7 +534,8 @@ export function resolveExchange(
   const isOverdriveTurn = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
   const chargeOverdrive = (delta: number) => {
     if (!isOverdriveTurn) {
-      player.overdrive = Math.min(100, (player.overdrive ?? 0) + delta);
+      const scaledDelta = Math.round(delta * (1 + tl.od_core * 0.1));
+      player.overdrive = Math.min(100, (player.overdrive ?? 0) + scaledDelta);
     }
   };
   let lastPlayerAttackBeat = -1;
@@ -845,8 +858,13 @@ export function resolveExchange(
 
         if (move === 'slip') {
           actor.slipping = true;
-          if (isPlayer) playerSlipUses += 1;
-          else enemySlipUses += 1;
+          if (isPlayer) {
+            playerSlipUses += 1;
+            if (activeRealm === 'steampunk') actor.steamVentReady = true;
+            if (hasRelic(playerRelics, 'relic_volt')) actor.relicVoltReady = true;
+          } else {
+            enemySlipUses += 1;
+          }
           let cooledSolar = false;
           if (isPlayer && target.spriteId === 'prometheus' && (actor.solarHeat ?? 0) >= 2) {
             actor.solarHeat = 0;
@@ -1448,6 +1466,63 @@ export function resolveExchange(
               ? `${actor.name} 👁️ 법칙 개변! 원거리↔근접 사거리 반전 발동! (실드 ${actor.shield})`
               : `${actor.name} 👁️ 법칙 복구! 사거리 정상화 (실드 ${actor.shield})`,
           });
+        } else if (move === 'rum_rage') {
+          actor.hp = Math.min(actor.maxHp, actor.hp + 4);
+          actor.shield = Math.min(3, actor.shield + 1);
+          actor.enraged = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '🥃 럼주 광폭!', `HP+4 · 실드 ${actor.shield}`]
+              : ['🥃 럼주 광폭!', 'HP +4 · 각성 +1', `실드 ${actor.shield}`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            targetShieldAfter: target.shield,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} 🥃 럼주 광폭! (HP +4 · +${stats.ammoGain}탄 · 실드 ${actor.shield} · 각성!)`,
+          });
+        } else if (move === 'boiler_guard') {
+          actor.guarding = true;
+          actor.guardReflect = true;
+          actor.shield = Math.min(3, actor.shield + 2);
+          actor.shieldReflect = true;
+          events.push({
+            beatIndex,
+            actor: actor.side,
+            target: target.side,
+            move,
+            type: 'guard_up',
+            damage: 0,
+            bonusTags: isFeintStep
+              ? ['페인트!', '보일러 방벽', `반사실드 ${actor.shield}`]
+              : ['♨️ 보일러 방벽', `반사실드 ${actor.shield}`, `+${stats.ammoGain}탄`],
+            actorPosBefore,
+            actorPosAfter: actor.pos,
+            targetPosBefore,
+            targetPosAfter: target.pos,
+            actorHpAfter: actor.hp,
+            targetHpAfter: target.hp,
+            actorAmmoAfter: actor.ammo,
+            targetAmmoAfter: target.ammo,
+            actorShieldAfter: actor.shield,
+            actorShieldReflectAfter: actor.shieldReflect,
+            targetShieldAfter: target.shield,
+            targetShieldReflectAfter: target.shieldReflect,
+            wasFeint: isFeintStep,
+            summary: `${actor.name} ♨️ 고압 보일러 방벽! (반사실드 ${actor.shield} · 훅 파쇄 시 역폭발 -5!)`,
+          });
         } else {
           actor.guarding = true;
           actor.shield = Math.min(3, actor.shield + 1);
@@ -1481,7 +1556,15 @@ export function resolveExchange(
       if (stats.kind === 'move') {
         actor.lastHitMove = null;
         actor.lastMove = move;
-        if (isPlayer) playerComboHits = 0;
+        if (isPlayer) {
+          playerComboHits = 0;
+          if (activeRealm === 'steampunk' && (move === 'step_in' || move === 'backstep')) {
+            actor.steamVentReady = true;
+          }
+          if (hasRelic(playerRelics, 'relic_volt') && (move === 'step_in' || move === 'backstep')) {
+            actor.relicVoltReady = true;
+          }
+        }
         if (stats.advanceBefore > 0) shiftFighter(actor, target, stats.advanceBefore);
         if (stats.recoilAfter > 0) shiftFighter(actor, target, -stats.recoilAfter);
         if (isPlayer && move === 'backstep' && actor.pos < actorPosBefore) {
@@ -2426,7 +2509,10 @@ export function resolveExchange(
       }
 
       // Case B3: Player Base Accuracy Roll (75~80% Lv0 -> up to 100% via Gym/Setups/Combos/Overdrive/Pierce Scope!)
-      if (isPlayer && !isOverdriveTurn && !ignoresEvasion && !isRelicGoldenBullet) {
+      // Corsair Storm Deck (101~110F) applies -20% wave sway to 3+ tile ranged shots even with Pierce Scope!
+      const stormDeckRangedPenalty =
+        isPlayer && activeRealm === 'corsair' && dist >= 3 && !isOverdriveTurn && !isRelicGoldenBullet ? 0.2 : 0;
+      if (isPlayer && !isOverdriveTurn && (!ignoresEvasion || stormDeckRangedPenalty > 0) && !isRelicGoldenBullet) {
         const acc = getPlayerAttackAccuracy({
           move,
           distAfterAdvance: dist,
@@ -2444,7 +2530,8 @@ export function resolveExchange(
         });
         const repeatPenalty =
           hasMut('mut_jab_read') && (playerAttackMoveCounts[move] ?? 0) >= 2 ? 0.2 : 0;
-        const effectiveAccChance = Math.max(0.3, acc.chance - repeatPenalty);
+        const baseAcc = ignoresEvasion ? 1 : acc.chance;
+        const effectiveAccChance = Math.max(0.3, baseAcc - repeatPenalty - stormDeckRangedPenalty);
         if (effectiveAccChance < 1 && rng() >= effectiveAccChance) {
           const pct = Math.round(effectiveAccChance * 100);
           playerComboHits = 0;
@@ -2965,11 +3052,12 @@ export function resolveExchange(
           bonusTags.push('단조 3연타(+1 · 기술 조합 시 피니셔!)');
         } else if (playerComboHits >= 3) {
           triggeredRealFinisher = true;
-          const hit3Bonus = hasPerk(playerPerks, 'gunboxing_sonata')
-            ? 6
-            : hasPerk(playerPerks, 'rhythm_engine')
-              ? 5
-              : 3;
+          const hit3Bonus =
+            (hasPerk(playerPerks, 'gunboxing_sonata')
+              ? 6
+              : hasPerk(playerPerks, 'rhythm_engine')
+                ? 5
+                : 3) + tl.power_break;
           damage += hit3Bonus;
           pierceGuard = true;
           actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
@@ -2992,6 +3080,20 @@ export function resolveExchange(
             bonusTags.push('🔥 아수라 육완 실드 전파괴·빈틈!');
           }
         }
+      }
+
+      // Steampunk Realm Law (♨️ Steam Vent after footwork) & Relic Volt (⚙️ Steam Core)
+      if (isPlayer && actor.steamVentReady) {
+        actor.steamVentReady = false;
+        damage += 2;
+        actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+        bonusTags.push('♨️ 증기 배기 +2·+1탄!');
+      }
+      if (isPlayer && actor.relicVoltReady) {
+        actor.relicVoltReady = false;
+        damage += 2;
+        actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+        bonusTags.push('⚙️ 증기 코어 +2·+1탄!');
       }
 
       // New Outboxing, Wildcard & Transcendent Fusion Perks!
@@ -3113,9 +3215,10 @@ export function resolveExchange(
         bonusTags.push('퀵 리코셰 +2');
       }
 
-      // Synergy 3: Slip Counter (player OR Old Bolt with copied counter_gloves!)
+      // Synergy 3: Slip Counter (player OR Old Bolt with copied counter_gloves! + Transcendent Power Break!)
       if (actor.counterReady) {
-        const counterBonus = hasPerk(actorPerks, 'counter_gloves') ? 4 : 2;
+        const counterBonus =
+          (hasPerk(actorPerks, 'counter_gloves') ? 4 : 2) + (isPlayer ? tl.power_break : 0);
         damage += counterBonus;
         pierceGuard = true;
         actor.counterReady = false;
@@ -3178,6 +3281,10 @@ export function resolveExchange(
           if (isPlayer && target.spriteId === 'omega_mkx' && target.omegaProtocol === 'aegis') {
             target.omegaOverloadTurns = 2;
             bonusTags.push('🟣 시스템 과부하(2턴 +2뎀)!');
+          }
+          if (isPlayer && (target.spriteId === 'count_volt' || target.spriteId === 'steam_golem')) {
+            damage += 5;
+            bonusTags.push('♨️ 보일러 역폭발 +5!');
           }
           if (isPlayer && target.spriteId === 'reaper') {
             target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 1);
@@ -3269,6 +3376,10 @@ export function resolveExchange(
           if (isPlayer && target.spriteId === 'omega_mkx' && target.omegaProtocol === 'aegis') {
             target.omegaOverloadTurns = 2;
             bonusTags.push('🟣 시스템 과부하(2턴 +2뎀)!');
+          }
+          if (isPlayer && (target.spriteId === 'count_volt' || target.spriteId === 'steam_golem')) {
+            damage += 5;
+            bonusTags.push('♨️ 보일러 역폭발 +5!');
           }
           if (isPlayer && target.spriteId === 'reaper') {
             target.reaperDoom = Math.min(3, (target.reaperDoom ?? 3) + 1);
@@ -3381,11 +3492,19 @@ export function resolveExchange(
         }
       }
 
-      // Knockback & Corner Wall Slam (Ares Burning Corners add +2 flame burn!)
+      // Corsair Storm Deck (101~110F): 3+ tile ranged attacks lose knockback (prevents static sniper corner-pinning!)
+      if (isPlayer && activeRealm === 'corsair' && dist >= 3 && knockback > 0) {
+        knockback = 0;
+        bonusTags.push('🌊 파도 넉백 무효');
+      }
+
+      // Knockback & Corner Wall Slam (Ares Burning Corners add +2 flame burn! Power Break Lv3/5 adds +1/+2!)
       const isAresArena = actor.spriteId === 'ares' || target.spriteId === 'ares';
+      const powerBreakWall = isPlayer ? (tl.power_break >= 5 ? 2 : tl.power_break >= 3 ? 1 : 0) : 0;
       const wallSlamBonus =
         stats.wallSlamBonus +
         (isPlayer && move === 'upper' && effectiveGym.upper >= 3 ? 1 : 0) +
+        powerBreakWall +
         (isAresArena ? 2 : 0) +
         bodyHeadExtraWall;
       let wallSlammed = false;
@@ -3456,6 +3575,7 @@ export function resolveExchange(
         if (isLongRangeCross) critProb += 0.12;
         if (hasPerk(playerPerks, 'double_nothing')) critProb += 0.12;
         if (hasRelic(playerRelics, 'relic_creator')) critProb += 0.1;
+        if (tl.lucky_gunslinger > 0) critProb += tl.lucky_gunslinger * 0.02;
         critProb = Math.min(0.85, critProb);
         // Keep the historical window [0.43 - critProb, 0.43) so deterministic seeded tests remain stable!
         const luckyMin = Math.max(0, 0.43 - critProb);
@@ -3531,7 +3651,8 @@ export function resolveExchange(
         target.hp - damage <= 0
       ) {
         const gutsRoll = rng();
-        if (gutsRoll >= 0.25 && gutsRoll < 0.45) {
+        const gutsUpper = 0.45 + tl.lucky_gunslinger * 0.05;
+        if (gutsRoll >= 0.25 && gutsRoll < gutsUpper) {
           target.luckyGutsUsed = true;
           damage = target.hp - 1;
           isLuckyEvent = true;
@@ -4369,6 +4490,93 @@ export function resolveExchange(
     }
   }
 
+  // End-of-turn Realm Laws (101F+ Abyss Staircase!)
+  // 1) Corsair Storm Deck (101~110F): Alternating wave drift shifts both fighters 1 tile left or right!
+  if (!winner && activeRealm === 'corsair') {
+    const waveDir: 1 | -1 = player.corsairWaveDir ?? 1;
+    player.corsairWaveDir = waveDir === 1 ? -1 : 1;
+    const pBefore = player.pos;
+    const eBefore = enemy.pos;
+    if (waveDir === 1) {
+      // Shift right: move enemy (right side) first, then player
+      shiftFighter(enemy, player, -1);
+      shiftFighter(player, enemy, 1);
+    } else {
+      // Shift left: move player (left side) first, then enemy
+      shiftFighter(player, enemy, -1);
+      shiftFighter(enemy, player, 1);
+    }
+    if (player.pos !== pBefore || enemy.pos !== eBefore) {
+      events.push({
+        beatIndex: 2,
+        actor: 'enemy',
+        target: 'player',
+        move: 'cannon_blast',
+        type: 'move_step',
+        damage: 0,
+        bonusTags: [waveDir === 1 ? '🌊 폭풍 파도 (우측 1칸 표류)' : '🌊 폭풍 파도 (좌측 1칸 표류)'],
+        actorPosBefore: eBefore,
+        actorPosAfter: enemy.pos,
+        targetPosBefore: pBefore,
+        targetPosAfter: player.pos,
+        actorHpAfter: enemy.hp,
+        targetHpAfter: player.hp,
+        actorAmmoAfter: enemy.ammo,
+        targetAmmoAfter: player.ammo,
+        summary: `🌊 폭풍 갑판 파도! 양쪽 ${waveDir === 1 ? '우측' : '좌측'}으로 1칸 표류!`,
+      });
+    }
+  }
+  // 2) Steampunk Overpressure Boiler (111~120F): All-3-attack spam triggers boiler explosion (-6 HP & -2 ammo)!
+  if (
+    !winner &&
+    activeRealm === 'steampunk' &&
+    playerPlan.length === 3 &&
+    playerPlan.every((m) => MOVES[m].kind === 'attack')
+  ) {
+    player.hp = Math.max(0, player.hp - 6);
+    player.ammo = Math.max(0, player.ammo - 2);
+    events.push({
+      beatIndex: 2,
+      actor: 'enemy',
+      target: 'player',
+      move: 'steam_cannon',
+      type: 'attack_hit',
+      damage: 6,
+      bonusTags: ['♨️ 보일러 과압 폭발! (-6 HP · 탄 -2)', '풋워크 혼합 필수!'],
+      actorPosBefore: enemy.pos,
+      actorPosAfter: enemy.pos,
+      targetPosBefore: player.pos,
+      targetPosAfter: player.pos,
+      actorHpAfter: enemy.hp,
+      targetHpAfter: player.hp,
+      actorAmmoAfter: enemy.ammo,
+      targetAmmoAfter: player.ammo,
+      summary: `♨️ 과압 보일러 폭발! 3연속 공격 과부하로 ${player.name} -6 HP & 탄창 -2!`,
+    });
+    if (player.hp <= 0) {
+      winner = 'enemy';
+      events.push({
+        beatIndex: 2,
+        actor: 'enemy',
+        target: 'player',
+        move: 'steam_cannon',
+        type: 'ko',
+        damage: 0,
+        bonusTags: ['과압 폭발 K.O.!'],
+        actorPosBefore: enemy.pos,
+        actorPosAfter: enemy.pos,
+        targetPosBefore: player.pos,
+        targetPosAfter: player.pos,
+        actorHpAfter: enemy.hp,
+        targetHpAfter: 0,
+        actorAmmoAfter: enemy.ammo,
+        targetAmmoAfter: player.ammo,
+        summary: `${player.name} 보일러 과압 폭발 K.O.! ${enemy.name} 승리!`,
+      });
+    }
+  }
+
   // End-of-turn: R60 Leviathan Deep-Sea Current (pushes player left 1 tile) & mut_wind (pushes both back 1 tile) & mut_sudden!
   if (!winner && enemy.spriteId === 'leviathan') {
     const prevPos = player.pos;
@@ -4618,6 +4826,7 @@ export function detectPlannedCombos(
   perks: PerkId[] = [],
   enemyShield = 0,
   initialDist?: number,
+  realmId?: RealmId | null,
 ): string[] {
   const tags: string[] = [];
   let shieldStillUp = enemyShield > 0;
@@ -4730,11 +4939,22 @@ export function detectPlannedCombos(
     MOVES[plan[1]].kind === 'attack' &&
     MOVES[plan[2]].kind === 'attack'
   ) {
-    if (new Set(plan).size >= 2) {
+    if (realmId === 'steampunk') {
+      tags.push('♨️ 경고! 3공격 과압 폭발(-6·탄-2) · 풋워크 섞기!');
+    } else if (new Set(plan).size >= 2) {
       tags.push('🔥 3-HIT 피니셔 (+3·관통·+1탄)');
     } else {
       tags.push('⚠️ 동일 3연타 (피니셔 제외 · 기술 섞기!)');
     }
+  } else if (
+    realmId === 'steampunk' &&
+    plan.some((m) => m === 'step_in' || m === 'backstep' || m === 'slip') &&
+    plan.some((m) => MOVES[m].kind === 'attack')
+  ) {
+    tags.push('♨️ 증기 배기 준비 (+2뎀·+1탄!)');
+  }
+  if (realmId === 'corsair' && plan.includes('cross')) {
+    tags.push('🌊 폭풍 갑판: 3칸↑ 명중 -20% · 넉백 0');
   }
   return tags;
 }

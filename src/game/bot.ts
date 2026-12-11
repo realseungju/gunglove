@@ -23,7 +23,16 @@ import {
   pickRandomPerks,
 } from './perks';
 import { getTowerFloorConfig } from './tower';
-import type { FighterState, GymLevels, LeagueId, MoveId, PerkId, PlannedBeat, RelicId } from './types';
+import type {
+  FighterState,
+  GymLevels,
+  LeagueId,
+  MoveId,
+  PerkId,
+  PlannedBeat,
+  RelicId,
+  TranscendentGymLevels,
+} from './types';
 
 export type BotStrategy = 'cross_slip_cheese' | 'jab_combo' | 'infighter' | 'smart_reader';
 
@@ -233,7 +242,9 @@ function chooseBotPlan(
       eMove === 'heavy_plating' ||
       eMove === 'plasma_wall' ||
       eMove === 'ares_aegis' ||
-      eMove === 'chrono_freeze'
+      eMove === 'chrono_freeze' ||
+      eMove === 'boiler_guard' ||
+      eMove === 'rum_rage'
     ) {
       // Break shields with Hook!
       prefs = simDist <= 2 ? ['hook', 'step_in', 'upper'] : ['step_in', 'jab', 'cross'];
@@ -385,6 +396,22 @@ function chooseBotPlan(
       prefs = [...attacks, 'step_in'];
     }
 
+    const isSteampunkEnemy = enemy.spriteId === 'count_volt' || enemy.spriteId === 'steam_golem';
+    if (
+      isSteampunkEnemy &&
+      b === 2 &&
+      plan.length === 2 &&
+      MOVES[plan[0]].kind === 'attack' &&
+      MOVES[plan[1]].kind === 'attack'
+    ) {
+      // Respect Steampunk Overpressure Boiler law: mix 1 footwork/slip beat instead of 3-attack spam!
+      prefs = eMove && MOVES[eMove].kind === 'attack' && !MOVES[eMove].unslippable
+        ? ['slip', 'step_in', 'backstep']
+        : simDist >= 3
+          ? ['step_in', 'backstep']
+          : ['backstep', 'step_in'];
+    }
+
     let picked: MoveId = 'step_in';
     for (const m of prefs) {
       if (m === hacked) continue;
@@ -421,7 +448,9 @@ function chooseBotPlan(
       eMove === 'heavy_plating' ||
       eMove === 'plasma_wall' ||
       eMove === 'ares_aegis' ||
-      eMove === 'chrono_freeze'
+      eMove === 'chrono_freeze' ||
+      eMove === 'boiler_guard' ||
+      eMove === 'rum_rage'
     ) {
       if (picked !== 'hook') simEnemyShield = Math.min(3, simEnemyShield + 1);
     }
@@ -594,8 +623,9 @@ export function simulateTowerBosses(
   perks: PerkId[] = ['double_mark', 'vamp_rounds', 'chrono_mag', 'pierce_scope', 'last_chamber'],
   relics: RelicId[] = ['relic_king'],
   playerMaxHp: number | null = null,
+  floors: number[] = [40, 50, 60, 70, 80, 90, 100],
+  transcendentLevels?: TranscendentGymLevels,
 ): TowerBossReport[] {
-  const floors = [40, 50, 60, 70, 80, 90, 100];
   return floors.map((floor) => {
     const cfg = getTowerFloorConfig(floor);
     const arch = cfg.archetype;
@@ -611,7 +641,7 @@ export function simulateTowerBosses(
         hp: effectiveMaxHp,
       };
       let enemy = createEnemy(arch);
-      applyRoundStartEffects(player, enemy, cfg.mutators, relics);
+      applyRoundStartEffects(player, enemy, cfg.mutators, relics, transcendentLevels);
       const scout = createEnemyScoutState(4);
       let winner: 'player' | 'enemy' | null = null;
       for (let t = 1; t <= 35 && !winner; t++) {
@@ -631,6 +661,7 @@ export function simulateTowerBosses(
           relics,
           cfg.mutators,
           floor,
+          transcendentLevels,
         );
         recordPlayerTurnForScout(scout, pPlan);
         player = res.player;

@@ -20,7 +20,7 @@ import {
   projectAmmoTimeline,
   resolveExchange,
 } from './engine';
-import { getTowerAttackBonus, getTowerFloorConfig, TOWER_BOSSES } from './tower';
+import { getRealmForFloor, getTowerAttackBonus, getTowerFloorConfig, MAX_PLAYABLE_TOWER_FLOOR, TOWER_BOSSES } from './tower';
 import {
   buildRoundHighlightReel,
   buildTournamentBestReel,
@@ -41,13 +41,19 @@ import {
   calcTuneMaxHpGain,
   CORNER_TUNE_FLAT_HEAL,
   createDefaultGymMeta,
+  createZeroTranscendentLevels,
   getCheckpointStarterMaxHp,
   getCheckpointStarterPerkCount,
   getEffectiveGymLevels,
+  getEffectiveMaxActiveRelics,
   getPlayerAttackAccuracy,
+  isTranscendentGymUnlocked,
   MAX_ACTIVE_RELICS,
   purchaseGymUpgrade,
+  purchaseTranscendentUpgrade,
+  recordTowerProgress,
   resetGymUpgrades,
+  resetTranscendentUpgrades,
   resolveActiveRelics,
   SKIP_PERK_HEAL_RATIO,
 } from './meta';
@@ -1780,7 +1786,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(farUpper?.type).toBe('attack_hit');
   });
 
-  it('100-Floor Ascension Tower invariant audit (31F~100F, all 14 Mutators, 0 crashes/NaN/OOB)', () => {
+  it('120-Floor Ascension & Abyss Tower invariant audit (31F~120F, all Mutators & Realms, 0 crashes/NaN/OOB)', () => {
     let seed = 1337;
     const rng = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -1788,7 +1794,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     };
     const pool = ['jab', 'cross', 'upper', 'hook', 'step_in', 'backstep', 'slip'] as const;
 
-    for (let floor = 31; floor <= 100; floor++) {
+    for (let floor = 31; floor <= MAX_PLAYABLE_TOWER_FLOOR; floor++) {
       const cfg = getTowerFloorConfig(floor);
       expect(cfg.floor).toBe(floor);
       let player = createPlayer(['double_mark', 'vamp_rounds', 'chrono_mag']);
@@ -2124,5 +2130,120 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     const farCross = resFalloff.events.find((e) => e.actor === 'player' && e.move === 'cross');
     expect(farCross?.bonusTags).toContain('💨 끝사거리 감쇠(70%)');
+  });
+
+  it('Abyss Staircase Phase 1 (101F~120F): Corsair Storm Deck, Steampunk Overpressure Boiler, Relic Volt & Transcendent Gym', () => {
+    // 1. Floor configs & realms for 101F~120F
+    expect(MAX_PLAYABLE_TOWER_FLOOR).toBe(120);
+    const f101 = getTowerFloorConfig(101);
+    const f110 = getTowerFloorConfig(110);
+    const f111 = getTowerFloorConfig(111);
+    const f120 = getTowerFloorConfig(120);
+    expect(f101.realm?.id).toBe('corsair');
+    expect(f110.archetype.id).toBe('blackbeard');
+    expect(f111.realm?.id).toBe('steampunk');
+    expect(f120.archetype.id).toBe('count_volt');
+    expect(getRealmForFloor(105)?.id).toBe('corsair');
+    expect(getRealmForFloor(115)?.id).toBe('steampunk');
+    expect(getTowerAttackBonus(110)).toBe(6);
+    expect(getTowerAttackBonus(120)).toBe(7);
+
+    // 2. Corsair Storm Deck (101~110F): 3+ tile attacks lose knockback & suffer -20% wave sway + alternating wave drift!
+    const pC = createPlayer(['pierce_scope']);
+    pC.pos = 1;
+    const eC = createEnemy(f101.archetype);
+    eC.pos = 5; // dist 4 -> Pierce Scope normally 100%, Storm Deck drops to 80% -> rng 0.85 misses!
+    const resStormMiss = resolveExchange(
+      pC,
+      eC,
+      ['cross', 'backstep', 'backstep'],
+      ['guard', 'guard', 'guard'],
+      ['pierce_scope'],
+      undefined,
+      () => 0.85,
+      undefined,
+      [],
+      [],
+      105,
+    );
+    const stormCross = resStormMiss.events.find((e) => e.beatIndex === 0 && e.actor === 'player');
+    expect(stormCross?.type).toBe('attack_whiff');
+    expect(resStormMiss.events.some((e) => e.bonusTags.some((t) => t.includes('폭풍 파도')))).toBe(true);
+
+    // 3. Steampunk Overpressure Boiler (111~120F): 3 attacks in a turn triggers -6 HP & -2 ammo; mixing footwork triggers +2 dmg & +1 ammo!
+    const pS1 = createPlayer();
+    pS1.hp = 60;
+    pS1.maxHp = 60;
+    pS1.ammo = 4;
+    pS1.pos = 3;
+    const eS1 = createEnemy(f120.archetype);
+    eS1.pos = 4;
+    const resOverpressure = resolveExchange(
+      pS1,
+      eS1,
+      ['jab', 'hook', 'upper'],
+      ['guard', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+      undefined,
+      [],
+      [],
+      115,
+    );
+    expect(resOverpressure.events.some((e) => e.bonusTags.some((t) => t.includes('과압 폭발')))).toBe(true);
+    expect(resOverpressure.player.hp).toBeLessThanOrEqual(54);
+
+    // Mixing step_in triggers Steam Vent (+2 dmg & +1 ammo) AND Relic Volt (+2 dmg & +1 ammo) + Hook shatters Boiler Guard (+5)!
+    const pS2 = createPlayer();
+    pS2.pos = 2;
+    const eS2 = createEnemy(f120.archetype);
+    eS2.pos = 4;
+    const resVent = resolveExchange(
+      pS2,
+      eS2,
+      ['step_in', 'hook', 'backstep'],
+      ['boiler_guard', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.05,
+      undefined,
+      ['relic_volt'],
+      [],
+      120,
+    );
+    const ventHook = resVent.events.find((e) => e.actor === 'player' && e.move === 'hook');
+    expect(ventHook?.bonusTags).toContain('♨️ 증기 배기 +2·+1탄!');
+    expect(ventHook?.bonusTags).toContain('⚙️ 증기 코어 +2·+1탄!');
+    expect(ventHook?.bonusTags).toContain('♨️ 보일러 역폭발 +5!');
+    expect(resVent.events.some((e) => e.bonusTags.some((t) => t.includes('과압 폭발')))).toBe(false);
+    expect(detectPlannedCombos(['jab', 'hook', 'upper'], undefined, [], 0, 1, 'steampunk').some((t) => t.includes('과압 폭발'))).toBe(true);
+
+    // 4. Transcendent Gym unlock at 100F clear, upgrades, OD Core, Power Break, and Reset!
+    let meta = createDefaultGymMeta();
+    expect(isTranscendentGymUnlocked(meta)).toBe(false);
+    const prog100 = recordTowerProgress(meta, 100, 'relic_creator');
+    meta = prog100.nextMeta;
+    expect(isTranscendentGymUnlocked(meta)).toBe(true);
+    meta.points = 30;
+    meta = purchaseTranscendentUpgrade(meta, 'iron_heart');
+    meta = purchaseTranscendentUpgrade(meta, 'od_core');
+    meta = purchaseTranscendentUpgrade(meta, 'power_break');
+    expect(meta.transcendentUpgrades?.iron_heart).toBe(1);
+    expect(meta.points).toBe(24);
+    // Relic resonance requires 150F!
+    const triedResonance = purchaseTranscendentUpgrade(meta, 'relic_resonance');
+    expect(triedResonance.transcendentUpgrades?.relic_resonance).toBe(0);
+    expect(getEffectiveMaxActiveRelics(meta)).toBe(3);
+
+    const pOd = createPlayer();
+    const eOd = createEnemy(f110.archetype);
+    const tl = { ...createZeroTranscendentLevels(), od_core: 3, power_break: 4 };
+    applyRoundStartEffects(pOd, eOd, [], [], tl);
+    expect(pOd.overdrive).toBe(30);
+
+    const refunded = resetTranscendentUpgrades(meta);
+    expect(refunded.points).toBe(30);
+    expect(refunded.transcendentUpgrades?.iron_heart).toBe(0);
   });
 });

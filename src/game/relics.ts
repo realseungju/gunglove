@@ -82,6 +82,15 @@ export const RELICS: Record<RelicId, RelicDef> = {
     accent: '#c084fc',
     desc: '매 라운드 시작 시 오버드라이브 50% 충전 & 럭키 크리티컬 확률 +10%!',
   },
+  relic_volt: {
+    id: 'relic_volt',
+    leagueId: 'mythic',
+    bossName: '증기 황제 볼트 백작 (120F)',
+    name: '증기 코어',
+    icon: '⚙️',
+    accent: '#f59e0b',
+    desc: '스텝인·백스텝·위빙 직후 다음 공격 피해 +2 & 탄창 +1 즉시 회수!',
+  },
 };
 
 export const RELIC_ORDER: RelicId[] = [
@@ -94,6 +103,7 @@ export const RELIC_ORDER: RelicId[] = [
   'relic_emperor',
   'relic_asura',
   'relic_creator',
+  'relic_volt',
 ];
 
 export function getRelicForLeague(leagueId: LeagueId): RelicId {

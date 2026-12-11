@@ -32,10 +32,12 @@ import {
 } from './game/highlights';
 import {
   ALL_GYM_SKILLS,
+  ALL_TRANSCENDENT_SKILLS,
   awardLeagueClearPoints,
   calcScaledHeal,
   calcTuneMaxHpGain,
   canUpgradeSkill,
+  canUpgradeTranscendentSkill,
   clearActiveRun,
   clearGymMeta,
   CORNER_TUNE_FLAT_HEAL,
@@ -43,23 +45,30 @@ import {
   getCheckpointStarterMaxHp,
   getCheckpointStarterPerkCount,
   getEffectiveGymLevels,
+  getEffectiveMaxActiveRelics,
+  getEffectiveTranscendentLevels,
   getPlayerAttackAccuracy,
   getTotalSpentPoints,
+  getTotalSpentTranscendentPoints,
+  getTranscendentUpgradeCost,
   getUpgradeCost,
   GYM_MAX_LEVEL,
   GYM_SKILL_DEFS,
+  isTranscendentGymUnlocked,
   loadActiveRun,
   loadGymMeta,
-  MAX_ACTIVE_RELICS,
   purchaseGymUpgrade,
+  purchaseTranscendentUpgrade,
   recordBossEncounter,
   recordTowerProgress,
   resetGymUpgrades,
+  resetTranscendentUpgrades,
   resolveActiveRelics,
   saveActiveRun,
   saveGymMeta,
   SKIP_PERK_HEAL_RATIO,
   TOWER_CHECKPOINTS,
+  TRANSCENDENT_GYM_DEFS,
 } from './game/meta';
 import {
   getEffectiveMoveStats,
@@ -80,7 +89,14 @@ import {
   replacePerkAt,
 } from './game/perks';
 import { getRelicForLeague, RELIC_ORDER, RELICS } from './game/relics';
-import { getTowerAttackBonus, getTowerBossRelic, getTowerFloorConfig, MUTATORS } from './game/tower';
+import {
+  getRealmForFloor,
+  getTowerAttackBonus,
+  getTowerBossRelic,
+  getTowerFloorConfig,
+  MAX_PLAYABLE_TOWER_FLOOR,
+  MUTATORS,
+} from './game/tower';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -95,6 +111,7 @@ import type {
   PlannedBeat,
   RelicId,
   Side,
+  TranscendentGymSkillId,
 } from './game/types';
 import { RingCanvas } from './render/ringCanvas';
 import { moveIconSvg } from './render/sprites';
@@ -134,7 +151,9 @@ interface GameSession {
   inspectedPerk: PerkId | null;
   inspectedRelic: RelicId | null;
   inspectedMutator: MutatorId | null;
+  inspectedRealm: boolean;
   gymPopupRelic: RelicId | null;
+  gymTab: 'basic' | 'transcendent';
   starterDraftRemaining: number;
   helpTab: 'basic' | 'combo' | 'tower';
   confirmWipeSave: boolean;
@@ -161,6 +180,7 @@ interface GameSession {
   lastClearReward: { earned: number; isFirstClear: boolean; unlockedRelic: RelicId | null } | null;
   reviveUsedThisRun: boolean;
   perkRerolledThisRound: boolean;
+  freeRerollsUsed: number;
   completedRuns: number;
   stats: {
     turns: number;
@@ -293,6 +313,14 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return '90F 프로메테우스 · 공격마다 태양열(+1뎀·4스택 화상)! 백스텝/위빙 냉각 시 +3 태양 폭발탄 장전!';
     case 'alpha_omega':
       return '100F 알파 & 오메가 · P1 사거리 반전(원거리↔근접) → P2 6챔피언 소환 → P3 10 vs 10 순수 건복싱!!';
+    case 'corsair_gunner':
+      return '101~109F 🏴‍☠️ 폭풍 갑판 · 3칸↑ 원거리 명중-20%·넉백0 + 매 턴 파도 표류! 중근접 돌진!';
+    case 'blackbeard':
+      return '110F 🏴‍☠️ 해적왕 블랙비어드 · 폭풍 갑판(원거리-20%/표류) · 럼주 실드는 훅 파쇄, 대포는 위빙 카운터!';
+    case 'steam_golem':
+      return '111~119F ⚙️ 과압 보일러 · 3공격 연타 시 과압 폭발(-6·탄-2)! 풋워크 섞으면 증기 배기(+2·+1탄)!';
+    case 'count_volt':
+      return '120F ⚙️ 증기 황제 볼트 백작 · 3공격 금지(과압-6) · 풋워크 증기 배기 + 보일러 반사방벽 훅 파쇄(-5)!';
   }
 }
 
@@ -370,7 +398,11 @@ class GungloveApp {
         ? towerCfg.archetype
         : LEAGUES[snap.leagueId]?.enemies[snap.roundIndex];
       if (!arch) return null;
-      const relics = resolveActiveRelics(this.meta.equippedRelic, snap.runAbsorbedRelics ?? []);
+      const relics = resolveActiveRelics(
+        this.meta.equippedRelic,
+        snap.runAbsorbedRelics ?? [],
+        getEffectiveMaxActiveRelics(this.meta),
+      );
       const scout: EnemyScoutState = {
         seenMoves: new Set(snap.enemySeenMoves ?? []),
         bonusReveals: snap.enemyBonusReveals ?? 0,
@@ -400,7 +432,9 @@ class GungloveApp {
         inspectedPerk: null,
         inspectedRelic: null,
         inspectedMutator: null,
+        inspectedRealm: false,
         gymPopupRelic: null,
+        gymTab: 'basic',
         starterDraftRemaining: 0,
         helpTab: 'basic',
         confirmWipeSave: false,
@@ -427,6 +461,7 @@ class GungloveApp {
         lastClearReward: null,
         reviveUsedThisRun: Boolean(snap.reviveUsedThisRun),
         perkRerolledThisRound: false,
+        freeRerollsUsed: 0,
         completedRuns: 0,
         stats: snap.stats ?? { turns: 0, whiffsInduced: 0, countersLanded: 0 },
       };
@@ -556,13 +591,22 @@ class GungloveApp {
   private createFreshRun(completedRuns: number, leagueId: LeagueId = 'arena'): GameSession {
     const perks: PerkId[] = [];
     const runAbsorbedRelics: RelicId[] = [];
-    const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
+    const tl = getEffectiveTranscendentLevels(this.meta);
+    const relics = resolveActiveRelics(
+      this.meta.equippedRelic,
+      runAbsorbedRelics,
+      getEffectiveMaxActiveRelics(this.meta),
+    );
     const player = createPlayer(perks);
+    if (tl.iron_heart > 0) {
+      player.maxHp += tl.iron_heart * 4;
+      player.hp = player.maxHp;
+    }
     const enemyArch = LEAGUES[leagueId].enemies[0];
     this.meta = recordBossEncounter(this.meta, enemyArch.id);
     saveGymMeta(this.meta);
     const enemy = createEnemy(enemyArch);
-    applyRoundStartEffects(player, enemy, [], relics);
+    applyRoundStartEffects(player, enemy, [], relics, tl);
     const enemyScout = createEnemyScoutState(this.meta.bossEncounters?.[enemyArch.id] ?? 1);
     const enemyPlan = planEnemyBeats(enemyArch, enemy, player, 1, Math.random, enemyScout);
 
@@ -587,7 +631,9 @@ class GungloveApp {
       inspectedPerk: null,
       inspectedRelic: null,
       inspectedMutator: null,
+      inspectedRealm: false,
       gymPopupRelic: null,
+      gymTab: 'basic',
       starterDraftRemaining: 0,
       helpTab: 'basic',
       confirmWipeSave: false,
@@ -614,6 +660,7 @@ class GungloveApp {
       lastClearReward: null,
       reviveUsedThisRun: false,
       perkRerolledThisRound: false,
+      freeRerollsUsed: 0,
       completedRuns,
       stats: { turns: 0, whiffsInduced: 0, countersLanded: 0 },
     };
@@ -986,6 +1033,7 @@ class GungloveApp {
       this.state.relics,
       this.state.activeMutators,
       this.state.towerFloor,
+      getEffectiveTranscendentLevels(this.meta),
     );
 
     // Build exact 6-slot playback order (2 actions per beat, ordered by actual turn execution!)
@@ -1401,10 +1449,15 @@ class GungloveApp {
         const earnedPt = towerProg.earnedPt;
         saveGymMeta(this.meta);
         if (bossRelic && !this.state.runAbsorbedRelics.includes(bossRelic)) {
+          const maxRelicCap = getEffectiveMaxActiveRelics(this.meta);
           const prevActiveCount = this.state.relics.length;
           this.state.runAbsorbedRelics.push(bossRelic);
-          this.state.relics = resolveActiveRelics(this.meta.equippedRelic, this.state.runAbsorbedRelics);
-          if (prevActiveCount >= MAX_ACTIVE_RELICS) {
+          this.state.relics = resolveActiveRelics(
+            this.meta.equippedRelic,
+            this.state.runAbsorbedRelics,
+            maxRelicCap,
+          );
+          if (prevActiveCount >= maxRelicCap) {
             const overflowHeal = calcScaledHeal(this.state.player.maxHp, 0.25, 6);
             this.state.player.hp = Math.min(this.state.player.maxHp, this.state.player.hp + overflowHeal);
             this.meta = {
@@ -1413,15 +1466,18 @@ class GungloveApp {
               totalEarned: this.meta.totalEarned + 1,
             };
             saveGymMeta(this.meta);
-            this.showToast(`✨ 유물 3슬롯 공명 교체! 초과 보너스 HP +${overflowHeal} · 🏆 +1 PT!`);
+            this.showToast(`✨ 유물 ${maxRelicCap}슬롯 공명 교체! 초과 보너스 HP +${overflowHeal} · 🏆 +1 PT!`);
           }
         }
-        if (clearedFloor >= 100) {
+        if (clearedFloor === 100 || clearedFloor >= MAX_PLAYABLE_TOWER_FLOOR) {
           clearActiveRun();
           this.state.completedRuns += 1;
           this.state.lastClearReward = { earned: earnedPt, isFirstClear: true, unlockedRelic: bossRelic };
           this.state.mode = 'victory';
-          this.state.logLine = `👑 초월의 탑 100층 완전 정복!! 🏆 +${earnedPt} PT · 🌌 창조주의 건글러브 획득!!`;
+          this.state.logLine =
+            clearedFloor === 100
+              ? `👑 초월의 탑 100층 완전 정복!! 🏆 +${earnedPt} PT · 초월 체육관 & 101F 🏴‍☠️ 심연의 해적선 해금!!`
+              : `⚙️ ${clearedFloor}F 수문장 격파!! 🏆 +${earnedPt} PT${bossRelic ? ` · ${RELICS[bossRelic].icon} ${RELICS[bossRelic].name} 획득!!` : ''}`;
           bgm.duck(0.18, 1.6);
           sfx.playVictoryFanfare();
           await adService.maybeShowInterstitial(this.state.completedRuns);
@@ -1431,14 +1487,16 @@ class GungloveApp {
           this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
           this.state.cornerChoice = 'heal';
           this.state.perkRerolledThisRound = false;
+          this.state.freeRerollsUsed = 0;
           this.state.logLine = `⛩️ ${clearedFloor}F 비밀의 제단 발견! 피의 거래로 신화 결합 재료를 노려보세요!`;
         } else {
           this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
           this.state.cornerChoice = 'heal';
           this.state.perkRerolledThisRound = false;
+          this.state.freeRerollsUsed = 0;
           const bossMsg =
             earnedPt > 0
-              ? `👑 ${clearedFloor}F 초월 보스 격파!! 🏆 +${earnedPt} PT${bossRelic ? ` · ${RELICS[bossRelic].icon} ${RELICS[bossRelic].name} 해금!` : ''}`
+              ? `👑 ${clearedFloor}F 수문장 보스 격파!! 🏆 +${earnedPt} PT${bossRelic ? ` · ${RELICS[bossRelic].icon} ${RELICS[bossRelic].name} 해금!` : ''}`
               : null;
           this.state.luckyJackpotText = bossMsg;
           this.state.mode = 'perk';
@@ -1522,7 +1580,7 @@ class GungloveApp {
     let arch: EnemyArchetype;
     let nextMutators: MutatorId[] = [];
     if (this.state.towerFloor !== null) {
-      this.state.towerFloor = Math.min(100, this.state.towerFloor + 1);
+      this.state.towerFloor = Math.min(MAX_PLAYABLE_TOWER_FLOOR, this.state.towerFloor + 1);
       const cfg = getTowerFloorConfig(this.state.towerFloor);
       arch = cfg.archetype;
       nextMutators = cfg.mutators;
@@ -1534,6 +1592,7 @@ class GungloveApp {
       this.state.activeMutators = [];
     }
 
+    const tl = getEffectiveTranscendentLevels(this.meta);
     const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
     const restoredBaseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
     const tuneGain = calcTuneMaxHpGain(restoredBaseMaxHp);
@@ -1542,10 +1601,11 @@ class GungloveApp {
       ? calcScaledHeal(nextMaxHp, 0.15, 4)
       : 0;
     this.state.luckyJackpotText = null;
+    const cornerHealRatio = 0.35 + tl.iron_heart * 0.03;
     const cornerHeal =
       this.state.cornerChoice === 'tune'
         ? CORNER_TUNE_FLAT_HEAL
-        : calcScaledHeal(nextMaxHp, 0.35, 8);
+        : calcScaledHeal(nextMaxHp, cornerHealRatio, 8);
     const healAmount = cornerHeal + extraSkipHeal + luckyBonusHeal;
 
     this.state.player = {
@@ -1558,7 +1618,7 @@ class GungloveApp {
       reaperMaxHpEroded: 0,
     };
     this.state.enemy = createEnemy(arch);
-    applyRoundStartEffects(this.state.player, this.state.enemy, nextMutators, this.state.relics);
+    applyRoundStartEffects(this.state.player, this.state.enemy, nextMutators, this.state.relics, tl);
     this.meta = recordBossEncounter(this.meta, arch.id);
     saveGymMeta(this.meta);
     this.state.enemyScout = createEnemyScoutState(this.meta.bossEncounters?.[arch.id] ?? 1);
@@ -1643,7 +1703,20 @@ class GungloveApp {
     this.renderUI();
   }
 
+  private getFreeRerollQuota(): number {
+    const lv = getEffectiveTranscendentLevels(this.meta).lucky_gunslinger;
+    return lv >= 5 ? 2 : lv >= 3 ? 1 : 0;
+  }
+
   private async handleRerollPerks(): Promise<void> {
+    const freeQuota = this.getFreeRerollQuota();
+    if (this.state.freeRerollsUsed < freeQuota) {
+      sfx.playClick();
+      this.state.freeRerollsUsed += 1;
+      this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
+      this.renderUI();
+      return;
+    }
     if (this.state.perkRerolledThisRound) return;
     const ok = await adService.showRewarded('perk_reroll');
     if (!ok) return;
@@ -1696,15 +1769,16 @@ class GungloveApp {
       const runAbsorbedRelics = wasNewRelic
         ? [...this.state.runAbsorbedRelics, clearedRelic]
         : [...this.state.runAbsorbedRelics];
-      const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
-      if (wasNewRelic && prevActiveCount >= MAX_ACTIVE_RELICS) {
+      const maxRelicCap = getEffectiveMaxActiveRelics(this.meta);
+      const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics, maxRelicCap);
+      if (wasNewRelic && prevActiveCount >= maxRelicCap) {
         this.meta = {
           ...this.meta,
           points: this.meta.points + 1,
           totalEarned: this.meta.totalEarned + 1,
         };
         saveGymMeta(this.meta);
-        this.showToast(`✨ 유물 3슬롯 공명 교체! 초과 보너스 🏆 +1 PT!`);
+        this.showToast(`✨ 유물 ${maxRelicCap}슬롯 공명 교체! 초과 보너스 🏆 +1 PT!`);
       }
       const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
       const restoredMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
@@ -1767,13 +1841,20 @@ class GungloveApp {
     this.replayToken++;
     this.ringCanvas?.setReplayBadge(null);
 
-    const floor = Math.max(31, Math.min(100, startFloor));
+    const floor = Math.max(31, Math.min(MAX_PLAYABLE_TOWER_FLOOR, startFloor));
     const cfg = getTowerFloorConfig(floor);
+    const tl = getEffectiveTranscendentLevels(this.meta);
     const perks: PerkId[] = carryOverPerks ? [...this.state.perks] : [];
     const runAbsorbedRelics: RelicId[] = carryOverPerks ? [...this.state.runAbsorbedRelics] : [];
-    const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
+    const relics = resolveActiveRelics(
+      this.meta.equippedRelic,
+      runAbsorbedRelics,
+      getEffectiveMaxActiveRelics(this.meta),
+    );
     const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
-    const baseMaxHp = carryOverPerks ? this.state.player.maxHp : getCheckpointStarterMaxHp(floor);
+    const baseMaxHp = carryOverPerks
+      ? this.state.player.maxHp
+      : getCheckpointStarterMaxHp(floor) + tl.iron_heart * 4;
     const player: FighterState = {
       ...createPlayer(perks),
       maxHp: baseMaxHp,
@@ -1782,7 +1863,7 @@ class GungloveApp {
       ammo: nextMaxAmmo,
     };
     const enemy = createEnemy(cfg.archetype);
-    applyRoundStartEffects(player, enemy, cfg.mutators, relics);
+    applyRoundStartEffects(player, enemy, cfg.mutators, relics, tl);
     this.meta = recordBossEncounter(this.meta, cfg.archetype.id);
     saveGymMeta(this.meta);
     const enemyScout = createEnemyScoutState(this.meta.bossEncounters?.[cfg.archetype.id] ?? 1);
@@ -2079,6 +2160,13 @@ class GungloveApp {
       return `<span class="inspect-tag perk" style="border-color:${m.accent};color:${m.accent}">${m.icon} 링 변이 · ${m.name}</span><span class="inspect-text">${m.shortDesc}</span>`;
     }
 
+    if (s.inspectedRealm) {
+      const realm = getRealmForFloor(s.towerFloor);
+      if (realm) {
+        return `<span class="inspect-tag perk" style="border-color:${realm.accent};color:${realm.accent}">${realm.icon} ${realm.lawName}</span><span class="inspect-text">${realm.lawDesc} 💡 ${realm.counterHint}</span>`;
+      }
+    }
+
     return null;
   }
 
@@ -2087,10 +2175,11 @@ class GungloveApp {
     this.ringCanvas?.setPlayerPerks(s.perks);
 
     const currentEnemies = this.getCurrentEnemies();
+    const activeRealm = getRealmForFloor(s.towerFloor);
     const roundPill = this.root.querySelector('#round-pill');
     if (roundPill) {
       if (s.towerFloor !== null) {
-        roundPill.textContent = `${s.towerFloor}F/100F`;
+        roundPill.textContent = `${s.towerFloor}F/${MAX_PLAYABLE_TOWER_FLOOR}F`;
       } else {
         const leagueIdx = LEAGUE_ORDER.indexOf(s.leagueId);
         const absRound = leagueIdx * 5 + s.roundIndex + 1;
@@ -2099,7 +2188,12 @@ class GungloveApp {
     }
     const leagueBtn = this.root.querySelector('#btn-league');
     if (leagueBtn) {
-      leagueBtn.textContent = s.towerFloor !== null ? '🗼 초월의 탑 ▾' : `${LEAGUES[s.leagueId].shortLabel} ▾`;
+      leagueBtn.textContent =
+        s.towerFloor !== null
+          ? activeRealm
+            ? `${activeRealm.icon} ${activeRealm.name} ▾`
+            : '🗼 초월의 탑 ▾'
+          : `${LEAGUES[s.leagueId].shortLabel} ▾`;
     }
     const gymBtn = this.root.querySelector('#btn-gym');
     if (gymBtn) {
@@ -2276,9 +2370,12 @@ class GungloveApp {
           towerAtk > 0
             ? `<span class="mutator-pill" style="border-color:#f97316;color:#fdba74;cursor:default">⚔️ 초월 위력 +${towerAtk}</span>`
             : '';
+        const realmPillBadge = activeRealm
+          ? `<button type="button" class="mutator-pill ${s.inspectedRealm ? 'is-active' : ''}" id="btn-inspect-realm" style="border-color:${activeRealm.accent};color:${activeRealm.accent}">${activeRealm.lawName} ⓘ</button>`
+          : '';
         const mutRowHtml =
-          s.activeMutators.length > 0 || towerAtk > 0
-            ? `<div class="mutator-pills-row">${towerAtkBadge}${s.activeMutators
+          s.activeMutators.length > 0 || towerAtk > 0 || activeRealm
+            ? `<div class="mutator-pills-row">${realmPillBadge}${towerAtkBadge}${s.activeMutators
                 .map((mid) => {
                   const m = MUTATORS[mid];
                   const activeCls = s.inspectedMutator === mid ? 'is-active' : '';
@@ -2296,6 +2393,15 @@ class GungloveApp {
           <div class="beat-row">${slotsHtml}</div>
         `;
 
+        teleEl.querySelector('#btn-inspect-realm')?.addEventListener('click', () => {
+          sfx.playClick();
+          this.state.inspectedRealm = !this.state.inspectedRealm;
+          this.state.inspectedMutator = null;
+          this.state.inspectedEnemyBeat = null;
+          this.state.inspectedPerk = null;
+          this.state.inspectedRelic = null;
+          this.renderUI();
+        });
         teleEl.querySelectorAll<HTMLButtonElement>('[data-mutator]').forEach((btn) => {
           btn.addEventListener('click', () => {
             sfx.unlock();
@@ -2339,6 +2445,7 @@ class GungloveApp {
                 s.perks,
                 s.enemy.shield,
                 Math.abs(s.enemy.pos - s.player.pos),
+                activeRealm?.id ?? null,
               )
             : [];
         const pills = combos
@@ -2819,24 +2926,27 @@ class GungloveApp {
       }).join('');
 
       const highestF = this.meta.highestTowerFloor ?? 31;
-      const checkpointBtnsHtml = TOWER_CHECKPOINTS.map((cp) => {
-        const unlocked = cp <= highestF;
-        return `<button type="button" class="tower-cp-btn ${s.towerFloor !== null && s.towerFloor >= cp && s.towerFloor < cp + 10 ? 'active' : ''}" data-tower-cp="${cp}" ${unlocked ? '' : 'disabled'}>${unlocked ? `${cp}F` : `🔒${cp}F`}</button>`;
-      }).join('');
+      const checkpointBtnsHtml = TOWER_CHECKPOINTS.filter((cp) => cp <= MAX_PLAYABLE_TOWER_FLOOR)
+        .map((cp) => {
+          const unlocked = cp <= highestF;
+          const label = cp === 101 ? '🏴‍☠️101F' : cp === 111 ? '⚙️111F' : `${cp}F`;
+          return `<button type="button" class="tower-cp-btn ${s.towerFloor !== null && s.towerFloor >= cp && s.towerFloor < cp + 10 ? 'active' : ''}" data-tower-cp="${cp}" ${unlocked ? '' : 'disabled'}>${unlocked ? label : `🔒${cp}F`}</button>`;
+        })
+        .join('');
 
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card gym-modal">
-            <h2 class="modal-title">🏆 토너먼트 & 초월의 탑</h2>
-            <p class="modal-sub">1~6리그(R1~R30) 또는 7. 초월의 탑(31F~100F · 변이 14종 & 초월 보스 7인)을 선택하세요!</p>
+            <h2 class="modal-title">🏆 토너먼트 & 초월·심연의 탑</h2>
+            <p class="modal-sub">1~6리그(R1~R30) 또는 초월의 탑(31F~100F) & 심연 계단(101F~${MAX_PLAYABLE_TOWER_FLOOR}F · 신규 세계관)을 선택하세요!</p>
             <div class="gym-list">
               ${cardsHtml}
               <div class="league-card tower-league-card ${s.towerFloor !== null ? 'is-current' : ''}">
                 <div class="league-card-top">
-                  <span class="league-card-name" style="color:#fde047">7. 🗼 초월의 탑 (R31~R100)</span>
-                  <span class="league-card-pt">최고 ${highestF}F · 👑3유물</span>
+                  <span class="league-card-name" style="color:#fde047">7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)</span>
+                  <span class="league-card-pt">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물</span>
                 </div>
-                <div class="league-card-sub">14종 링 변이 + 10층마다 초월 보스 7인 (조커·엠퍼러·레비아탄·아수라·제로데이·프로메테우스·알파&오메가)</div>
+                <div class="league-card-sub">31~100F 초월 보스 7인 + 101~110F 🏴‍☠️해적선 · 111~120F ⚙️스팀펑크(세계관 법칙 & 수문장!)</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
               </div>
             </div>
@@ -2934,8 +3044,13 @@ class GungloveApp {
     }
 
     if (s.showGym) {
-      const spent = getTotalSpentPoints(this.meta.upgrades);
-      const rowsHtml = ALL_GYM_SKILLS.map((id) => {
+      const transUnlocked = isTranscendentGymUnlocked(this.meta);
+      const gymTab = s.gymTab === 'transcendent' && transUnlocked ? 'transcendent' : 'basic';
+      const spentBasic = getTotalSpentPoints(this.meta.upgrades);
+      const spentTrans = getTotalSpentTranscendentPoints(this.meta.transcendentUpgrades);
+      const spent = gymTab === 'transcendent' ? spentTrans : spentBasic;
+
+      const basicRowsHtml = ALL_GYM_SKILLS.map((id) => {
         const def = GYM_SKILL_DEFS[id];
         const lv = this.meta.upgrades[id] ?? 0;
         const cost = getUpgradeCost(lv);
@@ -2967,15 +3082,55 @@ class GungloveApp {
         `;
       }).join('');
 
+      const transRowsHtml = ALL_TRANSCENDENT_SKILLS.map((id) => {
+        const def = TRANSCENDENT_GYM_DEFS[id];
+        const lv = this.meta.transcendentUpgrades?.[id] ?? 0;
+        const cost = getTranscendentUpgradeCost(id, lv);
+        const lockedByFloor = (this.meta.highestTowerFloor ?? 31) < def.unlockFloor;
+        const canBuy = canUpgradeTranscendentSkill(this.meta, id);
+        const pips = Array.from({ length: def.maxLevel }, (_, i) => i)
+          .map((i) => `<span class="gym-pip ${i < lv ? 'filled' : ''}" style="${i < lv ? `background:${def.accent}` : ''}"></span>`)
+          .join('');
+        const descLine = lockedByFloor
+          ? `🔒 ${def.unlockFloor}F 돌파 시 해금 · ${def.summary}`
+          : lv > 0
+            ? `현재: ${def.levelDesc(lv)}${lv < def.maxLevel ? ` · (${def.summary})` : ''}`
+            : def.summary;
+        return `
+          <div class="gym-row">
+            <div class="gym-row-left">
+              <span style="font-size:20px;line-height:1">${def.icon}</span>
+              <div class="gym-row-info">
+                <div class="gym-row-head">
+                  <span class="gym-skill-name" style="color:${def.accent}">${def.name}</span>
+                  <span class="gym-pips">${pips}</span>
+                  <span class="gym-lv-tag">Lv${lv}/${def.maxLevel}</span>
+                </div>
+                <div class="gym-row-desc">${descLine}</div>
+              </div>
+            </div>
+            <button type="button" class="gym-buy-btn" data-trans-buy="${id}" ${canBuy ? '' : 'disabled'}>
+              ${lockedByFloor ? `🔒${def.unlockFloor}F` : cost === null ? 'MAX' : `${cost} PT`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const rowsHtml = gymTab === 'transcendent' ? transRowsHtml : basicRowsHtml;
+
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card gym-modal">
-            <h2 class="modal-title">트레이닝 체육관 (GYM)</h2>
+            <h2 class="modal-title">${gymTab === 'transcendent' ? '⚡ 초월 체육관 (한계돌파)' : '트레이닝 체육관 (GYM)'}</h2>
+            <div class="help-tabs" style="margin-bottom:6px">
+              <button type="button" class="help-tab-btn ${gymTab === 'basic' ? 'active' : ''}" data-gym-tab="basic">🏋️ 기본 기술</button>
+              <button type="button" class="help-tab-btn ${gymTab === 'transcendent' ? 'active' : ''}" data-gym-tab="transcendent" ${transUnlocked ? '' : 'disabled'}>${transUnlocked ? '⚡ 초월 한계돌파' : '🔒 초월 (100F 클리어)'}</button>
+            </div>
             <div class="gym-header-bar">
               <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
-              <span class="gym-clear-meta">총 클리어 ${Object.values(this.meta.clearsByLeague).reduce((a, b) => a + b, 0)}회 · 유물 ${this.meta.unlockedRelics.length}/${RELIC_ORDER.length}</span>
+              <span class="gym-clear-meta">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, this.meta.highestTowerFloor ?? 31)}F · 유물 ${this.meta.unlockedRelics.length}/${RELIC_ORDER.length}</span>
             </div>
-            <p class="modal-sub">각 리그 5R 보스 격파 시 포인트(+1~+4 PT · 첫 클리어 보너스) & 보스 유물 해금! 유물을 눌러 효과 확인 및 1종 장착</p>
+            <p class="modal-sub">${gymTab === 'transcendent' ? '100F 정복 특전! 🏆 PT를 투자해 101F+ 심연 계단을 돌파하세요 (순정 모드 시 자동 비활성화)' : '각 리그 5R 보스·탑 수문장 격파 시 포인트 & 유물 해금! 유물을 눌러 효과 확인 및 1종 장착'}</p>
             <div class="relic-selector-row">
               ${RELIC_ORDER.map((rid) => {
                 const r = RELICS[rid];
@@ -2989,7 +3144,7 @@ class GungloveApp {
                 순정 모드(Lv0): ${this.meta.pureMode ? 'ON' : 'OFF'}
               </button>
               <button type="button" class="icon-btn" id="btn-gym-reset" ${spent > 0 ? '' : 'disabled'}>
-                스킬 초기화 (+${spent} PT)
+                ${gymTab === 'transcendent' ? '초월 초기화' : '스킬 초기화'} (+${spent} PT)
               </button>
               <button type="button" class="icon-btn wipe-btn ${s.confirmWipeSave ? 'armed' : ''}" id="btn-gym-wipe">
                 ${s.confirmWipeSave ? '⚠ 정말 초기화?' : '🗑 세이브 초기화'}
@@ -3036,6 +3191,13 @@ class GungloveApp {
         </div>
       `;
 
+      slot.querySelectorAll<HTMLButtonElement>('[data-gym-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.playClick();
+          this.state.gymTab = btn.dataset.gymTab as 'basic' | 'transcendent';
+          this.renderModal();
+        });
+      });
       slot.querySelectorAll<HTMLButtonElement>('[data-gym-buy]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const skill = btn.dataset.gymBuy as GymSkillId;
@@ -3045,6 +3207,24 @@ class GungloveApp {
             sfx.playClick();
             this.meta = next;
             saveGymMeta(this.meta);
+            this.renderUI();
+          }
+        });
+      });
+      slot.querySelectorAll<HTMLButtonElement>('[data-trans-buy]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const skill = btn.dataset.transBuy as TranscendentGymSkillId;
+          const next = purchaseTranscendentUpgrade(this.meta, skill);
+          if (next !== this.meta) {
+            sfx.unlock();
+            sfx.playClick();
+            this.meta = next;
+            saveGymMeta(this.meta);
+            this.state.relics = resolveActiveRelics(
+              this.meta.equippedRelic,
+              this.state.runAbsorbedRelics,
+              getEffectiveMaxActiveRelics(this.meta),
+            );
             this.renderUI();
           }
         });
@@ -3076,7 +3256,11 @@ class GungloveApp {
         const nextEq = this.meta.equippedRelic === rid ? null : rid;
         this.meta = { ...this.meta, equippedRelic: nextEq };
         saveGymMeta(this.meta);
-        this.state.relics = resolveActiveRelics(nextEq, this.state.runAbsorbedRelics);
+        this.state.relics = resolveActiveRelics(
+          nextEq,
+          this.state.runAbsorbedRelics,
+          getEffectiveMaxActiveRelics(this.meta),
+        );
         if (this.state.inspectedRelic && !this.state.relics.includes(this.state.inspectedRelic)) {
           this.state.inspectedRelic = null;
         }
@@ -3091,7 +3275,10 @@ class GungloveApp {
       slot.querySelector('#btn-gym-reset')?.addEventListener('click', () => {
         sfx.playClick();
         this.state.confirmWipeSave = false;
-        this.meta = resetGymUpgrades(this.meta);
+        this.meta =
+          gymTab === 'transcendent'
+            ? resetTranscendentUpgrades(this.meta)
+            : resetGymUpgrades(this.meta);
         saveGymMeta(this.meta);
         this.renderUI();
       });
@@ -3304,10 +3491,13 @@ class GungloveApp {
 
       const isFull = s.perks.length >= MAX_PERK_SLOTS;
       const isStarterDraft = s.starterDraftRemaining > 0;
+      const tlPreview = getEffectiveTranscendentLevels(this.meta);
+      const healPct = Math.round((0.35 + tlPreview.iron_heart * 0.03) * 100);
       const baseMaxHpPreview = s.player.maxHp + (s.player.reaperMaxHpEroded ?? 0);
-      const healPreview = calcScaledHeal(baseMaxHpPreview, 0.35, 8);
+      const healPreview = calcScaledHeal(baseMaxHpPreview, 0.35 + tlPreview.iron_heart * 0.03, 8);
       const tuneGainPreview = calcTuneMaxHpGain(baseMaxHpPreview);
       const skipHealPreview = calcScaledHeal(baseMaxHpPreview, SKIP_PERK_HEAL_RATIO, 4);
+      const freeRerollsLeft = Math.max(0, this.getFreeRerollQuota() - s.freeRerollsUsed);
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
@@ -3320,7 +3510,7 @@ class GungloveApp {
                 : `
                   <div class="cornerman-row">
                     <button class="corner-opt ${s.cornerChoice === 'heal' ? 'selected' : ''}" id="corner-heal">
-                      응급 처치<br/><strong>HP +${healPreview} 회복 (35%)</strong>
+                      응급 처치<br/><strong>HP +${healPreview} 회복 (${healPct}%)</strong>
                     </button>
                     <button class="corner-opt ${s.cornerChoice === 'tune' ? 'selected' : ''}" id="corner-tune">
                       글러브 튜닝<br/><strong>최대 HP +${tuneGainPreview} · 회복 +${CORNER_TUNE_FLAT_HEAL}</strong>
@@ -3340,9 +3530,11 @@ class GungloveApp {
                 : ''
             }
             ${
-              !s.perkRerolledThisRound
-                ? `<button class="reward-btn" id="btn-reroll">광고 보고 탄종 리롤 (${adService.isNative ? 'AdMob' : '웹 테스트'})</button>`
-                : ''
+              freeRerollsLeft > 0
+                ? `<button class="reward-btn" id="btn-reroll">🎰 무료 탄종 리롤 (남은 ${freeRerollsLeft}회 · 운명의 건슬링거)</button>`
+                : !s.perkRerolledThisRound
+                  ? `<button class="reward-btn" id="btn-reroll">광고 보고 탄종 리롤 (${adService.isNative ? 'AdMob' : '웹 테스트'})</button>`
+                  : ''
             }
           </div>
         </div>
@@ -3394,19 +3586,27 @@ class GungloveApp {
     if (s.mode === 'victory') {
       const bestReel = buildTournamentBestReel(s.tournamentHighlights);
       const isTowerClear = s.towerFloor !== null;
+      const isAbyss120Clear = s.towerFloor !== null && s.towerFloor >= MAX_PLAYABLE_TOWER_FLOOR;
+      const isTower100Clear = s.towerFloor === 100;
       const curIdx = LEAGUE_ORDER.indexOf(s.leagueId);
       const nextLeagueId: LeagueId | null =
         !isTowerClear && curIdx >= 0 && curIdx < LEAGUE_ORDER.length - 1 ? LEAGUE_ORDER[curIdx + 1] : null;
       const lg = LEAGUES[s.leagueId];
-      const leagueRelic = RELICS[isTowerClear ? 'relic_creator' : getRelicForLeague(s.leagueId)];
-      const victoryTitle = isTowerClear
-        ? '👑 ASCENSION TOWER 100F CONQUERED!!'
-        : s.leagueId === 'mythic'
-          ? 'GOD OF GUNGLOVE (30R CLEAR!!)'
-          : `${lg.shortLabel.toUpperCase()} CHAMPION!`;
-      const victorySub = isTowerClear
-        ? '창조주 알파 & 오메가 격파! 초월의 탑 100층 완전 정복!'
-        : `${lg.subtitle} — 5연전 제패!`;
+      const leagueRelic = RELICS[
+        isAbyss120Clear ? 'relic_volt' : isTowerClear ? 'relic_creator' : getRelicForLeague(s.leagueId)
+      ];
+      const victoryTitle = isAbyss120Clear
+        ? `⚙️ ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
+        : isTower100Clear
+          ? '👑 ASCENSION TOWER 100F CONQUERED!!'
+          : s.leagueId === 'mythic'
+            ? 'GOD OF GUNGLOVE (30R CLEAR!!)'
+            : `${lg.shortLabel.toUpperCase()} CHAMPION!`;
+      const victorySub = isAbyss120Clear
+        ? '증기 황제 볼트 백작 격파! 심연 계단 101F~120F(해적선·스팀펑크) 정복 완료! (121F~200F 업데이트 예정)'
+        : isTower100Clear
+          ? '창조주 알파 & 오메가 격파! ⚡ 초월 체육관(한계돌파) & 101F 🏴‍☠️ 심연의 해적선 해금!!'
+          : `${lg.subtitle} — 5연전 제패!`;
       const nextLeagueLabel = nextLeagueId
         ? `🔥 다음 리그 이어서 도전: ${LEAGUES[nextLeagueId].name} ▶`
         : '';
@@ -3425,27 +3625,35 @@ class GungloveApp {
                 ? `<div class="gym-reward-banner">🏆 +${s.lastClearReward.earned} PT 획득!${s.lastClearReward.isFirstClear ? ' (최초 보너스)' : ''} · ${leagueRelic.icon} 유물 [${leagueRelic.name}] 흡수!</div>`
                 : ''
             }
-            <button class="reward-btn" id="btn-victory-gym">🏋️ 체육관 기술 강화하기 (🏆 ${this.meta.points} PT)</button>
+            <button class="reward-btn" id="btn-victory-gym">${isTowerClear ? '⚡ 초월 체육관 / 기술 강화' : '🏋️ 체육관 기술 강화하기'} (🏆 ${this.meta.points} PT)</button>
             ${
-              nextLeagueId
-                ? `<button class="fight-btn" id="btn-next-league">${nextLeagueLabel}</button>`
-                : !isTowerClear && s.leagueId === 'mythic'
-                  ? `<button class="fight-btn" id="btn-enter-tower">🗼 초월의 탑 도전 (31F~100F) 이어하기 ▶</button>`
-                  : ''
+              isTower100Clear
+                ? `<button class="fight-btn" id="btn-enter-abyss">🏴‍☠️ 심연 계단 101F (해적선) 이어서 등반 ▶</button>`
+                : nextLeagueId
+                  ? `<button class="fight-btn" id="btn-next-league">${nextLeagueLabel}</button>`
+                  : !isTowerClear && s.leagueId === 'mythic'
+                    ? `<button class="fight-btn" id="btn-enter-tower">🗼 초월의 탑 도전 (31F~100F) 이어하기 ▶</button>`
+                    : ''
             }
             ${
               bestReel.length > 0
                 ? `<button class="reward-btn" id="btn-tournament-reel">🏆 토너먼트 베스트 리플레이 (${bestReel.length}장면)</button>`
                 : ''
             }
-            <button class="primary-btn" id="btn-restart">${isTowerClear ? '31F부터 다시 등반' : '새 토너먼트 시작'}</button>
+            <button class="primary-btn" id="btn-restart">${isAbyss120Clear ? '101F부터 다시 등반' : isTowerClear ? '31F부터 다시 등반' : '새 토너먼트 시작'}</button>
           </div>
         </div>
       `;
       slot.querySelector('#btn-victory-gym')?.addEventListener('click', () => {
         sfx.playClick();
         this.state.showGym = true;
+        if (isTowerClear && isTranscendentGymUnlocked(this.meta)) {
+          this.state.gymTab = 'transcendent';
+        }
         this.renderUI();
+      });
+      slot.querySelector('#btn-enter-abyss')?.addEventListener('click', () => {
+        this.startTowerRun(101, true);
       });
       slot.querySelector('#btn-next-league')?.addEventListener('click', () => {
         if (nextLeagueId) this.switchLeague(nextLeagueId, true);
@@ -3457,7 +3665,8 @@ class GungloveApp {
         this.openTournamentBestReel();
       });
       slot.querySelector('#btn-restart')?.addEventListener('click', () => {
-        if (isTowerClear) this.startTowerRun(31, false);
+        if (isAbyss120Clear) this.startTowerRun(101, false);
+        else if (isTowerClear) this.startTowerRun(31, false);
         else this.restartRun();
       });
       return;
