@@ -11,10 +11,13 @@ import {
   createEnemy,
   createPlayer,
   isAresLavaTile,
+  projectAmmoTimeline,
   resolveExchange,
 } from './engine';
 import { calcTuneMaxHpGain, CORNER_TUNE_FLAT_HEAL, createZeroGymLevels, getCheckpointStarterMaxHp } from './meta';
-import { MOVES, RING_MAX, RING_MIN } from './moves';
+import {
+  getEffectiveMoveStats, MOVES, PLAYER_ATTACK_MOVES, PLAYER_FOOTWORK_MOVES, RING_MAX, RING_MIN,
+} from './moves';
 import {
   fusePerks,
   getAvailableFusions,
@@ -25,6 +28,7 @@ import {
 } from './perks';
 import { getTowerFloorConfig } from './tower';
 import type {
+  BeatEvent,
   FighterState,
   GymLevels,
   LeagueId,
@@ -89,6 +93,122 @@ function buildPlanByPreference(
 function getVisibleMove(beat: PlannedBeat): MoveId | null {
   if (beat.hidden) return null;
   return beat.isFeint && !beat.feintRevealed ? beat.displayMove ?? beat.move : beat.move;
+}
+
+export type PlayerBotStyle = 'pressure' | 'outbox' | 'counter';
+
+const PLAYER_STYLE_WEIGHTS: Record<PlayerBotStyle, Partial<Record<MoveId, number>>> = {
+  pressure: { jab: 2.2, cross: 0, upper: 1.6, hook: 2, step_in: 1.5, backstep: 0, slip: 0.2 },
+  outbox: { jab: 0.9, cross: 2.2, upper: 0.8, hook: 0.1, step_in: 0, backstep: 1.6, slip: 0.4 },
+  counter: { jab: 1.2, cross: 1, upper: 1, hook: 1, step_in: 0.7, backstep: 0.4, slip: 1.8 },
+};
+
+const PLAYER_BOT_MOVES = [...PLAYER_ATTACK_MOVES, ...PLAYER_FOOTWORK_MOVES];
+
+/** Simulates a player's read from the telegraph and last exchange, using the UI's ammo projection. */
+export function choosePlayerBotPlan(
+  style: PlayerBotStyle,
+  player: FighterState,
+  enemy: FighterState,
+  enemyPlan: PlannedBeat[],
+  gym: GymLevels,
+  perks: PerkId[],
+  lastExchange: readonly BeatEvent[],
+  rng: () => number,
+): MoveId[] {
+  const plan: MoveId[] = [];
+  let playerPos = player.pos;
+  let enemyPos = enemy.pos;
+  let marked = enemy.markStacks > 0;
+  let shielded = enemy.shield > 0;
+  let counterReady = player.counterReady;
+  const overdrive = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
+  const lowHp = player.hp / player.maxHp < 0.35;
+  const stalled = lastExchange.length > 0 && !lastExchange.some(event =>
+    event.actor === 'player' && event.type === 'attack_hit' && event.damage > 0);
+  const recentPressure = lastExchange.filter(event => event.actor === 'enemy' &&
+    (event.type === 'attack_hit' || event.type === 'attack_whiff' || event.type === 'attack_dodged')).length >= 2;
+
+  for (const [beatIndex, beat] of enemyPlan.entries()) {
+    const visibleMove = getVisibleMove(beat);
+    const visible = visibleMove ? MOVES[visibleMove] : null;
+    const distance = enemyPos - playerPos;
+    const closeOnTell = Math.max(1, distance - (visible?.advanceBefore ?? 0));
+    const threatened = visible?.kind === 'attack' &&
+      closeOnTell >= visible.minRange && closeOnTell <= visible.maxRange;
+    const guessedThreat = !visible && recentPressure && distance <= 3;
+    const projectedAmmo = projectAmmoTimeline(player.ammo, player.maxAmmo, plan, enemyPlan, gym, overdrive)
+      .at(-1) ?? player.ammo;
+    const reversed = enemy.tempoReversedBeat === beatIndex;
+    let bestMove: MoveId = 'step_in';
+    let bestScore = -Infinity;
+
+    for (const move of PLAYER_BOT_MOVES) {
+      const stats = getEffectiveMoveStats(move, perks, true, undefined, Boolean(enemy.rangeInverted));
+      if (move === enemy.hackedMove || move === enemy.abyssLockedMove ||
+          (!overdrive && stats.ammoCost > projectedAmmo)) continue;
+
+      let score = (PLAYER_STYLE_WEIGHTS[style][move] ?? 0) + rng() * 2.2;
+      const followsSameMove = plan.at(-1) === move || (beatIndex === 0 && player.lastMove === move);
+      if (followsSameMove) score -= 1.1;
+
+      if (stats.kind === 'attack') {
+        const actsFirst = visible
+          ? (reversed ? stats.speed <= visible.speed : stats.speed >= visible.speed)
+          : beat.hintKind === 'heavy' && !reversed && stats.speed > 2;
+        const approach = actsFirst ? distance : closeOnTell;
+        const advance = Math.min(stats.advanceBefore, enemyPos - playerPos - 1);
+        const stepsToShot = Math.max(1, approach - advance);
+        const previous = plan.at(-1);
+        const min = move === 'cross' && previous === 'jab' ? 1 : stats.minRange;
+        const max = move === 'cross' && marked && !enemy.rangeInverted ? 5 : stats.maxRange;
+        const gap = Math.max(0, min - stepsToShot, stepsToShot - max);
+        score += gap === 0 ? 3 + stats.damage * 0.4 : -3 * gap;
+        if (move === 'hook' && (shielded || visibleMove === 'guard')) score += 3;
+        if (gap === 0 && stalled) score += 1;
+        if (gap === 0 && counterReady) score += 2.4;
+        if (gap === 0 && threatened && actsFirst) score += 0.9;
+        if (gap === 0 && threatened && visible?.interruptible && actsFirst) score += 2;
+        if (gap === 0 && move === 'hook' && previous === 'jab') score += 1.4;
+        if (gap === 0 && move === 'cross' && marked) score += 0.7;
+        if (lowHp && threatened && !actsFirst) score -= 1.7;
+      } else if (move === 'slip') {
+        score += threatened ? (visible?.speed === 4 ? 3.7 : 4.8) : guessedThreat ? 2.3 : -2;
+        if (lowHp && (threatened || guessedThreat)) score += 1.5;
+        if (projectedAmmo <= 1 && threatened) score += 1;
+        if (plan.includes('slip')) score -= 1.8;
+      } else if (move === 'step_in') {
+        score += distance >= 4 ? 4 : distance >= 2 ? 1.5 : -1.8;
+        if (stalled && distance >= 3 && !threatened) score += 1.2;
+        if (projectedAmmo <= 1 && !overdrive) score += 2.5;
+      } else {
+        score += distance <= 2 ? 2.2 : -0.7;
+        if (playerPos === RING_MIN) score -= 4;
+        if (projectedAmmo <= 1 && !overdrive) score += 2;
+        if (threatened && closeOnTell + 1 > visible.maxRange && playerPos > RING_MIN) score += 2.5;
+        if (stalled && !threatened) score -= 1;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = move;
+      }
+    }
+
+    const picked = MOVES[bestMove];
+    plan.push(bestMove);
+    playerPos = Math.min(enemyPos - 1, playerPos + picked.advanceBefore);
+    if (visible) enemyPos = Math.max(playerPos + 1, enemyPos - visible.advanceBefore);
+    playerPos = Math.max(RING_MIN, playerPos - picked.recoilAfter);
+    if (visible) enemyPos = Math.min(RING_MAX, enemyPos + visible.recoilAfter);
+    const inCloseRange = enemyPos - playerPos <= 2;
+    if (bestMove === 'hook' && inCloseRange) shielded = false;
+    if (bestMove === 'jab' && distance <= 4) marked = true;
+    if (bestMove === 'cross') marked = false;
+    if (picked.kind === 'attack') counterReady = false;
+    if (bestMove === 'slip' && (threatened || guessedThreat)) counterReady = true;
+  }
+  return plan;
 }
 
 function chooseGatekeeperPlan(
@@ -853,7 +973,7 @@ export interface TowerBossReport {
 }
 
 interface TowerSimulationOptions {
-  strategy?: 'smart_reader' | 'realm_counter';
+  strategy?: 'smart_reader' | 'realm_counter' | PlayerBotStyle;
   seedOffset?: number;
 }
 
@@ -874,6 +994,7 @@ export function simulateTowerBosses(
     const effectiveMaxHp = playerMaxHp ?? getCheckpointStarterMaxHp(floor - 9) + 10;
     const isGatekeeper = [140, 150, 160, 170, 180, 190, 200].includes(floor);
     const useRealmCounter = strategy === 'realm_counter' && isGatekeeper;
+    const playerStyle = strategy === 'realm_counter' || strategy === 'smart_reader' ? null : strategy;
     const tactics = { desertAimHits: 0, sandErosions: 0, scaleShatters: 0, followUpUpperHits: 0, dragonBreathHits: 0, interrupts: 0, realmCounterHits: 0, criticalFinishes: 0, sealBlocks: 0 };
     let wins = 0;
     let totalTurns = 0;
@@ -889,13 +1010,17 @@ export function simulateTowerBosses(
       applyRoundStartEffects(player, enemy, cfg.mutators, relics, transcendentLevels);
       const scout = createEnemyScoutState(4);
       let winner: 'player' | 'enemy' | null = null;
+      let lastExchange: BeatEvent[] = [];
       for (let t = 1; t <= 35 && !winner; t++) {
         totalTurns += 1;
         if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
         const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout, cfg.mutators);
-        const pPlan = useRealmCounter
-          ? chooseTowerRunPlan(player, enemy, ePlan, gymLevels)
-          : chooseBotPlan('smart_reader', player, enemy, ePlan, gymLevels);
+        const botRng = makeRng(seedOffset + i * 7919 + floor * 83_011 + t * 1_009 + 297_173);
+        const pPlan = playerStyle
+          ? choosePlayerBotPlan(playerStyle, player, enemy, ePlan, gymLevels, perks, lastExchange, botRng)
+          : useRealmCounter
+            ? chooseTowerRunPlan(player, enemy, ePlan, gymLevels)
+            : chooseBotPlan('smart_reader', player, enemy, ePlan, gymLevels);
         const res = resolveExchange(
           player,
           enemy,
@@ -939,6 +1064,7 @@ export function simulateTowerBosses(
         player = res.player;
         enemy = res.enemy;
         winner = res.winner;
+        lastExchange = res.events;
       }
       if (winner === 'player') wins++;
       if (winner === null) timeouts++;

@@ -1,4 +1,4 @@
-import { chooseTowerRunPlan, makeRng } from './bot';
+import { choosePlayerBotPlan, chooseTowerRunPlan, makeRng, type PlayerBotStyle } from './bot';
 import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout, revealOpeningMove } from './enemies';
 import { applyRoundStartEffects, createEnemy, createPlayer, resolveExchange } from './engine';
 import {
@@ -9,7 +9,7 @@ import {
   type CornermanChoice,
 } from './meta';
 import { getTowerBossRelic, getTowerFloorConfig } from './tower';
-import type { GymLevels, PerkId, RelicId, TranscendentGymLevels } from './types';
+import type { BeatEvent, GymLevels, PerkId, RelicId, TranscendentGymLevels } from './types';
 
 export type TowerRecoveryPolicy =
   | 'legacy'
@@ -27,6 +27,7 @@ export interface TowerRunOptions {
   absorbedRelics: RelicId[];
   gym: GymLevels;
   transcendence: TranscendentGymLevels;
+  playerStyle?: PlayerBotStyle;
 }
 
 interface TowerArrival {
@@ -58,6 +59,7 @@ export function simulateTowerRun(
     arrivals.set(floor, arrival);
 
     const scout = createEnemyScoutState(4);
+    let lastExchange: BeatEvent[] = [];
     for (let turn = 1; turn <= 35; turn++) {
       // Keep future floor/turn streams paired even when strategies change this turn's random draws.
       const turnSeed = seed + floor * 83_011 + turn * 1_009;
@@ -68,7 +70,9 @@ export function simulateTowerRun(
       if (turn === 1 && floor !== options.startFloor && cornerChoice === 'scout' && revealOpeningMove(enemyPlan)) {
         opponentAnalyses++;
       }
-      const plan = chooseTowerRunPlan(player, enemy, enemyPlan, gym);
+      const plan = options.playerStyle
+        ? choosePlayerBotPlan(options.playerStyle, player, enemy, enemyPlan, gym, perks, lastExchange, makeRng(turnSeed + 297_173))
+        : chooseTowerRunPlan(player, enemy, enemyPlan, gym);
       const result = resolveExchange(
         player, enemy, plan, enemyPlan.map((beat) => beat.move), perks,
         enemyPlan.map((beat) => Boolean(beat.isFeint)), makeRng(turnSeed + 973_781),
@@ -87,6 +91,7 @@ export function simulateTowerRun(
       scout.bonusReveals = Math.min(2, bonusReveals);
       player = result.player;
       enemy = result.enemy;
+      lastExchange = result.events;
       if (result.winner) {
         arrival.cleared = result.winner === 'player';
         break;

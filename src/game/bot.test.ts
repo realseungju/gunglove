@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { simulateStrategy, simulateTowerBosses, type BotStrategy } from './bot';
+import { choosePlayerBotPlan, makeRng, simulateStrategy, simulateTowerBosses, type BotStrategy } from './bot';
+import { canAffordMoveAt, createEnemy, createPlayer } from './engine';
+import { createZeroGymLevels } from './meta';
+import { MOVES } from './moves';
+import { getTowerFloorConfig } from './tower';
+import type { MoveId, PlannedBeat } from './types';
 
 describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
   it('prints 200-run 5-round balance table across 4 strategies + Leagues 4-6 + Tower Super-Bosses', () => {
@@ -169,5 +174,65 @@ describe('Abyss gatekeepers with matched combat conditions', () => {
         expect(counter.tactics.followUpUpperHits).toBeGreaterThan(baseline.tactics.followUpUpperHits);
       }
     }
+  });
+});
+
+describe('player-style tower bots', () => {
+  const gym = createZeroGymLevels();
+  const player = { ...createPlayer([]), pos: 1 };
+  const enemy = { ...createEnemy(getTowerFloorConfig(200).archetype), pos: 4 };
+  const styles = ['pressure', 'outbox', 'counter'] as const;
+
+  it('does not change choices when hidden moves and unread feints change behind the same tells', () => {
+    const display: PlannedBeat[] = [
+      { move: 'jab', hidden: true, hintKind: 'fast' },
+      { move: 'upper', displayMove: 'backstep', isFeint: true },
+      { move: 'cross', hidden: true },
+    ];
+    const alternative: PlannedBeat[] = [
+      { ...display[0], move: 'slip' },
+      { ...display[1], move: 'jab' },
+      { ...display[2], move: 'hook' },
+    ];
+    for (const style of styles) {
+      for (const seed of [261211, 398132, 582932]) {
+        const plan = (beats: PlannedBeat[]) => choosePlayerBotPlan(style, player, enemy, beats, gym, [], [], makeRng(seed));
+        expect(plan(display)).toEqual(plan(alternative));
+      }
+    }
+  });
+
+  it('uses selectable moves that are affordable and unlocked on each planning beat', () => {
+    const shortOnAmmo = { ...player, ammo: 0 };
+    const locked = { ...enemy, hackedMove: 'jab' as const, abyssLockedMove: 'hook' as const };
+    const enemyPlan: PlannedBeat[] = [{ move: 'jab' }, { move: 'hook', hidden: true }, { move: 'cross' }];
+    for (const style of styles) {
+      const plan = choosePlayerBotPlan(style, shortOnAmmo, locked, enemyPlan, gym, [], [], makeRng(261211));
+      expect(plan).toHaveLength(3);
+      const queued: MoveId[] = [];
+      for (const move of plan) {
+        expect(MOVES[move].playerSelectable).toBe(true);
+        expect([locked.hackedMove, locked.abyssLockedMove]).not.toContain(move);
+        expect(canAffordMoveAt(0, shortOnAmmo.maxAmmo, queued, move, enemyPlan, gym)).toBe(true);
+        queued.push(move);
+      }
+    }
+  });
+
+  it('produces more than one opening per style and reads shown pressure differently', () => {
+    const hidden: PlannedBeat[] = Array.from({ length: 3 }, () => ({ move: 'jab', hidden: true }));
+    const shown: PlannedBeat[] = hidden.map(beat => ({ ...beat, hidden: false }));
+    const plans = (style: typeof styles[number], enemyPlan: PlannedBeat[]) => Array.from(
+      { length: 40 },
+      (_, index) => choosePlayerBotPlan(style, player, enemy, enemyPlan, gym, [], [], makeRng(261211 + index * 7919)),
+    );
+    for (const style of styles) {
+      expect(new Set(plans(style, shown).map(plan => plan.join(','))).size).toBeGreaterThan(1);
+    }
+    const opensWithSlip = (enemyPlan: PlannedBeat[]) => plans('counter', enemyPlan).filter(plan => plan[0] === 'slip').length;
+    expect(opensWithSlip(shown)).toBeGreaterThan(opensWithSlip(hidden));
+    expect(plans('pressure', shown).filter(plan => plan[0] === 'jab').length).toBeGreaterThan(
+      plans('counter', shown).filter(plan => plan[0] === 'jab').length,
+    );
   });
 });
