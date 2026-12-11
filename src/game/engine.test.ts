@@ -2090,7 +2090,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(CORNER_TUNE_FLAT_HEAL).toBe(3);
     expect(getCornermanRecovery('tune', 100)).toEqual({ maxHp: 101, healing: 3 });
     expect(getCornermanRecovery('heal', 100)).toEqual({ maxHp: 100, healing: 35 });
-    expect(getCornermanRecovery('scout', 100)).toEqual({ maxHp: 100, healing: 0 });
+    expect(getCornermanRecovery('scout', 100)).toEqual({ maxHp: 100, healing: 15 });
+    expect(getCornermanRecovery('scout', 135, 5)).toEqual({ maxHp: 135, healing: 18 });
 
     // 4. Marked Cross does NOT pierce guard without AP Railgun / Railgun Cannon
     const pMark = createPlayer();

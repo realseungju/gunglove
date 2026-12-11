@@ -486,13 +486,16 @@ export function calcTuneMaxHpGain(currentMaxHp: number): number {
 }
 
 export const CORNER_TUNE_FLAT_HEAL = 3;
+export const OPPONENT_ANALYSIS_HP_THRESHOLD = 0.6;
 export type CornermanChoice = 'heal' | 'tune' | 'scout';
 
 export function getCornermanRecovery(choice: CornermanChoice, maxHp: number, ironHeartLevel = 0) {
   if (choice === 'tune') {
     return { maxHp: maxHp + calcTuneMaxHpGain(maxHp), healing: CORNER_TUNE_FLAT_HEAL };
   }
-  const healing = choice === 'heal' ? calcScaledHeal(maxHp, 0.35 + ironHeartLevel * 0.03, 8) : 0;
+  const healing = choice === 'scout'
+    ? Math.min(18, Math.round(maxHp * 0.15))
+    : calcScaledHeal(maxHp, 0.35 + ironHeartLevel * 0.03, 8);
   return { maxHp, healing };
 }
 

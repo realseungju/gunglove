@@ -1,11 +1,22 @@
 import { chooseTowerRunPlan, makeRng } from './bot';
 import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout, revealOpeningMove } from './enemies';
 import { applyRoundStartEffects, createEnemy, createPlayer, resolveExchange } from './engine';
-import { calcScaledHeal, getCornermanRecovery, resolveActiveRelics, type CornermanChoice } from './meta';
+import {
+  calcScaledHeal,
+  getCornermanRecovery,
+  OPPONENT_ANALYSIS_HP_THRESHOLD,
+  resolveActiveRelics,
+  type CornermanChoice,
+} from './meta';
 import { getTowerBossRelic, getTowerFloorConfig } from './tower';
 import type { GymLevels, PerkId, RelicId, TranscendentGymLevels } from './types';
 
-export type TowerRecoveryPolicy = 'legacy' | 'no-skip-heal' | 'opponent-analysis';
+export type TowerRecoveryPolicy =
+  | 'legacy'
+  | 'no-skip-heal'
+  | 'opponent-analysis'
+  | 'analysis-with-recovery'
+  | 'situational-analysis';
 
 export interface TowerRunOptions {
   startFloor: number;
@@ -92,17 +103,23 @@ export function simulateTowerRun(
     }
     if (config.isAltarAfter) player.hp = player.maxHp;
 
-    const hpRatio = player.hp / player.maxHp;
-    // This arm exercises the trade-off even if the bot would normally heal at the final stop.
-    const scanBeforeBoss = policy === 'opponent-analysis' && (floor === 139 || floor === 149);
-    cornerChoice = scanBeforeBoss ? 'scout' : hpRatio < 0.7 ? 'heal' : 'tune';
     const restoredMaxHp = player.maxHp + (player.reaperMaxHpEroded ?? 0);
+    const scoutRecovery = getCornermanRecovery('scout', restoredMaxHp);
+    const analyzeAtGate =
+      policy === 'opponent-analysis' ||
+      policy === 'analysis-with-recovery' ||
+      (policy === 'situational-analysis' &&
+        player.hp + scoutRecovery.healing >= restoredMaxHp * OPPONENT_ANALYSIS_HP_THRESHOLD);
+    const scanBeforeBoss = analyzeAtGate && (floor === 139 || floor === 149);
+    const hpRatio = player.hp / player.maxHp;
+    cornerChoice = scanBeforeBoss ? 'scout' : hpRatio < 0.7 ? 'heal' : 'tune';
     const recovery = getCornermanRecovery(cornerChoice, restoredMaxHp, transcendence.iron_heart);
+    const recoveryHp = scanBeforeBoss && policy === 'opponent-analysis' ? 0 : recovery.healing;
     const legacySkipHeal = policy === 'legacy' ? calcScaledHeal(restoredMaxHp, 0.1, 4) : 0;
     const overdrive = Math.min(100, player.overdrive ?? 0);
     player = {
       ...createPlayer(perks),
-      hp: Math.min(recovery.maxHp, player.hp + recovery.healing + legacySkipHeal),
+      hp: Math.min(recovery.maxHp, player.hp + recoveryHp + legacySkipHeal),
       maxHp: recovery.maxHp,
       overdrive,
     };

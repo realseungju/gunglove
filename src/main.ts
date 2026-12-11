@@ -58,6 +58,7 @@ import {
   isTranscendentGymUnlocked,
   loadActiveRun,
   loadGymMeta,
+  OPPONENT_ANALYSIS_HP_THRESHOLD,
   purchaseGymUpgrade,
   purchaseTranscendentUpgrade,
   recordBossEncounter,
@@ -3520,6 +3521,10 @@ class GungloveApp {
       const baseMaxHpPreview = s.player.maxHp + (s.player.reaperMaxHpEroded ?? 0);
       const healPreview = getCornermanRecovery('heal', baseMaxHpPreview, tlPreview.iron_heart);
       const tunePreview = getCornermanRecovery('tune', baseMaxHpPreview);
+      const scoutPreview = getCornermanRecovery('scout', baseMaxHpPreview);
+      const scoutEntryHp = Math.min(scoutPreview.maxHp, s.player.hp + scoutPreview.healing);
+      const showBossHealTip = s.towerFloor !== null && (s.towerFloor + 1) % 10 === 0
+        && scoutEntryHp < scoutPreview.maxHp * OPPONENT_ANALYSIS_HP_THRESHOLD;
       const freeRerollsLeft = Math.max(0, this.getFreeRerollQuota() - s.freeRerollsUsed);
       slot.innerHTML = `
         <div class="modal-backdrop">
@@ -3539,9 +3544,10 @@ class GungloveApp {
                       글러브 튜닝<br/><strong>최대 HP +${tunePreview.maxHp - baseMaxHpPreview} · 회복 +${tunePreview.healing}</strong>
                     </button>
                     <button class="corner-opt ${s.cornerChoice === 'scout' ? 'selected' : ''}" type="button" data-corner-choice="scout" aria-pressed="${s.cornerChoice === 'scout'}">
-                      상대 분석<br/><strong>다음 첫 턴 적 행동 1개 공개</strong>
+                      상대 분석<br/><strong>HP +${scoutPreview.healing} · 첫 턴 적 행동 1개 공개</strong>
                     </button>
                   </div>
+                  ${showBossHealTip ? `<p class="modal-sub">상대 분석을 고르면 다음 전투를 HP ${scoutEntryHp}/${scoutPreview.maxHp}로 시작합니다. 체력이 부족하면 응급 처치를 고르세요.</p>` : ''}
                 `
             }
             ${

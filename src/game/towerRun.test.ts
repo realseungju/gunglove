@@ -37,7 +37,9 @@ const scenarios = [
   },
 ] satisfies TowerRunOptions[];
 
-const policies = ['legacy', 'no-skip-heal', 'opponent-analysis'] as const;
+const policies = [
+  'legacy', 'no-skip-heal', 'opponent-analysis', 'analysis-with-recovery', 'situational-analysis',
+] as const;
 
 function mean(values: number[]) {
   return values.length > 0 ? Math.round(values.reduce((sum, value) => sum + value, 0) * 10 / values.length) / 10 : null;
@@ -53,7 +55,9 @@ it('compares corner rewards across paired tower runs and tracks gatekeeper arriv
     for (const [policyIndex, policy] of policies.entries()) {
       const runs = samples[policyIndex];
       expect(runs.every((run) => run.arrivals.get(scenario.startFloor)?.hp === profile.startHp)).toBe(true);
-      if (policy !== 'opponent-analysis') expect(runs.every((run) => run.opponentAnalyses === 0)).toBe(true);
+      if (policy === 'legacy' || policy === 'no-skip-heal') {
+        expect(runs.every((run) => run.opponentAnalyses === 0)).toBe(true);
+      }
       const stops = new Map<number, number>();
       for (const run of runs) {
         const lastFloor = Math.max(...run.arrivals.keys());
@@ -63,7 +67,8 @@ it('compares corner rewards across paired tower runs and tracks gatekeeper arriv
         if (floor < scenario.startFloor || floor > scenario.endFloor) continue;
         const arrivals = runs.flatMap((run) => run.arrivals.get(floor) ?? []);
         const analyses = runs.reduce((sum, run) => sum + run.opponentAnalyses, 0);
-        if (policy === 'opponent-analysis' && scenario.startFloor === floor - 1) {
+        const alwaysAnalyze = policy === 'opponent-analysis' || policy === 'analysis-with-recovery';
+        if (alwaysAnalyze && scenario.startFloor === floor - 1) {
           expect(analyses).toBe(arrivals.length);
           expect(analyses).toBeGreaterThan(0);
         }
