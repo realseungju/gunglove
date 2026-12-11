@@ -131,6 +131,7 @@ export function createPlayer(perks: PerkId[] = []): FighterState {
 export function createEnemy(archetype: EnemyArchetype): FighterState {
   return {
     side: 'enemy',
+    abyssFloor: archetype.abyssFloor,
     name: archetype.name,
     title: archetype.title,
     hp: archetype.maxHp,
@@ -639,6 +640,7 @@ export function resolveExchange(
     let jokerTrapActive = false;
     let jokerTrapTriggered = false;
     let enemyCounterJabStunned = false;
+    let gatekeeperInterrupt: string | undefined;
     const beatHitReceived: Record<Side, boolean> = { player: false, enemy: false };
     const beatHeavyInterrupt: Record<Side, boolean> = { player: false, enemy: false };
 
@@ -821,7 +823,10 @@ export function resolveExchange(
 
       // 1b. Check interruptible barrage (Magnum King Barrage OR R50 Magnum Emperor Golden Decree!)
       const emperorInterrupted = move === 'emperor_decree' && beatHeavyInterrupt[actor.side];
-      if ((stats.interruptible && move !== 'emperor_decree' && beatHitReceived[actor.side]) || emperorInterrupted) {
+      const ventedCannon = !isPlayer && actor.abyssBossOpening === 'vent' && move === 'steam_cannon';
+      const gatekeeperStop = isPlayer ? undefined : gatekeeperInterrupt ?? (ventedCannon ? '보일러 감압 · 증기 캐논 불발!' : undefined);
+      if (gatekeeperStop || (stats.interruptible && move !== 'emperor_decree' && beatHitReceived[actor.side]) || emperorInterrupted) {
+        if (ventedCannon) actor.abyssBossOpening = undefined;
         actor.exposed = true;
         actor.lastHitMove = null;
         actor.lastMove = move;
@@ -840,7 +845,7 @@ export function resolveExchange(
           damage: emperorInterrupted ? 6 : 0,
           bonusTags: emperorInterrupted
             ? ['💥 황금 실린더 역폭발 -6!', '적 탄창 0 · 빈틈!']
-            : ['난사 중단!', '빈틈'],
+            : [gatekeeperStop ?? '난사 중단!', '빈틈'],
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -857,7 +862,7 @@ export function resolveExchange(
           cutInColor: emperorInterrupted ? '#f5b82e' : undefined,
           summary: emperorInterrupted
             ? `${actor.name} 황금탄 장전 저지 → 실린더 대역폭발! (-6 HP · 탄창 0 · 빈틈!)`
-            : `${actor.name} 선공 피격으로 ${stats.shortLabel} 시전 중단! (빈틈 노출)`,
+            : gatekeeperStop ?? `${actor.name} 선공 피격으로 ${stats.shortLabel} 시전 중단! (빈틈 노출)`,
         });
         if (emperorInterrupted && actor.hp <= 0) {
           winner = target.side;
@@ -2591,6 +2596,10 @@ export function resolveExchange(
             if (target.side === 'player' && activeRealm === 'gothic') {
               actor.hp = Math.max(0, actor.hp - 6);
               dodgeTags.push('🥈 은탄 출혈 -6!');
+              if (actor.spriteId === 'dracula') {
+                actor.abyssBossOpening = 'silver';
+                dodgeTags.push('은탄 낙인 · 다음 적중 흡혈 차단');
+              }
             }
             if (target.side === 'player' && target.markStacks > 0) {
               target.markStacks = Math.max(0, target.markStacks - 1);
@@ -3463,6 +3472,7 @@ export function resolveExchange(
       // Guard, Persistent Shield & Spartan Reflect interaction
       let brokeGuard = false;
       let reflected = false;
+      const hadBoilerShield = target.spriteId === 'count_volt' && target.shield > 0 && target.shieldReflect;
       const targetHasProtection = target.guarding || target.shield > 0;
       if (targetHasProtection) {
         if (stats.guardBreak) {
@@ -3945,9 +3955,22 @@ export function resolveExchange(
         bonusTags.push('🛡️ 용린 감쇄(1뎀 고정! 훅 파쇄 필수!)');
       }
 
+      if (isPlayer && brokeGuard && move === 'hook') {
+        if (hadBoilerShield) {
+          target.abyssBossOpening = 'vent';
+          bonusTags.push('보일러 감압 · 다음 증기 캐논 불발');
+        } else if (target.spriteId === 'bahamut' && activeRealm === 'dragon') {
+          target.abyssBossOpening = 'core';
+          bonusTags.push('용린 핵 노출 · 다음 어퍼컷 +4');
+        }
+      }
+
       // Realm 3 (121~130F Gothic Blood Moon) & blood_fang: Enemy drains HP on hit (35%, capped at +10)!
       if (!isPlayer && damage > 0) {
-        if (activeRealm === 'gothic') {
+        if (actor.abyssBossOpening === 'silver') {
+          actor.abyssBossOpening = undefined;
+          bonusTags.push('은탄 낙인 · 흡혈 차단');
+        } else if (activeRealm === 'gothic') {
           const drain = Math.min(10, Math.max(2, Math.round(damage * 0.35))) + (move === 'blood_fang' ? 2 : 0);
           actor.hp = Math.min(actor.maxHp, actor.hp + drain);
           bonusTags.push(`🩸 블러드 문 흡혈 +${drain}!`);
@@ -3959,6 +3982,18 @@ export function resolveExchange(
 
       if (damage > 0) {
         if (isPlayer) {
+          if (beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
+            if (target.spriteId === 'blackbeard' && eMove === 'cannon_blast') {
+              gatekeeperInterrupt = '갑판 대포 심지 절단!';
+            } else if (target.spriteId === 'ramses' && eMove === 'mummy_bind' && dist >= 3) {
+              gatekeeperInterrupt = '3칸 이상 선공 · 붕대 견인 절단!';
+            }
+          }
+          if (move === 'upper' && target.abyssBossOpening === 'core') {
+            target.abyssBossOpening = undefined;
+            damage += 4;
+            bonusTags.push('용린 핵 직격 +4!');
+          }
           if (abyssCast && beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
             const castPunish = target.spriteId === 'origin' ? 14 : 7;
             damage += castPunish;
@@ -3969,6 +4004,11 @@ export function resolveExchange(
             actor.frostStacks = 0;
             damage += 2;
             bonusTags.push('🔥 해동 +2!');
+            if (move === 'upper' && target.spriteId === 'freyja') {
+              damage += 3;
+              target.ammo = Math.max(0, target.ammo - 1);
+              bonusTags.push('얼음 왕관 파쇄 +3 · 적 탄창 −1!');
+            }
           }
           if (move === 'upper' && !frostRelicUsed && hasRelic(playerRelics, 'relic_frost')) {
             frostRelicUsed = true;
@@ -3980,9 +4020,16 @@ export function resolveExchange(
               enemy.casinoTax = true;
               enemy.shield = Math.min(3, enemy.shield + 1);
               bonusTags.push('🎰 딜러 세금 · 적 실드 +1');
-            } else if (brokeGuard || wasCounter || playerComboHits >= 2) {
-              damage += 2;
-              bonusTags.push('🃏 정타 +2!');
+            } else {
+              if (brokeGuard || wasCounter || playerComboHits >= 2) {
+                damage += 2;
+                bonusTags.push('🃏 정타 +2!');
+              }
+              if (target.spriteId === 'royal_flush' && enemy.casinoTax && brokeGuard && move === 'hook') {
+                enemy.casinoTax = false;
+                actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
+                bonusTags.push('판돈 회수 · 세금 해제 · 탄창 +1!');
+              }
             }
           }
           if (activeRealm === 'abyss') {
@@ -5216,7 +5263,11 @@ export function resolveExchange(
     }
   }
 
-  if (activeRealm === 'abyss') enemy.abyssLockedMove = playerPlan[0];
+  if (activeRealm === 'abyss') {
+    const lifted = enemy.spriteId === 'dagon' && initialEnemy.abyssInsight &&
+      !winner && playerPlan.length === 3 && new Set(playerPlan).size === 3;
+    enemy.abyssLockedMove = lifted ? undefined : playerPlan[0];
+  }
   // Reflect and hazard damage also respect the finale seal.
   if (enemy.spriteId === 'metatron' && enemy.hp <= 0 && !metatronCritFinish) {
     enemy.hp = 1;

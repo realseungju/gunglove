@@ -1,3 +1,4 @@
+import { getAbyssGatekeeper } from './abyssGatekeepers';
 import { getAbyssSpecialist } from './abyssSpecialists';
 import { MOVES } from './moves';
 import type {
@@ -1225,8 +1226,9 @@ export function planEnemyBeats(
 ): PlannedBeat[] {
   const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
   const specialist = getAbyssSpecialist(archetype.id);
-  const telegraph = specialist && !mutators?.includes('mut_fog')
-    ? beats.findIndex((beat) => beat.move === specialist.strike) : -1;
+  const revealedMove = getAbyssGatekeeper(archetype.id)?.revealedMove ??
+    (mutators?.includes('mut_fog') ? undefined : specialist?.strike);
+  const telegraph = revealedMove ? beats.findIndex((beat) => beat.move === revealedMove) : -1;
   if (telegraph >= 0) {
     const beat = beats[telegraph];
     beat.hidden = false;

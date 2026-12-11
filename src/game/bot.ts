@@ -122,7 +122,9 @@ function chooseGatekeeperPlan(
         // One step at the edge can defeat the pull. Closer in, weave it.
         const canOutrangePull =
           distance === 4 && canRetreat && !nearOppositeCorners && !(beatIndex === 0 && player.sandSlowed);
-        preferences = canOutrangePull ? ['backstep', 'slip'] : ['slip', 'backstep'];
+        const canCutPull = enemy.spriteId === 'ramses' && distance === 4 && !advanced &&
+          !(beatIndex === 0 && player.sandSlowed);
+        preferences = canCutPull ? ['jab', 'backstep', 'slip'] : canOutrangePull ? ['backstep', 'slip'] : ['slip', 'backstep'];
       } else if (enemyMove === 'solar_obelisk' && moveInRange('solar_obelisk')) {
         preferences = distance === 5 && canRetreat && !nearOppositeCorners
           ? ['backstep', 'slip']

@@ -1,3 +1,5 @@
+import { getAbyssEncounter } from './abyssEncounters';
+import { getAbyssGatekeeper } from './abyssGatekeepers';
 import { createAbyssSpecialists, getAbyssSpecialistHp } from './abyssSpecialists';
 import {
   BOXING_LEGENDS_ENEMIES,
@@ -903,9 +905,12 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
 
   if (isSuperBoss) {
     const boss = TOWER_BOSSES[f];
+    const gimmick = getAbyssGatekeeper(boss.id);
     return {
       floor: f,
-      archetype: boss,
+      archetype: gimmick ? {
+        ...boss, abyssFloor: f, passiveDesc: `${gimmick.name} · ${gimmick.rule}`, styleTip: gimmick.counter,
+      } : boss,
       mutators: TOWER_BOSS_MUTATORS[f] ?? [],
       realm,
       isSuperBoss: true,
@@ -915,8 +920,11 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
 
   if (realm) {
     const pool = REALM_NORMAL_ENEMIES[realm.id];
-    const base = (savedEnemyId && pool.find((enemy) => enemy.id === savedEnemyId))
-      || pool[REALM_FLOOR_LINEUP[f - realm.floorStart]];
+    const normalSlot = REALM_FLOOR_LINEUP[f - realm.floorStart];
+    const resumeSlot = savedEnemyId ? pool.findIndex((enemy) => enemy.id === savedEnemyId) : -1;
+    const slot = resumeSlot >= 0 ? resumeSlot : normalSlot;
+    const base = pool[slot];
+    const abyssFloor = slot === normalSlot ? f : realm.floorStart + slot;
     const scaledHp = f >= 191 ? Math.round(196 + (f - 191) * 1.05)
       : f >= 151 ? Math.round(170 + (f - 151) * 0.86) : Math.round(92 + (f - 101) * 1.6);
     const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
@@ -927,6 +935,8 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
       floor: f,
       archetype: {
         ...base,
+        abyssFloor,
+        name: getAbyssEncounter(abyssFloor)?.name ?? base.name,
         title: `${f}F · ${realm.icon} ${realm.name}`,
         maxHp: getAbyssSpecialistHp(scaledHp, base.id),
       },

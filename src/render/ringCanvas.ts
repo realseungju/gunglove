@@ -3793,6 +3793,8 @@ export class RingCanvas {
           fy + 4,
           enemyHeadOff,
           enemyScaleX,
+          undefined,
+          this.enemyState.abyssFloor,
         );
       }
 

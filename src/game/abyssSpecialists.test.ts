@@ -31,7 +31,7 @@ describe('Abyss Staircase regular encounters', () => {
         expect(getTowerFloorConfig(floor, specialist.id).archetype).toEqual(archetype);
         moves.add(def.id);
       }
-      expect(getTowerFloorConfig(start + 9, regular).archetype).toBe(TOWER_BOSSES[start + 9]);
+      expect(getTowerFloorConfig(start + 9, regular).archetype.id).toBe(TOWER_BOSSES[start + 9].id);
     }
     expect(moves.size).toBe(20);
   });

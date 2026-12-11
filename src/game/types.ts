@@ -393,6 +393,8 @@ export interface PerkDef {
 }
 
 export interface FighterState {
+  abyssFloor?: number;
+  abyssBossOpening?: 'vent' | 'silver' | 'core';
   side: Side;
   name: string;
   title: string;
@@ -581,6 +583,7 @@ export interface BeatEvent {
 }
 
 export interface EnemyArchetype {
+  abyssFloor?: number;
   id: Exclude<FighterSpriteId, 'player'>;
   name: string;
   title: string;

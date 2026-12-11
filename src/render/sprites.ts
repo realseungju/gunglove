@@ -1,5 +1,6 @@
 import { getAbyssSpecialist } from '../game/abyssSpecialists';
 import type { AbyssSpecialistId, FighterSpriteId, RealmId } from '../game/types';
+import { getAbyssFighterDesign, type AbyssArmorPiece } from './abyssFighter';
 import { tryDrawSheetFrame } from './spriteSheet';
 
 export type { FighterSpriteId };
@@ -1527,6 +1528,22 @@ function box3(
   }
 }
 
+function drawAbyssArmor(
+  ctx: CanvasRenderingContext2D, px: number, x: number, y: number,
+  pieces: readonly AbyssArmorPiece[], palette: FighterPalette, color: (hex: string) => string,
+): void {
+  const materials = { steel: palette.steel, armor: palette.gear, dark: palette.gearDark, accent: palette.trim };
+  for (const [dx, dy, w, h, shade] of pieces) {
+    const fill = color(materials[shade]);
+    if (w < 3 || h < 3) {
+      pxRect(ctx, px, x + dx, y + dy, w, h, fill);
+    } else {
+      box3(ctx, px, x + dx, y + dy, w, h, fill, color(palette.ink),
+        color(shade === 'steel' ? palette.steelHi : palette.gearHi), color(palette.gearDark));
+    }
+  }
+}
+
 /**
  * Draws an articulated pixel limb between two joints with crisp 1px ink outline + 2-tone shading.
  */
@@ -1601,6 +1618,7 @@ function drawKoDownLayout(
   spriteId: FighterSpriteId,
   flashWhite: boolean,
   headgearOff: boolean,
+  design?: NonNullable<ReturnType<typeof getAbyssFighterDesign>>,
 ): void {
   const c = (col: string) => (flashWhite ? '#ffffff' : col);
   const ink = c(pal.ink);
@@ -1638,11 +1656,11 @@ function drawKoDownLayout(
   pxRect(ctx, px, 0, -8, 2, 7, trim);
 
   // Torso lying flat on back (-12..0)
-  const torsoCol = isSpartan ? gear : isSamurai || isPhilosopher ? shorts : skin;
-  const torsoHi = isSpartan ? gearHi : isSamurai || isPhilosopher ? trim : skinHi;
-  const torsoDk = isSpartan ? gearDark : isSamurai || isPhilosopher ? shortsDark : skinDark;
+  const torsoCol = design || isSpartan ? gear : isSamurai || isPhilosopher ? shorts : skin;
+  const torsoHi = design || isSpartan ? gearHi : isSamurai || isPhilosopher ? trim : skinHi;
+  const torsoDk = design || isSpartan ? gearDark : isSamurai || isPhilosopher ? shortsDark : skinDark;
   box3(ctx, px, -12, -8, 12, 7, torsoCol, ink, torsoHi, torsoDk);
-  if (!isSpartan && !isSamurai && !isPhilosopher) {
+  if (!design && !isSpartan && !isSamurai && !isPhilosopher) {
     // Chest & ab shading on flat torso
     pxRect(ctx, px, -8, -7, 1, 5, skinDark);
     pxRect(ctx, px, -4, -6, 1, 4, skinDark);
@@ -1666,7 +1684,9 @@ function drawKoDownLayout(
   // Open groggy mouth
   pxRect(ctx, px, -14, -3, 2, 2, '#7f1d1d');
 
-  if (isPhilosopher) {
+  if (design && !headgearOff) {
+    drawAbyssArmor(ctx, px, -20, -10, design.helmet, pal, c);
+  } else if (isPhilosopher) {
     box3(ctx, px, -22, -10, 7, 4, hair, ink, hairHi);
     box3(ctx, px, -14, -10, 5, 3, hair, ink, hairHi);
   } else if (isPlayer) {
@@ -2121,16 +2141,37 @@ export function drawFighterSprite(
   headgearOff = false,
   scaleXMult = 1,
   tintColor?: string,
+  abyssFloor?: number,
 ): void {
+  const design = getAbyssFighterDesign(abyssFloor);
   // High-density unit size: scale relative to legacy pixelSize (legacy 3 -> high-density 2)
   const px = Math.max(1.5, (pixelSize * 2) / 3);
   const specialist = getAbyssSpecialist(fighterId);
   const spriteId = specialist ? REALM_FIGHTER_BASE[specialist.realm] : fighterId as BaseFighterSpriteId;
   const basePalette = PALETTES[spriteId];
-  const pal = specialist
-    ? { ...basePalette, trim: specialist.kit.accent, gearHi: specialist.kit.accent }
-    : basePalette;
-  const cfg = POSES[pose];
+  const pal = design ? {
+    ...basePalette,
+    gear: design.colors[0], gearHi: design.colors[1], gearDark: design.colors[2],
+    glove: design.colors[0], gloveHi: design.colors[1], gloveDark: design.colors[2],
+    trim: design.accent ?? basePalette.trim,
+  } : specialist ? { ...basePalette, trim: specialist.kit.accent, gearHi: specialist.kit.accent } : basePalette;
+  const originalPose = POSES[pose];
+  const stance = design?.stance === 'wide'
+    ? { ...originalPose, fFootX: originalPose.fFootX + 2, bFootX: originalPose.bFootX - 2 }
+    : design?.stance === 'low'
+      ? { ...originalPose, headY: originalPose.headY + 3, torsoTiltY: originalPose.torsoTiltY + 2 }
+      : originalPose;
+  const idle = pose === 'idle_a' || pose === 'idle_b';
+  const forwardWeapon = design?.gear === 'rifle' || design?.gear === 'cannon' || design?.gear === 'crossbow';
+  const shoulderWeapon = design?.gear === 'staff' || design?.gear === 'spear';
+  const cfg = design && idle ? {
+    ...stance,
+    fHandX: stance.fHandX + (forwardWeapon ? 4 : shoulderWeapon ? 0 : -3),
+    fHandY: stance.fHandY + (forwardWeapon ? -1 : shoulderWeapon ? 2 : 6),
+    bHandX: stance.bHandX - (design.stance === 'wide' ? 4 : 2),
+    bHandY: stance.bHandY + 3,
+  } : stance;
+  const hover = design?.stance === 'hover' && idle ? (pose === 'idle_a' ? 2 : 3) * px : 0;
 
   const isSpartan = spriteId === 'spartan';
   const isSamurai = spriteId === 'samurai';
@@ -2161,7 +2202,7 @@ export function drawFighterSprite(
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.fillStyle = `rgba(0, 0, 0, ${0.48 * shadowScale})`;
-    const shadowBase = pose === 'ko_down' ? 38 : isHeavy || isSpartan ? 26 : 22;
+    const shadowBase = pose === 'ko_down' ? 38 : design?.boss || isHeavy || isSpartan ? 26 : 22;
     const shadowW = Math.round(shadowBase * px * shadowScale);
     ctx.fillRect(
       Math.round(centerX - shadowW / 2),
@@ -2173,7 +2214,7 @@ export function drawFighterSprite(
   }
 
   // Phase 2 hook: if a 64x64 sprite sheet PNG+JSON exists in public/sprites/, draw it directly!
-  if (!flashWhite && !tintColor && tryDrawSheetFrame(ctx, fighterId, pose, centerX, footY, facingLeft, alpha)) {
+  if (!design && !flashWhite && !tintColor && tryDrawSheetFrame(ctx, fighterId, pose, centerX, footY, facingLeft, alpha)) {
     return;
   }
 
@@ -2184,7 +2225,7 @@ export function drawFighterSprite(
     ctx.translate(Math.round(centerX), Math.round(footY));
     if (facingLeft) ctx.scale(-1, 1);
     if (pose === 'ko_down') {
-      drawKoDownLayout(ctx, px, pal, spriteId, flashWhite, headgearOff);
+      drawKoDownLayout(ctx, px, pal, spriteId, flashWhite, headgearOff, design ?? undefined);
     } else {
       drawKoAirLayout(ctx, px, pal, spriteId, pose, flashWhite, headgearOff);
     }
@@ -2210,7 +2251,7 @@ export function drawFighterSprite(
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.translate(Math.round(centerX), Math.round(footY));
+  ctx.translate(Math.round(centerX), Math.round(footY - hover));
   if (angleRad !== 0) {
     ctx.translate(0, -16 * px);
     ctx.rotate(angleRad);
@@ -2223,7 +2264,7 @@ export function drawFighterSprite(
   const hipY = cfg.hipY;
   const shoulderX = hipX + cfg.torsoLean;
   const shoulderY = hipY - 10 + cfg.torsoTiltY;
-  const torsoW =
+  const torsoW = design?.torso[0] ?? (
     isKing ||
     spriteId === 'foreman' ||
     spriteId === 'lubu' ||
@@ -2236,8 +2277,8 @@ export function drawFighterSprite(
       ? 13
       : isSpartan || spriteId === 'tyson' || spriteId === 'chronos' || spriteId === 'prometheus' || spriteId === 'alpha_omega'
         ? 11
-        : 10;
-  const torsoH =
+        : 10);
+  const torsoH = design?.torso[1] ?? (
     isKing ||
     spriteId === 'foreman' ||
     spriteId === 'lubu' ||
@@ -2247,11 +2288,13 @@ export function drawFighterSprite(
     spriteId === 'leviathan' ||
     spriteId === 'asura'
       ? 13
-      : 11;
+      : 11);
   const torsoX = Math.round((hipX + shoulderX) / 2 - torsoW / 2);
   const torsoY = shoulderY - 1;
 
-  if (specialist?.role === 'vanguard') {
+  if (design) {
+    if (design.silhouette) drawAbyssArmor(ctx, px, torsoX, torsoY, design.silhouette, pal, c);
+  } else if (specialist?.role === 'vanguard') {
     box3(ctx, px, torsoX - 4, torsoY - 1, 10, 7, gear, ink, trim, gearDark);
     box3(ctx, px, torsoX + torsoW - 5, torsoY, 9, 6, gear, ink, trim, gearDark);
   } else if (specialist?.role === 'artillery') {
@@ -2261,7 +2304,7 @@ export function drawFighterSprite(
   }
 
   // 0. Flowing Cape / Duster / Scarf / Cyber Wings behind iconic bosses!
-  if (spriteId === 'valkyrie') {
+  if (!design && spriteId === 'valkyrie') {
     // Aerodynamic White-Crimson Jet-Pack Wings + Glowing Thruster Flames!
     const flap = pose === 'idle_b' || pose === 'upper' || pose === 'cross' ? -2 : 0;
     box3(ctx, px, torsoX - 11, torsoY - 5 + flap, 11, 5, '#e2e8f0', ink, '#ffffff', '#94a3b8');
@@ -2324,7 +2367,7 @@ export function drawFighterSprite(
     box3(ctx, px, torsoX - 11, torsoY - 14 + bob, 4, 22, '#a855f7', ink, '#f5d0fe', '#4c1d95');
     box3(ctx, px, torsoX - 8, torsoY + 2, 9, 17, '#0f0a24', ink, '#c084fc', '#04020a');
     pxRect(ctx, px, torsoX - 7, torsoY + 16, 7, 2, '#fde047');
-  } else if (
+  } else if (!design && (
     isSpartan ||
     isKing ||
     isRicochet ||
@@ -2339,7 +2382,7 @@ export function drawFighterSprite(
     spriteId === 'dracula' ||
     spriteId === 'ramses' ||
     spriteId === 'bahamut'
-  ) {
+  )) {
     const wave = pose === 'idle_b' || pose === 'jab' || pose === 'cross' || pose === 'hook' ? 2 : 0;
     const capeCol = isRicochet || spriteId === 'kage' ? gear : shorts;
     const capeDk = isRicochet || spriteId === 'kage' ? gearDark : shortsDark;
@@ -2359,7 +2402,11 @@ export function drawFighterSprite(
   const bElbowY = Math.round((shoulderY + 2 + cfg.bHandY) / 2) + 2;
   pxLimb(ctx, px, shoulderX - 2, shoulderY + 2, bElbowX, bElbowY, 3, skinDark, ink);
   pxLimb(ctx, px, bElbowX, bElbowY, cfg.bHandX, cfg.bHandY, 3, skinDark, ink);
-  drawWeaponGlove(ctx, px, cfg.bHandX, cfg.bHandY, cfg, pose, spriteId, pal, flashWhite, false, tintColor);
+  if (design) {
+    box3(ctx, px, cfg.bHandX - 2, cfg.bHandY - 3, 5, 4, gearDark, ink, gearHi, gearDark);
+  } else {
+    drawWeaponGlove(ctx, px, cfg.bHandX, cfg.bHandY, cfg, pose, spriteId, pal, flashWhite, false, tintColor);
+  }
 
   // 3. Front Leg (Thigh -> Knee -> Shin -> Laced Boot)
   pxLimb(ctx, px, hipX + 2, hipY, cfg.fKneeX, cfg.fKneeY, 4, skin, ink, skinHi);
@@ -2381,9 +2428,22 @@ export function drawFighterSprite(
     pxRect(ctx, px, hipX - 6, hipY - 3, 12, 2, trim); // championship waistband
     pxRect(ctx, px, hipX - 1, hipY - 3, 3, 2, '#ffffff'); // belt buckle
   }
+  if (design?.body === 'roller') {
+    box3(ctx, px, hipX - 9, hipY + 5, 21, 6, gearDark, ink, gearHi, gearDark);
+    for (let tread = 0; tread < 4; tread++) {
+      pxRect(ctx, px, hipX - 7 + tread * 5, hipY + 7, 2, 2, gear);
+    }
+  } else if (design?.body === 'wraith' || design?.body === 'iceQueen') {
+    box3(ctx, px, hipX - 5, hipY + 2, 7, 12, gearDark, ink, gearHi, gearDark);
+    pxRect(ctx, px, hipX - 2, hipY + 3, 2, 10, gear);
+  }
 
   // 5. Torso (3-tone shaded anatomy / armor / gi)
-  if (isSamurai) {
+  if (design) {
+    box3(ctx, px, torsoX, torsoY, torsoW, torsoH, gear, ink, gearHi, gearDark);
+    pxRect(ctx, px, torsoX + 1, torsoY + 2, 2, torsoH - 4, gearHi);
+    if (design.armor) drawAbyssArmor(ctx, px, torsoX, torsoY, design.armor, pal, c);
+  } else if (isSamurai) {
     box3(ctx, px, torsoX, torsoY, torsoW, torsoH, shorts, ink, '#475569', shortsDark);
     // Crossed kimono lapel + crimson obi sash
     pxRect(ctx, px, torsoX + 2, torsoY + 1, 2, 5, '#e2e8f0');
@@ -2636,7 +2696,9 @@ export function drawFighterSprite(
         pxRect(ctx, px, hx + headW - 4, hy + 6, 3, 1, skinDark);
       }
 
-      if (isPlayer) {
+    if (design) {
+      if (!headgearOff) drawAbyssArmor(ctx, px, hx, hy, design.helmet, pal, c);
+    } else if (isPlayer) {
         // Spiky black hair + red ninja headband with 2 trailing tails!
         box3(ctx, px, hx - 2, hy - 3, headW + 3, 4, hair, ink, hairHi);
         pxRect(ctx, px, hx - 3, hy - 5, 3, 3, hair);
@@ -2904,13 +2966,19 @@ export function drawFighterSprite(
   const fElbowY = Math.round((shoulderY + 2 + cfg.fHandY) / 2) + 2;
   pxLimb(ctx, px, shoulderX + 2, shoulderY + 2, fElbowX, fElbowY, 4, skin, ink, skinHi);
   pxLimb(ctx, px, fElbowX, fElbowY, cfg.fHandX, cfg.fHandY, 3, skin, ink, skinHi);
-  drawWeaponGlove(ctx, px, cfg.fHandX, cfg.fHandY, cfg, pose, spriteId, pal, flashWhite, true, tintColor);
-  if (specialist?.role === 'vanguard') {
-    box3(ctx, px, cfg.fHandX + 1, cfg.fHandY - 6, 8, 6, gear, ink, trim, gearDark);
-    pxRect(ctx, px, cfg.fHandX + 7, cfg.fHandY - 7, 3, 3, trim);
-  } else if (specialist?.role === 'artillery') {
-    box3(ctx, px, cfg.fHandX + 2, cfg.fHandY - 4, 11, 4, gearDark, ink, gearHi, ink);
-    pxRect(ctx, px, cfg.fHandX + 12, cfg.fHandY - 3, 2, 2, trim);
+  if (design) {
+    box3(ctx, px, cfg.fHandX - 2, cfg.fHandY - 3, design.stance === 'wide' ? 7 : 5, 5, gear, ink, gearHi, gearDark);
+    pxRect(ctx, px, cfg.fHandX, cfg.fHandY, 2, 1, trim);
+    drawAbyssArmor(ctx, px, cfg.fHandX, cfg.fHandY, design.weapon, pal, c);
+  } else {
+    drawWeaponGlove(ctx, px, cfg.fHandX, cfg.fHandY, cfg, pose, spriteId, pal, flashWhite, true, tintColor);
+    if (specialist?.role === 'vanguard') {
+      box3(ctx, px, cfg.fHandX + 1, cfg.fHandY - 6, 8, 6, gear, ink, trim, gearDark);
+      pxRect(ctx, px, cfg.fHandX + 7, cfg.fHandY - 7, 3, 3, trim);
+    } else if (specialist?.role === 'artillery') {
+      box3(ctx, px, cfg.fHandX + 2, cfg.fHandY - 4, 11, 4, gearDark, ink, gearHi, ink);
+      pxRect(ctx, px, cfg.fHandX + 12, cfg.fHandY - 3, 2, 2, trim);
+    }
   }
 
   ctx.restore();

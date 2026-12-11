@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { sfx } from './audio/sfx';
 import { BGM_TRACKS, bgm, resolveBgmTrack } from './audio/bgm';
+import { getAbyssGatekeeper } from './game/abyssGatekeepers';
 import {
   createEnemyScoutState,
   LEAGUE_ORDER,
@@ -241,6 +242,8 @@ function getTurnOrderBadge(
 }
 
 function shortRoundTip(arch: EnemyArchetype): string {
+  const gimmick = getAbyssGatekeeper(arch.id);
+  if (gimmick) return `${gimmick.name} · ${gimmick.counter}`;
   switch (arch.id) {
     case 'rookie':
       return 'R1 루키 · 가드 실드는 훅 파쇄! 1공개·1힌트·1???를 읽으며 교전';
@@ -318,24 +321,14 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return '100F 알파 & 오메가 · P1 사거리 반전(원거리↔근접) → P2 6챔피언 소환 → P3 10 vs 10 순수 건복싱!!';
     case 'corsair_gunner':
       return '101~109F 🏴‍☠️ 폭풍 갑판 · 3칸↑ 원거리 명중-20%·넉백0 + 매 턴 파도 표류! 중근접 돌진!';
-    case 'blackbeard':
-      return '110F 🏴‍☠️ 해적왕 블랙비어드 · 폭풍 갑판(원거리-20%/표류) · 럼주 실드는 훅 파쇄, 대포는 위빙 카운터!';
     case 'steam_golem':
       return '111~119F ⚙️ 과압 보일러 · 3공격 연타 시 과압 폭발(-6·탄-2)! 풋워크 섞으면 증기 배기(+2·+1탄)!';
-    case 'count_volt':
-      return '120F ⚙️ 증기 황제 볼트 백작 · 3공격 금지(과압-6) · 풋워크 증기 배기 + 보일러 반사방벽 훅 파쇄(-5)!';
     case 'crimson_thrall':
       return '121~129F 🦇 블러드 문 · 피격 시 적 50% 흡혈! 맞딜 금지 → 위빙 회피로 은탄 출혈(-4)!';
-    case 'dracula':
-      return '130F 🦇 진조 드라큘라 · 블러드 문(50% 흡혈) + 송곳니 추가 흡혈! 위빙·잔상 회피로 은탄 출혈(-4) 누적!';
     case 'anubis_guard':
       return '131~139F 🏜️ 모래 늪 · 1칸 종료 시 모래 침식(-4·B1 속도-1)! 백스텝 후 3칸↑ 사막 조준(+3뎀)!';
-    case 'ramses':
-      return '140F 🏜️ 불멸의 파라오 람세스 · 붕대는 위빙하거나 백스텝으로 사거리 밖! 3~4칸에서 라이트(+3), 석관 방벽은 훅 파쇄!';
     case 'drake_knight':
       return '141~149F 🐉 용린 갑각 · 매 턴 실드+2(잽·라이트 1뎀 고정)! 훅으로 용린 폭발(+6·2턴 봉인) 후 어퍼 강타!';
-    case 'bahamut':
-      return '150F 🐉 화염 고룡 바하무트 · 훅 파쇄(+6·턴 시작 재생 2턴 봉인) 후 어퍼컷! 1칸으로 붙으면 용염 브레스 회피, 용미 강타는 위빙!';
     default:
       return arch.styleTip;
   }
@@ -421,6 +414,11 @@ class GungloveApp {
         ? towerCfg.archetype
         : LEAGUES[snap.leagueId]?.enemies[snap.roundIndex];
       if (!arch) return null;
+      const enemy = cloneFighter(snap.enemy);
+      if (arch.abyssFloor !== undefined) {
+        enemy.abyssFloor = arch.abyssFloor;
+        enemy.name = arch.name;
+      }
       const relics = resolveActiveRelics(
         this.meta.equippedRelic,
         snap.runAbsorbedRelics ?? [],
@@ -442,7 +440,7 @@ class GungloveApp {
         roundIndex: snap.roundIndex,
         turnNumber: snap.turnNumber,
         player: cloneFighter(snap.player),
-        enemy: cloneFighter(snap.enemy),
+        enemy,
         enemyScout: scout,
         enemyPlan: snap.enemyPlan.map((b) => ({ ...b })),
         playerPlan: [],
@@ -1978,15 +1976,19 @@ class GungloveApp {
         ? `🛡 실드 x${e.shield}${e.shieldReflect ? '(반사)' : ''} · 훅 파쇄! | `
         : '';
     const realm = getRealmForFloor(this.state.towerFloor)?.id;
+    const gimmick = getAbyssGatekeeper(e.spriteId);
+    if (e.abyssBossOpening === 'vent') return `${shieldPrefix}보일러 감압 · 다음 캐논 불발`;
+    if (e.abyssBossOpening === 'silver') return `${shieldPrefix}은탄 낙인 · 다음 적중 흡혈 차단`;
+    if (e.abyssBossOpening === 'core') return `${shieldPrefix}용린 핵 노출 · 다음 어퍼컷 +4`;
     if (realm === 'frost') {
-      return `${shieldPrefix}❄️ 서리 ${this.state.player.frostStacks ?? 0}/2 · 어퍼컷·전진 공격으로 해동`;
+      return `${shieldPrefix}❄️ 서리 ${this.state.player.frostStacks ?? 0}/2 · ${gimmick ? '어퍼로 왕관 파쇄' : '어퍼·전진으로 해동'}`;
     }
     if (realm === 'casino') {
-      return `${shieldPrefix}🎰 딜러 세금 ${e.casinoTax ? '다음 피격 +2' : '대기'}`;
+      return `${shieldPrefix}🎰 딜러 세금 ${e.casinoTax ? '다음 피격 +2' : '대기'}${gimmick ? ' · 훅 파쇄로 회수' : ''}`;
     }
     if (realm === 'abyss') {
       const locked = e.abyssLockedMove ? MOVES[e.abyssLockedMove].shortLabel : '없음';
-      return `${shieldPrefix}👁️ 봉인 ${locked}${e.abyssInsight ? ' · 심연 간파' : ''}`;
+      return `${shieldPrefix}👁️ 봉인 ${locked}${e.abyssInsight ? (gimmick ? ' · 서로 다른 3기술로 해제' : ' · 심연 간파') : ''}`;
     }
     if (e.spriteId === 'metatron') {
       return `${shieldPrefix}⚖️ 치명타로 마무리 · 봉인 균열 ${e.metatronSealStrikes ?? 0}/2`;
@@ -1994,6 +1996,7 @@ class GungloveApp {
     if (e.spriteId === 'origin') {
       return `${shieldPrefix}🌌 오리진 ${e.originPhase ?? 1}/2 · 단일 피해 20% 제한`;
     }
+    if (gimmick) return `${shieldPrefix}${gimmick.name}`;
     if (e.spriteId === 'samurai') {
       return `${shieldPrefix}발도 기 ${'🔥'.repeat(e.iaidoCharge) || '0'}(${e.iaidoCharge}/3) · 파악 ${seen}종`;
     }

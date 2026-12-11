@@ -2293,9 +2293,9 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     pG.pos = 3;
     pG.hp = 80;
     pG.maxHp = 80;
-    const eG = createEnemy(f130.archetype);
+    const eG = createEnemy(getTowerFloorConfig(121).archetype);
     eG.pos = 4;
-    eG.hp = 100; // injured Dracula
+    eG.hp = 100;
     const resG = resolveExchange(
       pG,
       eG,
@@ -2307,7 +2307,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       undefined,
       [],
       [],
-      130,
+      121,
     );
     const slipSilver = resG.events.find((e) => e.beatIndex === 0 && e.type === 'attack_dodged');
     expect(slipSilver?.bonusTags).toContain('🥈 은탄 출혈 -6!');
