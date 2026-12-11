@@ -1210,6 +1210,30 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     shorts: '#23495b', shortsDark: '#071d25', trim: '#a78bfa', gloveHi: '#7dd3fc', glove: '#a78bfa', gloveDark: '#23495b',
     steelHi: '#e9d5ff', steel: '#54727f', steelDark: '#071d25', boots: '#23495b', bootsDark: '#071d25', eye: '#7dd3fc',
   },
+  ark_sentinel: {
+    ink: '#201e35', skinHi: '#fff1c7', skin: '#ad99aa', skinDark: '#5d4d71',
+    hairHi: '#fff1c7', hair: '#5d4d71', gearHi: '#fff1c7', gear: '#5d4d71', gearDark: '#201e35',
+    shorts: '#5d4d71', shortsDark: '#201e35', trim: '#f59e0b', gloveHi: '#fff1c7', glove: '#f59e0b', gloveDark: '#5d4d71',
+    steelHi: '#fffbdc', steel: '#ad99aa', steelDark: '#201e35', boots: '#5d4d71', bootsDark: '#201e35', eye: '#fff1c7',
+  },
+  metatron: {
+    ink: '#171124', skinHi: '#fff5d8', skin: '#b6a4a0', skinDark: '#665593',
+    hairHi: '#fff5d8', hair: '#665593', gearHi: '#fff5d8', gear: '#665593', gearDark: '#171124',
+    shorts: '#665593', shortsDark: '#171124', trim: '#facc15', gloveHi: '#fff5d8', glove: '#facc15', gloveDark: '#665593',
+    steelHi: '#fffad6', steel: '#b6a4a0', steelDark: '#171124', boots: '#665593', bootsDark: '#171124', eye: '#fff5d8',
+  },
+  void_weaver: {
+    ink: '#100d21', skinHi: '#d8b4fe', skin: '#71518e', skinDark: '#312056',
+    hairHi: '#d8b4fe', hair: '#312056', gearHi: '#d8b4fe', gear: '#312056', gearDark: '#100d21',
+    shorts: '#312056', shortsDark: '#100d21', trim: '#8b5cf6', gloveHi: '#d8b4fe', glove: '#8b5cf6', gloveDark: '#312056',
+    steelHi: '#f3e8ff', steel: '#71518e', steelDark: '#100d21', boots: '#312056', bootsDark: '#100d21', eye: '#d8b4fe',
+  },
+  origin: {
+    ink: '#090819', skinHi: '#ddd6fe', skin: '#63609b', skinDark: '#282149',
+    hairHi: '#ddd6fe', hair: '#282149', gearHi: '#ddd6fe', gear: '#282149', gearDark: '#090819',
+    shorts: '#282149', shortsDark: '#090819', trim: '#c084fc', gloveHi: '#ddd6fe', glove: '#c084fc', gloveDark: '#282149',
+    steelHi: '#f5f3ff', steel: '#63609b', steelDark: '#090819', boots: '#282149', bootsDark: '#090819', eye: '#ddd6fe',
+  },
 };
 
 /**
@@ -2824,6 +2848,17 @@ export function drawFighterSprite(
         }
         if (tall) box3(ctx, px, hx + 1, hy - 5, headW - 2, 5, pal.glove, ink, pal.gearHi, pal.ink);
         pxRect(ctx, px, hx + 2, hy + 1, headW - 3, 2, pal.eye);
+      } else if (spriteId === 'ark_sentinel' || spriteId === 'metatron') {
+        const haloY = hy - (spriteId === 'metatron' ? 9 : 6);
+        box3(ctx, px, hx - 3, haloY, headW + 6, 2, pal.trim, ink, pal.steelHi, pal.gearDark);
+        box3(ctx, px, hx - 2, hy + 1, 3, 7, pal.gearHi, ink, pal.trim, pal.gear);
+        box3(ctx, px, hx + headW - 1, hy + 1, 3, 7, pal.gearHi, ink, pal.trim, pal.gear);
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 3, 2, pal.eye);
+      } else if (spriteId === 'void_weaver' || spriteId === 'origin') {
+        box3(ctx, px, hx - 2, hy - 4, headW + 4, 4, pal.gear, ink, pal.trim, pal.gearDark);
+        const eyeWidth = spriteId === 'origin' ? headW - 2 : 4;
+        pxRect(ctx, px, hx + 1, hy + 2, eyeWidth, 2, pal.eye);
+        pxRect(ctx, px, hx + 3, hy - 2, 2, 2, '#ffffff');
       } else if (spriteId === 'drake_knight' || spriteId === 'bahamut') {
         // Swept Crimson-Gold Dragon Horns + Blazing Visor!
         const hornH = spriteId === 'bahamut' ? 8 : 5;

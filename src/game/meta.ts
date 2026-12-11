@@ -320,7 +320,7 @@ export function createDefaultGymMeta(): GymMetaState {
   };
 }
 
-export const TOWER_CHECKPOINTS = [31, 41, 51, 61, 71, 81, 91, 101, 111, 121, 131, 141, 151, 161, 171] as const;
+export const TOWER_CHECKPOINTS = [31, 41, 51, 61, 71, 81, 91, 101, 111, 121, 131, 141, 151, 161, 171, 181, 191] as const;
 
 export function recordTowerProgress(
   meta: GymMetaState,
@@ -726,6 +726,10 @@ export function clearGymMeta(): GymMetaState {
   return createDefaultGymMeta();
 }
 
+export function isTrueEndingUnlocked(meta: GymMetaState): boolean {
+  return meta.clearedTowerBossFloors?.includes(200) ?? false;
+}
+
 export function getCheckpointStarterPerkCount(floor: number): number {
   if (floor >= 81) return 4;
   if (floor >= 61) return 3;
@@ -734,6 +738,8 @@ export function getCheckpointStarterPerkCount(floor: number): number {
 }
 
 export function getCheckpointStarterMaxHp(floor: number): number {
+  if (floor >= 191) return 88;
+  if (floor >= 181) return 84;
   if (floor >= 171) return 80;
   if (floor >= 161) return 76;
   if (floor >= 151) return 72;
@@ -770,6 +776,16 @@ export interface SavedRunSnapshot {
   perks: PerkId[];
   runAbsorbedRelics: RelicId[];
   reviveUsedThisRun: boolean;
+  pendingReward?: {
+    perkChoices: PerkId[];
+    cornerChoice: CornermanChoice;
+    pendingSwapPerk: PerkId | null;
+    showAltar: boolean;
+    starterDraftRemaining: number;
+    luckyJackpotText: string | null;
+    perkRerolledThisRound: boolean;
+    freeRerollsUsed: number;
+  };
   stats: {
     turns: number;
     whiffsInduced: number;
@@ -796,7 +812,7 @@ export function loadActiveRun(): SavedRunSnapshot | null {
     if (parsed.version !== 1 || !parsed.player || !parsed.enemy || !Array.isArray(parsed.enemyPlan)) {
       return null;
     }
-    if (parsed.player.hp <= 0 || parsed.enemy.hp <= 0) return null;
+    if (parsed.player.hp <= 0 || (parsed.enemy.hp <= 0 && !parsed.pendingReward)) return null;
     return parsed as SavedRunSnapshot;
   } catch {
     return null;

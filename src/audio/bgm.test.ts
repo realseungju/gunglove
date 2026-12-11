@@ -12,9 +12,9 @@ import { LEAGUE_ORDER, LEAGUES } from '../game/enemies';
 import { getTowerFloorConfig } from '../game/tower';
 
 describe('GUNGLOVE Stage & Boss BGM Engine', () => {
-  it('validates all 36 tracks have exact 48/64-step patterns and valid notes/BPM', () => {
+  it('validates all 40 tracks have exact 48/64-step patterns and valid notes/BPM', () => {
     const trackIds = Object.keys(BGM_TRACKS) as BgmTrackId[];
-    expect(trackIds.length).toBe(36);
+    expect(trackIds.length).toBe(40);
 
     for (const id of trackIds) {
       const spec = BGM_TRACKS[id];
@@ -109,6 +109,7 @@ describe('GUNGLOVE Stage & Boss BGM Engine', () => {
     for (const [floor, track] of [
       [151, 'realm_frost'], [160, 'boss_freyja'], [161, 'realm_casino'],
       [170, 'boss_royal_flush'], [171, 'realm_abyss'], [180, 'boss_dagon'],
+      [181, 'realm_ark'], [190, 'boss_metatron'], [191, 'realm_void'], [200, 'boss_origin'],
     ] as const) {
       const cfg = getTowerFloorConfig(floor);
       expect(resolveBgmTrack('mythic', cfg.archetype.id, floor)).toBe(track);

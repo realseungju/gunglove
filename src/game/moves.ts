@@ -2216,6 +2216,32 @@ export const MOVES: Record<MoveId, MoveDef> = {
     interruptible: true, cutInText: 'THE DEEP ANSWERS', cutInColor: '#a78bfa',
     playerSelectable: false, accent: '#a78bfa', desc: '느린 2~5칸 파동 · 선공 피격 시 시전 붕괴',
   },
+  arc_blade: {
+    id: 'arc_blade', name: '광륜 절단', gunLabel: '광륜 절단', shortLabel: '광륜 절단',
+    kind: 'attack', ammoCost: 1, ammoGain: 0, speed: 3,
+    minRange: 1, maxRange: 4, damage: 6, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    playerSelectable: false, accent: '#fbbf24', desc: '빠른 1~4칸 광륜 투사',
+  },
+  judgment_ray: {
+    id: 'judgment_ray', name: '최후 심판', gunLabel: '최후 심판', shortLabel: '최후 심판',
+    kind: 'attack', ammoCost: 2, ammoGain: 0, speed: 1,
+    minRange: 2, maxRange: 5, damage: 7, advanceBefore: 0, recoilAfter: 0, knockback: 1,
+    interruptible: true, cutInText: 'FINAL JUDGMENT', cutInColor: '#fde68a',
+    playerSelectable: false, accent: '#fde68a', desc: '느린 2~5칸 심판 광선 · 선공으로 저지',
+  },
+  star_shard: {
+    id: 'star_shard', name: '성좌 파편', gunLabel: '성좌 파편', shortLabel: '성좌 파편',
+    kind: 'attack', ammoCost: 1, ammoGain: 0, speed: 2,
+    minRange: 1, maxRange: 3, damage: 4, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    playerSelectable: false, accent: '#c084fc', desc: '1~3칸 성좌 파편',
+  },
+  origin_pulse: {
+    id: 'origin_pulse', name: '특이점 붕괴', gunLabel: '특이점 붕괴', shortLabel: '특이점 붕괴',
+    kind: 'attack', ammoCost: 2, ammoGain: 0, speed: 1,
+    minRange: 1, maxRange: 5, damage: 8, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    interruptible: true, cutInText: 'SINGULARITY COLLAPSE', cutInColor: '#a78bfa',
+    playerSelectable: false, accent: '#a78bfa', desc: '느린 1~5칸 중력 파동 · 선공으로 저지',
+  },
 };
 
 export const PLAYER_ATTACK_MOVES: MoveId[] = ['jab', 'cross', 'upper', 'hook'];

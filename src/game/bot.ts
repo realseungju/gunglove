@@ -595,13 +595,15 @@ function chooseBotPlan(
   return plan;
 }
 
-function isPhaseThreeEnemy(enemy: FighterState): boolean {
+function hasRealmCounterStrategy(enemy: FighterState): boolean {
   return enemy.spriteId === 'frost_sentinel' || enemy.spriteId === 'freyja' ||
     enemy.spriteId === 'neon_dealer' || enemy.spriteId === 'royal_flush' ||
-    enemy.spriteId === 'deep_acolyte' || enemy.spriteId === 'dagon';
+    enemy.spriteId === 'deep_acolyte' || enemy.spriteId === 'dagon' ||
+    enemy.spriteId === 'ark_sentinel' || enemy.spriteId === 'metatron' ||
+    enemy.spriteId === 'void_weaver' || enemy.spriteId === 'origin';
 }
 
-function choosePhaseThreePlan(
+function chooseAbyssCounterPlan(
   player: FighterState, enemy: FighterState, enemyPlan: PlannedBeat[], gym: GymLevels,
 ): MoveId[] {
   const plan: MoveId[] = [];
@@ -612,7 +614,10 @@ function choosePhaseThreePlan(
 
   for (const beat of enemyPlan) {
     const visible = getVisibleMove(beat);
-    const heavy = visible === 'whiteout' || visible === 'royal_showdown' || visible === 'abyssal_call';
+    const heavy = visible === 'whiteout' || visible === 'royal_showdown' || visible === 'abyssal_call' ||
+      visible === 'judgment_ray' || visible === 'origin_pulse';
+    const isArk = enemy.spriteId === 'ark_sentinel' || enemy.spriteId === 'metatron';
+    const isVoid = enemy.spriteId === 'void_weaver' || enemy.spriteId === 'origin';
     const canCounter = visible !== null && MOVES[visible].kind === 'attack' &&
       distance >= MOVES[visible].minRange && distance <= MOVES[visible].maxRange;
     const isFrost = enemy.spriteId === 'freyja' || enemy.spriteId === 'frost_sentinel';
@@ -622,10 +627,13 @@ function choosePhaseThreePlan(
     } else if (heavy) {
       preferences = distance > 2 ? ['jab', 'cross', 'step_in'] : ['hook', 'jab', 'upper', 'step_in'];
     } else if (canCounter && !plan.includes('slip') &&
-        (visible === 'tentacle_lash' || visible === 'loaded_chip' || (visible === 'ice_lance' && frost === 0))) {
+        (visible === 'tentacle_lash' || visible === 'loaded_chip' || visible === 'star_shard' ||
+          (visible === 'ice_lance' && frost === 0))) {
       preferences = ['slip', 'hook', 'jab', 'cross', 'step_in'];
     } else if (distance <= 2 && (shield > 0 || visible === 'guard')) {
       preferences = ['hook', 'jab', 'upper', 'step_in'];
+    } else if (distance <= 2 && isVoid && plan.at(-1) === 'jab') {
+      preferences = ['hook', 'upper', 'jab', 'step_in'];
     } else if (distance <= 2 && (plan.at(-1) === 'hook' || (isFrost && frost > 0))) {
       preferences = ['upper', 'jab', 'step_in'];
     } else if (distance <= 2) {
@@ -636,9 +644,9 @@ function choosePhaseThreePlan(
       preferences = ['jab', 'cross', 'step_in'];
     }
 
-    const candidates: MoveId[] = [...preferences, 'step_in', 'backstep', 'slip'];
+    const candidates: MoveId[] = [...preferences, 'step_in', 'backstep', 'slip', 'jab', 'hook', 'upper', 'cross'];
     const picked = candidates.find((move) =>
-      move !== enemy.hackedMove && move !== enemy.abyssLockedMove &&
+      move !== enemy.hackedMove && move !== enemy.abyssLockedMove && (!isArk || !plan.includes(move)) &&
       canAffordMoveAt(player.ammo, player.maxAmmo, plan, move, enemyPlan, gym, overdrive),
     ) ?? 'step_in';
     plan.push(picked);
@@ -658,7 +666,7 @@ export function chooseTowerRunPlan(
   enemyPlan: PlannedBeat[],
   gymLevels: GymLevels,
 ): MoveId[] {
-  if (isPhaseThreeEnemy(enemy)) return choosePhaseThreePlan(player, enemy, enemyPlan, gymLevels);
+  if (hasRealmCounterStrategy(enemy)) return chooseAbyssCounterPlan(player, enemy, enemyPlan, gymLevels);
   const realmCounter = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard' ||
     enemy.spriteId === 'bahamut' || enemy.spriteId === 'drake_knight';
   return realmCounter
@@ -796,6 +804,8 @@ export interface TowerBossReport {
     dragonBreathHits: number;
     interrupts: number;
     realmCounterHits: number;
+    criticalFinishes: number;
+    sealBlocks: number;
   };
 }
 
@@ -819,9 +829,9 @@ export function simulateTowerBosses(
     const arch = cfg.archetype;
     // Realistic checkpoint-climb arrival HP (starter HP at checkpoint floor-9 + ~10 HP tuned across 9 floors)
     const effectiveMaxHp = playerMaxHp ?? getCheckpointStarterMaxHp(floor - 9) + 10;
-    const isGatekeeper = [140, 150, 160, 170, 180].includes(floor);
+    const isGatekeeper = [140, 150, 160, 170, 180, 190, 200].includes(floor);
     const useRealmCounter = strategy === 'realm_counter' && isGatekeeper;
-    const tactics = { desertAimHits: 0, sandErosions: 0, scaleShatters: 0, followUpUpperHits: 0, dragonBreathHits: 0, interrupts: 0, realmCounterHits: 0 };
+    const tactics = { desertAimHits: 0, sandErosions: 0, scaleShatters: 0, followUpUpperHits: 0, dragonBreathHits: 0, interrupts: 0, realmCounterHits: 0, criticalFinishes: 0, sealBlocks: 0 };
     let wins = 0;
     let totalTurns = 0;
     let timeouts = 0;
@@ -862,6 +872,8 @@ export function simulateTowerBosses(
           for (const event of res.events) {
             if (event.actor === 'player') {
               if (event.bonusTags.some((tag) => tag.includes('시전 붕괴'))) tactics.interrupts++;
+              if (event.bonusTags.includes('⚖️ 치명타로 심판 봉인 해제!')) tactics.criticalFinishes++;
+              if (event.bonusTags.some((tag) => tag.startsWith('⚖️ 심판 봉인'))) tactics.sealBlocks++;
               if (event.bonusTags.some((tag) => tag.includes('해동 +2') || tag.includes('정타 +2') ||
                   tag.includes('심연 간파 +3'))) tactics.realmCounterHits++;
             }

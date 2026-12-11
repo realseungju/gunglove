@@ -110,6 +110,11 @@ export const RELICS: Record<RelicId, RelicDef> = {
     name: '심연의 눈', icon: '🐙', accent: '#2dd4bf',
     desc: '매 전투 첫 턴에 숨겨진 적 행동 1개를 공개.',
   },
+  relic_origin: {
+    id: 'relic_origin', leagueId: 'mythic', bossName: '진·건글러브 오리진 (200F)',
+    name: '오리진 건틀릿', icon: '🌌', accent: '#c084fc',
+    desc: '매 턴 처음으로 서로 다른 공격 두 종류를 적중시키면 두 번째 공격 피해 +3.',
+  },
 };
 
 export const RELIC_ORDER: RelicId[] = [
@@ -126,6 +131,7 @@ export const RELIC_ORDER: RelicId[] = [
   'relic_ramses',
   'relic_frost',
   'relic_dagon',
+  'relic_origin',
 ];
 
 export function getRelicForLeague(leagueId: LeagueId): RelicId {

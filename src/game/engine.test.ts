@@ -2153,7 +2153,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
 
   it('Abyss Staircase Phase 1 (101F~120F): Corsair Storm Deck, Steampunk Overpressure Boiler, Relic Volt & Transcendent Gym', () => {
     // 1. Floor configs & realms for 101F~150F
-    expect(MAX_PLAYABLE_TOWER_FLOOR).toBe(180);
+    expect(MAX_PLAYABLE_TOWER_FLOOR).toBe(200);
     const f101 = getTowerFloorConfig(101);
     const f110 = getTowerFloorConfig(110);
     const f111 = getTowerFloorConfig(111);

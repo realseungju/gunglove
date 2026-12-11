@@ -11,9 +11,6 @@ export type RealmId =
   | 'frost'
   | 'casino'
   | 'abyss'
-  | 'frost'
-  | 'casino'
-  | 'abyss'
   | 'ark'
   | 'void';
 
@@ -48,7 +45,8 @@ export type RelicId =
   | 'relic_volt'
   | 'relic_ramses'
   | 'relic_frost'
-  | 'relic_dagon';
+  | 'relic_dagon'
+  | 'relic_origin';
 
 export interface RelicDef {
   id: RelicId;
@@ -121,7 +119,11 @@ export type FighterSpriteId =
   | 'neon_dealer'
   | 'royal_flush'
   | 'deep_acolyte'
-  | 'dagon';
+  | 'dagon'
+  | 'ark_sentinel'
+  | 'metatron'
+  | 'void_weaver'
+  | 'origin';
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -250,7 +252,11 @@ export type MoveId =
   | 'loaded_chip'
   | 'royal_showdown'
   | 'tentacle_lash'
-  | 'abyssal_call';
+  | 'abyssal_call'
+  | 'arc_blade'
+  | 'judgment_ray'
+  | 'star_shard'
+  | 'origin_pulse';
 
 export type PerkId =
   // Sniper Build (6)
@@ -451,6 +457,8 @@ export interface FighterState {
   casinoTax?: boolean;
   abyssLockedMove?: MoveId;
   abyssInsight?: boolean;
+  metatronSealStrikes?: number;
+  originPhase?: 1 | 2;
   openingRelicReveal?: boolean;
   abyssCounterReady?: boolean;
   dragonScaleLockTurns?: number; // 141~150F Dragon Caldera: Hook scale-shatter pauses Dragon Scale regen for 2 turns!

@@ -2405,7 +2405,8 @@ export class RingCanvas {
       this.spawnRing(x2, y2, isBreath ? 70 : 48, '#ef4444');
       this.spawnParticles(x2, y2, dir, 28, '#fde047', 'spark');
     } else if (move === 'ice_lance' || move === 'whiteout' || move === 'loaded_chip' ||
-               move === 'royal_showdown' || move === 'tentacle_lash' || move === 'abyssal_call') {
+               move === 'royal_showdown' || move === 'tentacle_lash' || move === 'abyssal_call' ||
+               move === 'arc_blade' || move === 'judgment_ray' || move === 'star_shard' || move === 'origin_pulse') {
       const color = MOVES[move].accent;
       const heavy = Boolean(MOVES[move].interruptible);
       this.beams.push({ x1, y1, x2, y2, color, coreColor: '#f0fbff',
@@ -2930,6 +2931,8 @@ export class RingCanvas {
     const isFrostRealm = eSprite === 'frost_sentinel' || eSprite === 'freyja';
     const isCasinoRealm = eSprite === 'neon_dealer' || eSprite === 'royal_flush';
     const isAbyssRealm = eSprite === 'deep_acolyte' || eSprite === 'dagon';
+    const isArkRealm = eSprite === 'ark_sentinel' || eSprite === 'metatron';
+    const isVoidRealm = eSprite === 'void_weaver' || eSprite === 'origin';
 
     const bg = ctx.createLinearGradient(0, 0, 0, this.height);
     if (isCorsairRealm) {
@@ -2964,6 +2967,14 @@ export class RingCanvas {
       bg.addColorStop(0, '#041d23');
       bg.addColorStop(0.58, '#103d43');
       bg.addColorStop(1, '#03151a');
+    } else if (isArkRealm) {
+      bg.addColorStop(0, '#161829');
+      bg.addColorStop(0.58, '#61526c');
+      bg.addColorStop(1, '#212035');
+    } else if (isVoidRealm) {
+      bg.addColorStop(0, '#09051a');
+      bg.addColorStop(0.58, '#22184b');
+      bg.addColorStop(1, '#100923');
     } else {
       bg.addColorStop(0, '#140c14');
       bg.addColorStop(0.58, '#211520');
@@ -3099,6 +3110,28 @@ export class RingCanvas {
         const y = fy - ((i * 19 + this.time * 24) % fy);
         ctx.strokeRect(Math.floor(x), Math.floor(y), 3 + i % 4, 3 + i % 4);
       }
+    } else if (isArkRealm) {
+      ctx.strokeStyle = '#ffe5ac';
+      ctx.fillStyle = '#c7a878';
+      for (let i = 0; i < 7; i++) {
+        const x = this.width * (i + 0.5) / 7;
+        ctx.beginPath();
+        ctx.arc(x, 43, 13 + (i % 2) * 5, Math.PI, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillRect(x - 3, 43, 6, fy - 43);
+      }
+    } else if (isVoidRealm) {
+      const center = this.width / 2;
+      ctx.strokeStyle = 'rgba(192,132,252,0.62)';
+      for (let ring = 1; ring <= 3; ring++) {
+        ctx.beginPath();
+        ctx.ellipse(center, 53, ring * 25, ring * 10, this.time * 0.2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e9d5ff';
+      for (let star = 0; star < 28; star++) {
+        ctx.fillRect((star * 47 + 9) % this.width, 8 + (star * 37) % (fy - 12), star % 3 === 0 ? 2 : 1, 2);
+      }
     }
 
     // Overhead hanging lamps + volumetric cones
@@ -3182,7 +3215,7 @@ export class RingCanvas {
             : isDragonRealm
               ? '#36120f'
               : '#2a222b';
-    const laterMat = isFrostRealm ? '#37628b' : isCasinoRealm ? '#6a205a' : isAbyssRealm ? '#24515b' : null;
+    const laterMat = isFrostRealm ? '#37628b' : isCasinoRealm ? '#6a205a' : isAbyssRealm ? '#24515b' : isArkRealm ? '#665176' : isVoidRealm ? '#422c75' : null;
     if (laterMat) ctx.fillStyle = laterMat;
     ctx.fillRect(14, fy, this.width - 28, 28);
     ctx.fillStyle = '#d92d20';

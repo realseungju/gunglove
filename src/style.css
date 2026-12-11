@@ -303,6 +303,15 @@ body {
   flex-shrink: 0;
 }
 
+.true-ending {
+  background: radial-gradient(ellipse at top, #32224b, #181224 65%);
+  border-color: #c084fc;
+}
+
+.true-ending p:not(.modal-sub) {
+  line-height: 1.65;
+}
+
 .cornerman-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

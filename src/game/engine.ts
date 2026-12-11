@@ -624,6 +624,10 @@ export function resolveExchange(
   let boltTrialCompleted = false;
   let asuraCounterplays = 0;
   const nextChronosEchoTiles: number[] = [];
+  const arkUsedMoves = new Set<MoveId>();
+  const distinctArkPlan = activeRealm === 'ark' && playerPlan.length === 3 && new Set(playerPlan).size === 3;
+  const originRelicHits = new Set<MoveId>();
+  let metatronCritFinish = false;
 
   for (let beatIndex = 0; beatIndex < beatCount; beatIndex++) {
     if (winner) break;
@@ -712,6 +716,32 @@ export function resolveExchange(
 
       const actorPosBefore = actor.pos;
       const targetPosBefore = target.pos;
+
+      if (isPlayer && activeRealm === 'ark') {
+        if (arkUsedMoves.has(move)) {
+          actor.lastHitMove = null;
+          actor.lastMove = move;
+          playerComboHits = 0;
+          const penalty = Math.min(5, actor.hp);
+          actor.hp -= penalty;
+          const punishment: BeatEvent = {
+            beatIndex, actor: 'enemy', target: 'player', move, type: 'move_locked', damage: penalty,
+            bonusTags: ['⚖️ 신벌 · 반복 행동 무효'],
+            actorPosBefore: targetPosBefore, actorPosAfter: target.pos,
+            targetPosBefore: actorPosBefore, targetPosAfter: actor.pos,
+            actorHpAfter: target.hp, targetHpAfter: actor.hp,
+            actorAmmoAfter: target.ammo, targetAmmoAfter: actor.ammo,
+            summary: `같은 기술을 반복해 신벌을 받았습니다. HP -${penalty}`,
+          };
+          events.push(punishment);
+          if (actor.hp === 0) {
+            winner = 'enemy';
+            events.push({ ...punishment, type: 'ko', damage: 0, summary: '⚖️ 신벌 K.O.!' });
+          }
+          continue;
+        }
+        arkUsedMoves.add(move);
+      }
 
       if (isPlayer && activeRealm === 'abyss' && enemy.abyssLockedMove === move) {
         actor.lastHitMove = null;
@@ -2810,6 +2840,11 @@ export function resolveExchange(
       let pierceGuard = stats.guardPierce || isRelicGoldenBullet;
       const wasCounter = actor.counterReady;
       const bonusTags: string[] = [];
+      if (isPlayer && activeRealm === 'ark' && beatIndex === lastPlayerAttackBeat && distinctArkPlan) {
+        damage += 3;
+        pierceGuard = true;
+        bonusTags.push('⚖️ 성역 돌파 +3 · 관통!');
+      }
       if (usedOneTwoStepback) {
         bonusTags.push('🔫 원-투 스텝백!');
       }
@@ -2822,8 +2857,9 @@ export function resolveExchange(
       if (piercedSlip) {
         bonusTags.push(move === 'deadeye_snipe' ? '락온 위빙 불가!' : '위빙 불가 탄막!');
       }
-      const phaseThreeCast = eMove === 'whiteout' || eMove === 'royal_showdown' || eMove === 'abyssal_call';
-      if (isPlayer && !phaseThreeCast && MOVES[eMove].interruptible) {
+      const abyssCast = eMove === 'whiteout' || eMove === 'royal_showdown' || eMove === 'abyssal_call' ||
+        eMove === 'judgment_ray' || eMove === 'origin_pulse';
+      if (isPlayer && !abyssCast && MOVES[eMove].interruptible) {
         const isEmp = enemyPlan[beatIndex] === 'emperor_decree';
         if (isEmp) {
           bonusTags.push(
@@ -3759,7 +3795,8 @@ export function resolveExchange(
       let isLuckyEvent = false;
       if (isPlayer && !goldenBodyBlocked && damage > 0) {
         const guaranteedOmega = triggeredRealFinisher && hasRelic(playerRelics, 'relic_omega');
-        const guaranteedCrit = guaranteedOmega || guaranteedPhaseCrit;
+        const guaranteedSeal = target.spriteId === 'metatron' && (target.metatronSealStrikes ?? 0) >= 2;
+        const guaranteedCrit = guaranteedOmega || guaranteedPhaseCrit || guaranteedSeal;
         const clutchBoost =
           actor.hp <= Math.ceil(actor.maxHp * 0.35) || wasCounter || playerComboHits >= 3;
         let critProb = hasMut('mut_roulette') ? 0.35 : clutchBoost ? 0.2 : 0.12;
@@ -3782,7 +3819,9 @@ export function resolveExchange(
           }
           isLuckyEvent = true;
           bonusTags.push(
-            guaranteedPhaseCrit
+            guaranteedSeal
+              ? '⚖️ 봉인 균열 · 확정 크리티컬!'
+              : guaranteedPhaseCrit
               ? `⚡ 차원 확정 크리! +${critBonus}·+${critAmmo}탄`
               : guaranteedOmega
                 ? `⚡ 오버클럭 확정 크리! +${critBonus}·+${critAmmo}탄`
@@ -3917,9 +3956,10 @@ export function resolveExchange(
 
       if (damage > 0) {
         if (isPlayer) {
-          if (phaseThreeCast && beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
-            damage += 7;
-            bonusTags.push('💥 시전 붕괴 +7!');
+          if (abyssCast && beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
+            const castPunish = target.spriteId === 'origin' ? 14 : 7;
+            damage += castPunish;
+            bonusTags.push(`💥 시전 붕괴 +${castPunish}!`);
           }
           if (activeRealm === 'frost' && (actor.frostStacks ?? 0) > 0 &&
               (move === 'upper' || stats.advanceBefore > 0)) {
@@ -3957,6 +3997,31 @@ export function resolveExchange(
           enemy.casinoTax = false;
           damage += 2;
           bonusTags.push('🎰 딜러 세금 +2!');
+        }
+      }
+      if (isPlayer && damage > 0 && hasRelic(playerRelics, 'relic_origin') && originRelicHits.size < 2) {
+        const hitCount = originRelicHits.size;
+        originRelicHits.add(move);
+        if (hitCount === 1 && originRelicHits.size === 2) {
+          damage += 3;
+          bonusTags.push('🌌 오리진 건틀릿 +3!');
+        }
+      }
+      if (isPlayer && activeRealm === 'void') {
+        const cap = Math.max(1, Math.floor(target.maxHp * 0.20));
+        if (damage > cap) {
+          damage = cap;
+          bonusTags.push('🕳️ 사건의 지평선 · 단일 피해 20% 제한');
+        }
+      }
+      if (isPlayer && target.spriteId === 'metatron' && damage >= target.hp) {
+        if (isLuckyEvent) {
+          metatronCritFinish = true;
+          bonusTags.push('⚖️ 치명타로 심판 봉인 해제!');
+        } else {
+          damage = Math.max(0, target.hp - 1);
+          target.metatronSealStrikes = Math.min(2, (target.metatronSealStrikes ?? 0) + 1);
+          bonusTags.push(`⚖️ 심판 봉인 · 치명타로 마무리 (${target.metatronSealStrikes}/2)`);
         }
       }
       target.hp = Math.max(0, target.hp - damage);
@@ -4289,6 +4354,21 @@ export function resolveExchange(
       }
 
       // Check R100 Alpha & Omega 3-Phase Shifts (P2 <= 66% 6-Champion Arsenal; P3 <= 33% Pure 10 vs 10 Duel!)
+      if (target.spriteId === 'origin' && target.hp > 0 && target.hp <= target.maxHp / 2 &&
+          target.originPhase !== 2) {
+        target.originPhase = 2;
+        target.ammo = target.maxAmmo;
+        events.push({
+          beatIndex, actor: 'enemy', target: 'player', move, type: 'phase_shift', damage: 0,
+          bonusTags: ['🌌 특이점 해방 · 재장전'],
+          actorPosBefore: target.pos, actorPosAfter: target.pos, targetPosBefore: actor.pos, targetPosAfter: actor.pos,
+          actorHpAfter: target.hp, targetHpAfter: actor.hp,
+          actorAmmoAfter: target.ammo, targetAmmoAfter: actor.ammo,
+          cutInText: 'ORIGIN · SINGULARITY', cutInColor: '#c084fc',
+          summary: '오리진이 특이점을 해방하고 새로운 공격 패턴으로 전환합니다!',
+        });
+      }
+
       if (target.spriteId === 'alpha_omega' && target.hp > 0) {
         const aPhase = target.alphaPhase ?? 1;
         if (aPhase === 1 && target.hp <= Math.ceil(target.maxHp * 0.66)) {
@@ -4906,6 +4986,23 @@ export function resolveExchange(
       });
     }
   }
+  if (!winner && activeRealm === 'void') {
+    const playerBefore = player.pos;
+    const enemyBefore = enemy.pos;
+    shiftFighter(player, enemy, Math.sign(3 - player.pos));
+    shiftFighter(enemy, player, -Math.sign(3 - enemy.pos));
+    if (player.pos !== playerBefore || enemy.pos !== enemyBefore) {
+      events.push({
+        beatIndex: 2, actor: 'enemy', target: 'player', move: 'origin_pulse', type: 'move_step', damage: 0,
+        bonusTags: ['🕳️ 사건의 지평선 · 중앙 견인'],
+        actorPosBefore: enemyBefore, actorPosAfter: enemy.pos,
+        targetPosBefore: playerBefore, targetPosAfter: player.pos,
+        actorHpAfter: enemy.hp, targetHpAfter: player.hp,
+        actorAmmoAfter: enemy.ammo, targetAmmoAfter: player.ammo,
+        summary: '중력이 두 전투원을 중앙으로 끌어당깁니다.',
+      });
+    }
+  }
   if (!winner && hasMut('mut_wind')) {
     const pBefore = player.pos;
     const eBefore = enemy.pos;
@@ -5117,6 +5214,23 @@ export function resolveExchange(
   }
 
   if (activeRealm === 'abyss') enemy.abyssLockedMove = playerPlan[0];
+  // Reflect and hazard damage also respect the finale seal.
+  if (enemy.spriteId === 'metatron' && enemy.hp <= 0 && !metatronCritFinish) {
+    enemy.hp = 1;
+    enemy.metatronSealStrikes = Math.min(2, (enemy.metatronSealStrikes ?? 0) + 1);
+    if (winner === 'player') winner = player.hp <= 0 ? 'enemy' : null;
+    for (let index = events.length - 1; index >= 0; index--) {
+      const event = events[index];
+      if (event.type === 'ko' && event.target === 'enemy') {
+        events.splice(index, 1);
+      } else if (event.actor === 'enemy' && event.actorHpAfter <= 0) {
+        event.actorHpAfter = 1;
+      } else if (event.target === 'enemy' && event.targetHpAfter <= 0) {
+        event.targetHpAfter = 1;
+        event.bonusTags.push('⚖️ 심판 봉인 · 치명타 필요');
+      }
+    }
+  }
 
   return {
     events,

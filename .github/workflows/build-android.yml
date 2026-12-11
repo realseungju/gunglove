@@ -1,7 +1,7 @@
 name: Build Android Debug APK
 
 on:
-  # Build the next APK manually after the 200F expansion.
+  # APK builds are dispatched separately from the Pages workflow.
   workflow_dispatch:
 
 jobs:

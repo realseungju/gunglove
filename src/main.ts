@@ -56,6 +56,7 @@ import {
   GYM_MAX_LEVEL,
   GYM_SKILL_DEFS,
   isTranscendentGymUnlocked,
+  isTrueEndingUnlocked,
   loadActiveRun,
   loadGymMeta,
   OPPONENT_ANALYSIS_HP_THRESHOLD,
@@ -174,6 +175,7 @@ interface GameSession {
   showGym: boolean;
   showFusion: boolean;
   showLeagues: boolean;
+  showTrueEnding: boolean;
   showAltar: boolean;
   showOnboarding: boolean;
   toastText: string | null;
@@ -342,6 +344,10 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return arch.styleTip;
     case 'deep_acolyte':
     case 'dagon':
+    case 'ark_sentinel':
+    case 'metatron':
+    case 'void_weaver':
+    case 'origin':
       return arch.styleTip;
   }
 }
@@ -387,7 +393,7 @@ class GungloveApp {
 
   private persistCurrentRun(): void {
     const s = this.state;
-    if (s.mode !== 'playing' || s.player.hp <= 0 || s.enemy.hp <= 0) return;
+    if (s.player.hp <= 0 || (s.mode !== 'perk' && (s.mode !== 'playing' || s.enemy.hp <= 0))) return;
     saveActiveRun({
       version: 1,
       leagueId: s.leagueId,
@@ -407,6 +413,11 @@ class GungloveApp {
       perks: [...s.perks],
       runAbsorbedRelics: [...s.runAbsorbedRelics],
       reviveUsedThisRun: s.reviveUsedThisRun,
+      pendingReward: s.mode === 'perk' ? {
+        perkChoices: [...s.perkChoices], cornerChoice: s.cornerChoice, pendingSwapPerk: s.pendingSwapPerk,
+        showAltar: s.showAltar, starterDraftRemaining: s.starterDraftRemaining, luckyJackpotText: s.luckyJackpotText,
+        perkRerolledThisRound: s.perkRerolledThisRound, freeRerollsUsed: s.freeRerollsUsed,
+      } : undefined,
       stats: { ...s.stats },
     });
   }
@@ -414,6 +425,7 @@ class GungloveApp {
   private restoreSavedRun(): GameSession | null {
     const snap = loadActiveRun();
     if (!snap) return null;
+    const reward = snap.pendingReward;
     try {
       const towerCfg = snap.towerFloor !== null ? getTowerFloorConfig(snap.towerFloor) : null;
       const arch = towerCfg
@@ -448,8 +460,8 @@ class GungloveApp {
         perks: [...(snap.perks ?? [])],
         relics,
         runAbsorbedRelics: [...(snap.runAbsorbedRelics ?? [])],
-        perkChoices: [],
-        cornerChoice: 'heal',
+        perkChoices: [...(reward?.perkChoices ?? [])],
+        cornerChoice: reward?.cornerChoice ?? 'heal',
         inspectedEnemyBeat: null,
         inspectedPerk: null,
         inspectedRelic: null,
@@ -457,17 +469,17 @@ class GungloveApp {
         inspectedRealm: false,
         gymPopupRelic: null,
         gymTab: 'basic',
-        starterDraftRemaining: 0,
+        starterDraftRemaining: reward?.starterDraftRemaining ?? 0,
         helpTab: 'basic',
         confirmWipeSave: false,
-        luckyJackpotText: null,
+        luckyJackpotText: reward?.luckyJackpotText ?? null,
         roundHighlights: [],
         tournamentHighlights: [],
         replayReel: [],
         replayIndex: 0,
         replayStatusText: '',
         replayReturnTo: 'post_round',
-        mode: 'playing',
+        mode: reward ? 'perk' : 'playing',
         activeBeatIndex: -1,
         playbackTimeline: [],
         activeTimelineIdx: -1,
@@ -476,14 +488,15 @@ class GungloveApp {
         showGym: false,
         showFusion: false,
         showLeagues: false,
-        showAltar: false,
+        showTrueEnding: false,
+        showAltar: reward?.showAltar ?? false,
         showOnboarding: false,
         toastText: null,
-        pendingSwapPerk: null,
+        pendingSwapPerk: reward?.pendingSwapPerk ?? null,
         lastClearReward: null,
         reviveUsedThisRun: Boolean(snap.reviveUsedThisRun),
-        perkRerolledThisRound: false,
-        freeRerollsUsed: 0,
+        perkRerolledThisRound: reward?.perkRerolledThisRound ?? false,
+        freeRerollsUsed: reward?.freeRerollsUsed ?? 0,
         completedRuns: 0,
         stats: snap.stats ?? { turns: 0, whiffsInduced: 0, countersLanded: 0 },
       };
@@ -542,6 +555,11 @@ class GungloveApp {
         if (s.gymPopupRelic) {
           s.gymPopupRelic = null;
           this.renderModal();
+          return;
+        }
+        if (s.showTrueEnding) {
+          s.showTrueEnding = false;
+          this.renderUI();
           return;
         }
         if (s.showHelp || s.showGym || s.showFusion || s.showLeagues) {
@@ -675,6 +693,7 @@ class GungloveApp {
       showGym: false,
       showFusion: false,
       showLeagues: false,
+      showTrueEnding: false,
       showAltar: false,
       showOnboarding: !this.hasSeenOnboarding(),
       toastText: null,
@@ -1494,7 +1513,8 @@ class GungloveApp {
         if (clearedFloor === 100 || clearedFloor >= MAX_PLAYABLE_TOWER_FLOOR) {
           clearActiveRun();
           this.state.completedRuns += 1;
-          this.state.lastClearReward = { earned: earnedPt, isFirstClear: true, unlockedRelic: bossRelic };
+          this.state.lastClearReward = { earned: earnedPt, isFirstClear: earnedPt !== 3, unlockedRelic: bossRelic };
+          this.state.showTrueEnding = clearedFloor === 200 && earnedPt === 5;
           this.state.mode = 'victory';
           this.state.logLine =
             clearedFloor === 100
@@ -1574,6 +1594,7 @@ class GungloveApp {
       this.state.mode = 'ko';
       this.state.logLine = '다운! 다시 일어나거나 새 경기를 시작하세요.';
     }
+    this.persistCurrentRun();
     this.renderUI();
   }
 
@@ -1670,6 +1691,7 @@ class GungloveApp {
       this.state.starterDraftRemaining -= 1;
       if (this.state.starterDraftRemaining > 0) {
         this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
+        this.persistCurrentRun();
         this.renderModal();
         return;
       }
@@ -1688,6 +1710,7 @@ class GungloveApp {
         return;
       }
       this.state.pendingSwapPerk = perkId;
+      this.persistCurrentRun();
       this.renderModal();
       return;
     }
@@ -1733,6 +1756,7 @@ class GungloveApp {
       sfx.playClick();
       this.state.freeRerollsUsed += 1;
       this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
+      this.persistCurrentRun();
       this.renderUI();
       return;
     }
@@ -1742,6 +1766,7 @@ class GungloveApp {
     sfx.playClick();
     this.state.perkRerolledThisRound = true;
     this.state.perkChoices = pickRandomPerks(this.state.perks, 3);
+    this.persistCurrentRun();
     this.renderUI();
   }
 
@@ -1973,6 +1998,12 @@ class GungloveApp {
     if (realm === 'abyss') {
       const locked = e.abyssLockedMove ? MOVES[e.abyssLockedMove].shortLabel : '없음';
       return `${shieldPrefix}👁️ 봉인 ${locked}${e.abyssInsight ? ' · 심연 간파' : ''}`;
+    }
+    if (e.spriteId === 'metatron') {
+      return `${shieldPrefix}⚖️ 치명타로 마무리 · 봉인 균열 ${e.metatronSealStrikes ?? 0}/2`;
+    }
+    if (e.spriteId === 'origin') {
+      return `${shieldPrefix}🌌 오리진 ${e.originPhase ?? 1}/2 · 단일 피해 20% 제한`;
     }
     if (e.spriteId === 'samurai') {
       return `${shieldPrefix}발도 기 ${'🔥'.repeat(e.iaidoCharge) || '0'}(${e.iaidoCharge}/3) · 파악 ${seen}종`;
@@ -2907,6 +2938,24 @@ class GungloveApp {
     if (!slot) return;
     const s = this.state;
 
+    if (s.showTrueEnding) {
+      slot.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal-card true-ending">
+            <h2 class="modal-title">🌌 GUNGLOVE · 진엔딩</h2>
+            <p>오리진의 글러브가 멈추자, 링을 끌어당기던 중력이 풀렸다.</p>
+            <p>키드 볼트는 1층의 종소리를 다시 들었다. 이번에는 도전을 알리는 종이 아닌, 모든 라운드가 끝났음을 알리는 종이었다.</p>
+            <p class="modal-sub">200층 정복 · 오리진 건틀릿 해금</p>
+            <button type="button" class="primary-btn" id="btn-close-true-ending">돌아가기</button>
+          </div>
+        </div>`;
+      slot.querySelector('#btn-close-true-ending')?.addEventListener('click', () => {
+        s.showTrueEnding = false;
+        this.renderUI();
+      });
+      return;
+    }
+
     if (s.showOnboarding) {
       slot.innerHTML = `
         <div class="modal-backdrop">
@@ -2977,8 +3026,9 @@ class GungloveApp {
                   <span class="league-card-name" style="color:#fde047">7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)</span>
                   <span class="league-card-pt">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물</span>
                 </div>
-                <div class="league-card-sub">31~100F 초월의 탑 · 101~180F 심연의 계단 · 151~180F 빙하 왕국·네온 카지노·심해 신전</div>
+                <div class="league-card-sub">31~100F 초월의 탑 · 101~200F 심연의 계단 · 181~200F 기계 천국 아크·공허의 성좌</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
+                ${isTrueEndingUnlocked(this.meta) ? '<button type="button" class="reward-btn" id="btn-replay-true-ending">🌌 진엔딩 다시 보기</button>' : ''}
               </div>
             </div>
             <button class="primary-btn" id="btn-close-leagues">닫기</button>
@@ -2996,6 +3046,10 @@ class GungloveApp {
             this.switchLeague(id, false);
           }
         });
+      });
+      slot.querySelector('#btn-replay-true-ending')?.addEventListener('click', () => {
+        s.showTrueEnding = true;
+        this.renderUI();
       });
       slot.querySelectorAll<HTMLButtonElement>('[data-tower-cp]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -3452,6 +3506,7 @@ class GungloveApp {
         saveGymMeta(this.meta);
         this.state.showAltar = false;
         this.state.logLine = '✨ 안전한 정비 완료! HP 풀회복 + 🏆 1 PT 획득!';
+        this.persistCurrentRun();
         this.renderUI();
       });
       return;
@@ -3498,6 +3553,7 @@ class GungloveApp {
         slot.querySelector('#btn-cancel-swap')?.addEventListener('click', () => {
           sfx.playClick();
           this.state.pendingSwapPerk = null;
+          this.persistCurrentRun();
           this.renderModal();
         });
         return;
@@ -3585,6 +3641,7 @@ class GungloveApp {
         button.addEventListener('click', () => {
           sfx.playClick();
           this.state.cornerChoice = button.dataset.cornerChoice as CornermanChoice;
+          this.persistCurrentRun();
           this.renderModal();
         });
       });
@@ -3637,14 +3694,14 @@ class GungloveApp {
       const victoryRelicId = isTowerClear ? s.lastClearReward?.unlockedRelic : getRelicForLeague(s.leagueId);
       const victoryRelic = victoryRelicId ? RELICS[victoryRelicId] : null;
       const victoryTitle = isAbyssFinaleClear
-        ? `🐙 ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
+        ? `🌌 ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
         : isTower100Clear
           ? '👑 ASCENSION TOWER 100F CONQUERED!!'
           : s.leagueId === 'mythic'
             ? 'GOD OF GUNGLOVE (30R CLEAR!!)'
             : `${lg.shortLabel.toUpperCase()} CHAMPION!`;
       const victorySub = isAbyssFinaleClear
-        ? '심연의 군주 다곤 격파! 🐙 심연의 눈 획득 · 180층 정복 완료 (181~200층 업데이트 예정)'
+        ? '진·건글러브 오리진 격파! 🌌 오리진 건틀릿 해금 · 200층 정복 완료'
         : isTower100Clear
           ? '창조주 알파 & 오메가 격파! ⚡ 초월 체육관(한계돌파) & 101F 🏴‍☠️ 심연의 해적선 해금!!'
           : `${lg.subtitle} — 5연전 제패!`;
@@ -3666,6 +3723,7 @@ class GungloveApp {
                 ? `<div class="gym-reward-banner">🏆 +${s.lastClearReward.earned} PT 획득!${s.lastClearReward.isFirstClear ? ' (최초 보너스)' : ''}${victoryRelic ? ` · ${victoryRelic.icon} 유물 [${victoryRelic.name}] 흡수!` : ''}</div>`
                 : ''
             }
+            ${isAbyssFinaleClear ? '<button type="button" class="reward-btn" id="btn-victory-ending">🌌 진엔딩 다시 보기</button>' : ''}
             <button class="reward-btn" id="btn-victory-gym">${isTowerClear ? '⚡ 초월 체육관 / 기술 강화' : '🏋️ 체육관 기술 강화하기'} (🏆 ${this.meta.points} PT)</button>
             ${
               isTower100Clear
@@ -3685,6 +3743,10 @@ class GungloveApp {
           </div>
         </div>
       `;
+      slot.querySelector('#btn-victory-ending')?.addEventListener('click', () => {
+        s.showTrueEnding = true;
+        this.renderUI();
+      });
       slot.querySelector('#btn-victory-gym')?.addEventListener('click', () => {
         sfx.playClick();
         this.state.showGym = true;

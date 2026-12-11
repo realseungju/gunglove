@@ -1402,7 +1402,9 @@ function planEnemyMoves(
 
   // Standard, Phase 2, and Chronos / Alpha & Omega Phase 3 patterns!
   const basePool =
-    ((archetype.id === 'chronos' && (enemy.chronosPhase ?? 1) >= 3) ||
+    archetype.id === 'origin' && enemy.originPhase === 2 && archetype.phase2Patterns
+      ? archetype.phase2Patterns
+      : ((archetype.id === 'chronos' && (enemy.chronosPhase ?? 1) >= 3) ||
       (archetype.id === 'alpha_omega' && (enemy.alphaPhase ?? 1) >= 3)) &&
     archetype.phase3Patterns
       ? archetype.phase3Patterns

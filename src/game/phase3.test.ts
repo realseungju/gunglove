@@ -8,7 +8,7 @@ describe('Abyss Staircase 151–180F', () => {
   it('connects all three ten-floor runs to the existing 150F clear and tracks relic rewards', () => {
     const oldClear = recordTowerProgress(createDefaultGymMeta(), 150).nextMeta;
     expect(oldClear.highestTowerFloor).toBe(151);
-    expect(TOWER_CHECKPOINTS.slice(-3)).toEqual([151, 161, 171]);
+    expect(TOWER_CHECKPOINTS.filter((floor) => floor >= 151 && floor <= 171)).toEqual([151, 161, 171]);
     const regions = [[151, 160, 'frost', 'freyja'], [161, 170, 'casino', 'royal_flush'],
       [171, 180, 'abyss', 'dagon']] as const;
     for (const [first, last, realm, boss] of regions) {
@@ -20,7 +20,6 @@ describe('Abyss Staircase 151–180F', () => {
       }
       expect(getTowerFloorConfig(last).archetype.id).toBe(boss);
     }
-    expect(getTowerFloorConfig(181).floor).toBe(180);
     let meta = oldClear;
     for (const [floor, relic] of [[160, 'relic_frost'], [180, 'relic_dagon']] as const) {
       expect(getTowerBossRelic(floor)).toBe(relic);

@@ -328,7 +328,7 @@ class SoundEngine {
       this.playElectricZap(ctx);
       this.playSubPunch(ctx, 210, 48, 0.18, 0.34);
     } else if (ev.move === 'harpoon_pull' || ev.move === 'tidal_wave' ||
-               ev.move === 'tentacle_lash' || ev.move === 'abyssal_call') {
+               ev.move === 'tentacle_lash' || ev.move === 'abyssal_call' || ev.move === 'origin_pulse') {
       // Deep-sea harpoon winch / crashing abyssal tsunami roar!
       this.playNoiseBurst(ctx, ev.move === 'tidal_wave' ? 0.34 : 0.16, 1600, 0.44, 0, 'bandpass');
       this.playSubPunch(ctx, 145, 32, 0.28, 0.46);
@@ -338,7 +338,7 @@ class SoundEngine {
       ev.move === 'cannon_blast' ||
       ev.move === 'steam_cannon' ||
       ev.move === 'solar_obelisk' ||
-      ev.move === 'dragon_breath' || ev.move === 'ice_lance' || ev.move === 'whiteout'
+      ev.move === 'dragon_breath' || ev.move === 'ice_lance' || ev.move === 'whiteout' || ev.move === 'judgment_ray'
     ) {
       // Blazing Prometheus sun-pillar / Corsair cannonball / Steampunk pressure / Pharaoh beam / Dragon breath!
       this.playShotgun(ctx);

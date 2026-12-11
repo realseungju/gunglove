@@ -8,7 +8,7 @@ import {
 } from './enemies';
 import type { EnemyArchetype, MutatorId, RealmId, RelicId } from './types';
 
-export const MAX_PLAYABLE_TOWER_FLOOR = 180;
+export const MAX_PLAYABLE_TOWER_FLOOR = 200;
 
 export interface RealmDef {
   id: RealmId;
@@ -125,6 +125,20 @@ export const REALM_DEFS: Partial<Record<RealmId, RealmDef>> = {
     floorStart: 171,
     floorEnd: 180,
   },
+  ark: {
+    id: 'ark', icon: '👼', name: '기계 천국 아크', lawName: '⚖️ 순결의 율법',
+    lawShort: '같은 턴 반복 기술은 무효·HP -5 · 3종 혼합 마지막 공격 +3·관통',
+    lawDesc: '한 턴에 같은 기술을 다시 쓰면 해당 행동이 무효화되고 HP를 5 잃습니다. 서로 다른 기술 3개를 배치하면 마지막 공격이 피해 +3과 가드 관통을 얻습니다.',
+    counterHint: '잽·훅·어퍼 또는 풋워크를 섞으세요. 심판 광선은 선공으로 끊을 수 있습니다.',
+    accent: '#fbbf24', floorStart: 181, floorEnd: 190,
+  },
+  void: {
+    id: 'void', icon: '🌌', name: '공허의 성좌', lawName: '🕳️ 사건의 지평선',
+    lawShort: '턴 종료 시 중앙으로 1칸 견인 · 한 번의 타격은 적 최대 HP의 20%까지',
+    lawDesc: '턴이 끝나면 두 전투원이 중앙 4번 칸으로 1칸씩 끌려갑니다. 플레이어의 한 번의 타격으로 적이 잃는 HP는 최대 HP의 20%까지입니다.',
+    counterHint: '한 방 대신 여러 타격을 연결하세요. 중력 이동 후 간격을 재고 느린 특수기는 선공으로 끊으세요.',
+    accent: '#c084fc', floorStart: 191, floorEnd: 200,
+  },
 };
 
 export function getRealmForFloor(floor: number | null | undefined): RealmDef | null {
@@ -137,6 +151,8 @@ export function getRealmForFloor(floor: number | null | undefined): RealmDef | n
   if (floor <= 160) return REALM_DEFS.frost ?? null;
   if (floor <= 170) return REALM_DEFS.casino ?? null;
   if (floor <= 180) return REALM_DEFS.abyss ?? null;
+  if (floor <= 190) return REALM_DEFS.ark ?? null;
+  if (floor <= 200) return REALM_DEFS.void ?? null;
   return null;
 }
 
@@ -588,6 +604,51 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
       ['tentacle_lash','guard','abyssal_call'],
     ],
   },
+  190: {
+    id: 'metatron',
+    name: '대천사 메타트론',
+    title: '190F · 기계 천국 아크 수문장',
+    maxHp: 235,
+    maxAmmo: 6,
+    styleTip: '같은 기술을 반복하면 신벌! 치명타로만 마무리할 수 있습니다. 오메가 유물의 3-HIT 확정 크리, 창조주 유물을 활용하세요.',
+    passiveDesc: '같은 턴 반복 기술은 무효·HP -5 · 3종 혼합 마지막 공격 +3·관통 · 치명타로만 마무리',
+    hideOneBeat: true,
+    feintChance: 0.50,
+    patterns: [
+      ['judgment_ray', 'arc_blade', 'arc_blade'],
+      ['arc_blade', 'judgment_ray', 'guard'],
+      ['guard', 'arc_blade', 'judgment_ray'],
+      ['arc_blade', 'arc_blade', 'guard'],
+      ['judgment_ray', 'step_in', 'arc_blade'],
+      ['arc_blade', 'guard', 'judgment_ray'],
+    ],
+  },
+  200: {
+    id: 'origin',
+    name: '진·건글러브 오리진',
+    title: '200F · 공허의 성좌 수문장',
+    maxHp: 250,
+    maxAmmo: 6,
+    styleTip: '중력으로 바뀐 거리를 확인하고 공격을 나눠 적중시키세요. 체력이 절반이 되면 오리진이 재장전하고 새 패턴으로 전환합니다.',
+    passiveDesc: '턴 종료 시 중앙으로 1칸 견인 · 한 번의 타격은 적 최대 HP의 20%까지',
+    hideOneBeat: true,
+    feintChance: 0.50,
+    patterns: [
+      ['origin_pulse', 'star_shard', 'star_shard'],
+      ['star_shard', 'origin_pulse', 'guard'],
+      ['guard', 'star_shard', 'origin_pulse'],
+      ['star_shard', 'star_shard', 'guard'],
+      ['origin_pulse', 'step_in', 'star_shard'],
+      ['star_shard', 'guard', 'origin_pulse'],
+    ],
+    phase2Patterns: [
+      ['star_shard', 'star_shard', 'origin_pulse'],
+      ['origin_pulse', 'step_in', 'star_shard'],
+      ['guard', 'origin_pulse', 'star_shard'],
+      ['star_shard', 'origin_pulse', 'star_shard'],
+      ['origin_pulse', 'star_shard', 'guard'],
+    ],
+  },
 };
 
 export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = {
@@ -751,6 +812,46 @@ export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = 
       ],
     },
   ],
+  ark: [
+    {
+      id: 'ark_sentinel',
+      name: '성역의 집행기',
+      title: '기계 천국 아크',
+      maxHp: 198,
+      maxAmmo: 5,
+      styleTip: '잽·훅·어퍼 또는 풋워크를 섞으세요. 심판 광선은 선공으로 끊을 수 있습니다.',
+      passiveDesc: '같은 턴 반복 기술은 무효·HP -5 · 3종 혼합 마지막 공격 +3·관통',
+      hideOneBeat: true,
+      feintChance: 0.34,
+      patterns: [
+        ['arc_blade', 'guard', 'judgment_ray'],
+        ['step_in', 'arc_blade', 'backstep'],
+        ['guard', 'arc_blade', 'judgment_ray'],
+        ['arc_blade', 'backstep', 'arc_blade'],
+        ['judgment_ray', 'step_in', 'guard'],
+      ],
+    },
+  ],
+  void: [
+    {
+      id: 'void_weaver',
+      name: '성좌의 직조자',
+      title: '공허의 성좌',
+      maxHp: 213,
+      maxAmmo: 5,
+      styleTip: '한 방 대신 여러 타격을 연결하세요. 중력 이동 후 간격을 재고 느린 특수기는 선공으로 끊으세요.',
+      passiveDesc: '턴 종료 시 중앙으로 1칸 견인 · 한 번의 타격은 적 최대 HP의 20%까지',
+      hideOneBeat: true,
+      feintChance: 0.34,
+      patterns: [
+        ['star_shard', 'guard', 'origin_pulse'],
+        ['step_in', 'star_shard', 'backstep'],
+        ['guard', 'star_shard', 'origin_pulse'],
+        ['star_shard', 'backstep', 'star_shard'],
+        ['origin_pulse', 'step_in', 'guard'],
+      ],
+    },
+  ],
 };
 
 export function getTowerBossRelic(floor: number): RelicId | null {
@@ -761,6 +862,7 @@ export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 140) return 'relic_ramses';
   if (floor === 160) return 'relic_frost';
   if (floor === 180) return 'relic_dagon';
+  if (floor === 200) return 'relic_origin';
   return null;
 }
 
@@ -807,10 +909,12 @@ export function getTowerFloorConfig(floor: number): TowerFloorConfig {
   if (realm && REALM_NORMAL_ENEMIES[realm.id]?.length) {
     const pool = REALM_NORMAL_ENEMIES[realm.id]!;
     const base = pool[(f - realm.floorStart) % pool.length];
-    const scaledHp = f < 151 ? Math.round(92 + (f - 101) * 1.6) : Math.round(170 + (f - 151) * 0.86);
+    const scaledHp = f >= 191 ? Math.round(196 + (f - 191) * 1.05)
+      : f >= 151 ? Math.round(170 + (f - 151) * 0.86) : Math.round(92 + (f - 101) * 1.6);
     const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
     const m2 = ALL_MUTATOR_IDS[(f * 11 + 4) % ALL_MUTATOR_IDS.length];
-    const mutators: MutatorId[] = m2 !== m1 ? [m1, m2] : [m1];
+    const mutators: MutatorId[] = realm.id === 'void' ? [m1 === 'mut_wind' ? 'mut_ammo' : m1]
+      : m2 !== m1 ? [m1, m2] : [m1];
     return {
       floor: f,
       archetype: {
