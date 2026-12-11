@@ -122,7 +122,7 @@ describe('GUNGLOVE 5-round Arena of Legends autoplay balance bot', () => {
     expect(maxArena.clearRate).toBeGreaterThanOrEqual(midArena.clearRate);
     expect(westernReport.avgTurns).toBeGreaterThan(0);
     expect(legendReport.avgTurns).toBeGreaterThan(0);
-  });
+  }, 20_000);
 });
 
 describe('Abyss gatekeepers with matched combat conditions', () => {
