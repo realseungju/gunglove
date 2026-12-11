@@ -486,7 +486,15 @@ export function calcTuneMaxHpGain(currentMaxHp: number): number {
 }
 
 export const CORNER_TUNE_FLAT_HEAL = 3;
-export const SKIP_PERK_HEAL_RATIO = 0.1;
+export type CornermanChoice = 'heal' | 'tune' | 'scout';
+
+export function getCornermanRecovery(choice: CornermanChoice, maxHp: number, ironHeartLevel = 0) {
+  if (choice === 'tune') {
+    return { maxHp: maxHp + calcTuneMaxHpGain(maxHp), healing: CORNER_TUNE_FLAT_HEAL };
+  }
+  const healing = choice === 'heal' ? calcScaledHeal(maxHp, 0.35 + ironHeartLevel * 0.03, 8) : 0;
+  return { maxHp, healing };
+}
 
 /**
  * Awards Champion Points exclusively upon clearing a 5-stage league boss.

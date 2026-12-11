@@ -831,6 +831,17 @@ export const LEAGUES: Record<
   },
 };
 
+/** Reveal one opening beat without using or carrying over the in-combat scouting budget. */
+export function revealOpeningMove(beats: PlannedBeat[]): boolean {
+  const beat = beats.find((candidate) => candidate.hidden);
+  if (!beat) return false;
+  beat.hidden = false;
+  beat.hintKind = undefined;
+  beat.scouted = true;
+  if (beat.isFeint) beat.feintRevealed = true;
+  return true;
+}
+
 export function createEnemyScoutState(stageAttempts = 1): EnemyScoutState {
   return {
     seenMoves: new Set<MoveId>(),

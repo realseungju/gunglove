@@ -1,0 +1,111 @@
+import { chooseTowerRunPlan, makeRng } from './bot';
+import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout, revealOpeningMove } from './enemies';
+import { applyRoundStartEffects, createEnemy, createPlayer, resolveExchange } from './engine';
+import { calcScaledHeal, getCornermanRecovery, resolveActiveRelics, type CornermanChoice } from './meta';
+import { getTowerBossRelic, getTowerFloorConfig } from './tower';
+import type { GymLevels, PerkId, RelicId, TranscendentGymLevels } from './types';
+
+export type TowerRecoveryPolicy = 'legacy' | 'no-skip-heal' | 'opponent-analysis';
+
+export interface TowerRunOptions {
+  startFloor: number;
+  endFloor: number;
+  startHp: number;
+  perks: PerkId[];
+  equippedRelic: RelicId;
+  absorbedRelics: RelicId[];
+  gym: GymLevels;
+  transcendence: TranscendentGymLevels;
+}
+
+interface TowerArrival {
+  hp: number;
+  maxHp: number;
+  cleared: boolean;
+}
+
+/** Models an established five-perk build that declines every new perk and rests at altars. */
+export function simulateTowerRun(
+  options: TowerRunOptions,
+  seed: number,
+  policy: TowerRecoveryPolicy,
+) {
+  const { perks, gym, transcendence, equippedRelic } = options;
+  const absorbed = [...options.absorbedRelics];
+  const relicCap = 3 + transcendence.relic_resonance;
+  let relics = resolveActiveRelics(equippedRelic, absorbed, relicCap);
+  let player = { ...createPlayer(perks), hp: options.startHp, maxHp: options.startHp };
+  const arrivals = new Map<number, TowerArrival>();
+  let cornerChoice: CornermanChoice = 'heal';
+  let opponentAnalyses = 0;
+
+  for (let floor = options.startFloor; floor <= options.endFloor; floor++) {
+    const config = getTowerFloorConfig(floor);
+    let enemy = createEnemy(config.archetype);
+    applyRoundStartEffects(player, enemy, config.mutators, relics, transcendence);
+    const arrival = { hp: player.hp, maxHp: player.maxHp, cleared: false };
+    arrivals.set(floor, arrival);
+
+    const scout = createEnemyScoutState(4);
+    for (let turn = 1; turn <= 35; turn++) {
+      // Keep future floor/turn streams paired even when strategies change this turn's random draws.
+      const turnSeed = seed + floor * 83_011 + turn * 1_009;
+      if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
+      const enemyPlan = planEnemyBeats(
+        config.archetype, enemy, player, turn, makeRng(turnSeed), scout, config.mutators,
+      );
+      if (turn === 1 && floor !== options.startFloor && cornerChoice === 'scout' && revealOpeningMove(enemyPlan)) {
+        opponentAnalyses++;
+      }
+      const plan = chooseTowerRunPlan(player, enemy, enemyPlan, gym);
+      const result = resolveExchange(
+        player, enemy, plan, enemyPlan.map((beat) => beat.move), perks,
+        enemyPlan.map((beat) => Boolean(beat.isFeint)), makeRng(turnSeed + 973_781),
+        gym, relics, config.mutators, floor, transcendence,
+      );
+
+      recordPlayerTurnForScout(scout, plan);
+      let bonusReveals = 0;
+      for (const event of result.events) {
+        if (event.actor === 'enemy') scout.seenMoves.add(event.move);
+        if (
+          (event.actor === 'enemy' && (event.type === 'attack_dodged' || event.type === 'attack_whiff')) ||
+          (event.actor === 'player' && event.type === 'guard_break')
+        ) bonusReveals++;
+      }
+      scout.bonusReveals = Math.min(2, bonusReveals);
+      player = result.player;
+      enemy = result.enemy;
+      if (result.winner) {
+        arrival.cleared = result.winner === 'player';
+        break;
+      }
+    }
+    if (!arrival.cleared || floor === options.endFloor) break;
+
+    const bossRelic = getTowerBossRelic(floor);
+    if (bossRelic && !absorbed.includes(bossRelic)) {
+      const overflow = relics.length >= relicCap;
+      absorbed.push(bossRelic);
+      relics = resolveActiveRelics(equippedRelic, absorbed, relicCap);
+      if (overflow) player.hp = Math.min(player.maxHp, player.hp + calcScaledHeal(player.maxHp, 0.25, 6));
+    }
+    if (config.isAltarAfter) player.hp = player.maxHp;
+
+    const hpRatio = player.hp / player.maxHp;
+    // This arm exercises the trade-off even if the bot would normally heal at the final stop.
+    const scanBeforeBoss = policy === 'opponent-analysis' && (floor === 139 || floor === 149);
+    cornerChoice = scanBeforeBoss ? 'scout' : hpRatio < 0.7 ? 'heal' : 'tune';
+    const restoredMaxHp = player.maxHp + (player.reaperMaxHpEroded ?? 0);
+    const recovery = getCornermanRecovery(cornerChoice, restoredMaxHp, transcendence.iron_heart);
+    const legacySkipHeal = policy === 'legacy' ? calcScaledHeal(restoredMaxHp, 0.1, 4) : 0;
+    const overdrive = Math.min(100, player.overdrive ?? 0);
+    player = {
+      ...createPlayer(perks),
+      hp: Math.min(recovery.maxHp, player.hp + recovery.healing + legacySkipHeal),
+      maxHp: recovery.maxHp,
+      overdrive,
+    };
+  }
+  return { arrivals, opponentAnalyses };
+}

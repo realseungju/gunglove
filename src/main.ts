@@ -10,6 +10,7 @@ import {
   LEAGUES,
   planEnemyBeats,
   recordPlayerTurnForScout,
+  revealOpeningMove,
 } from './game/enemies';
 import {
   applyRoundStartEffects,
@@ -35,15 +36,15 @@ import {
   ALL_TRANSCENDENT_SKILLS,
   awardLeagueClearPoints,
   calcScaledHeal,
-  calcTuneMaxHpGain,
   canUpgradeSkill,
   canUpgradeTranscendentSkill,
   clearActiveRun,
   clearGymMeta,
-  CORNER_TUNE_FLAT_HEAL,
+  type CornermanChoice,
   getBossMasteryLabel,
   getCheckpointStarterMaxHp,
   getCheckpointStarterPerkCount,
+  getCornermanRecovery,
   getEffectiveGymLevels,
   getEffectiveMaxActiveRelics,
   getEffectiveTranscendentLevels,
@@ -66,7 +67,6 @@ import {
   resolveActiveRelics,
   saveActiveRun,
   saveGymMeta,
-  SKIP_PERK_HEAL_RATIO,
   TOWER_CHECKPOINTS,
   TRANSCENDENT_GYM_DEFS,
 } from './game/meta';
@@ -119,7 +119,6 @@ import { moveIconSvg } from './render/sprites';
 import { adService } from './services/adService';
 
 type ScreenMode = 'playing' | 'resolving' | 'ko_replay' | 'perk' | 'ko' | 'victory';
-type CornermanChoice = 'heal' | 'tune';
 
 interface PlaybackSlot {
   beatIndex: number;
@@ -1582,7 +1581,7 @@ class GungloveApp {
     void this.runHighlightReel(0, true);
   }
 
-  private advanceRoundWithPerks(extraSkipHeal = 0): void {
+  private advanceRoundWithPerks(): void {
     this.state.pendingSwapPerk = null;
     this.state.showAltar = false;
     this.state.turnNumber = 1;
@@ -1608,18 +1607,13 @@ class GungloveApp {
     const tl = getEffectiveTranscendentLevels(this.meta);
     const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
     const restoredBaseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
-    const tuneGain = calcTuneMaxHpGain(restoredBaseMaxHp);
-    const nextMaxHp = this.state.cornerChoice === 'tune' ? restoredBaseMaxHp + tuneGain : restoredBaseMaxHp;
+    const recovery = getCornermanRecovery(this.state.cornerChoice, restoredBaseMaxHp, tl.iron_heart);
+    const nextMaxHp = recovery.maxHp;
     const luckyBonusHeal = this.state.luckyJackpotText?.includes('럭키 잭팟')
       ? calcScaledHeal(nextMaxHp, 0.15, 4)
       : 0;
     this.state.luckyJackpotText = null;
-    const cornerHealRatio = 0.35 + tl.iron_heart * 0.03;
-    const cornerHeal =
-      this.state.cornerChoice === 'tune'
-        ? CORNER_TUNE_FLAT_HEAL
-        : calcScaledHeal(nextMaxHp, cornerHealRatio, 8);
-    const healAmount = cornerHeal + extraSkipHeal + luckyBonusHeal;
+    const healAmount = recovery.healing + luckyBonusHeal;
 
     this.state.player = {
       ...createPlayer(this.state.perks),
@@ -1644,9 +1638,10 @@ class GungloveApp {
       this.state.enemyScout,
       nextMutators,
     );
+    const openingScouted = this.state.cornerChoice === 'scout' && revealOpeningMove(this.state.enemyPlan);
     this.state.playerPlan = [];
     this.state.mode = 'playing';
-    this.state.logLine = shortRoundTip(arch);
+    this.state.logLine = openingScouted ? '🔍 상대 분석 · 첫 턴 상대 행동 1개 공개!' : shortRoundTip(arch);
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
     sfx.playRoundBell();
@@ -1679,7 +1674,7 @@ class GungloveApp {
       if (direct) {
         this.state.perks = direct.nextPerks;
         this.showToast(`✨ 5슬롯 즉시 신화 결합 완성! [${PERKS[direct.fusedResult].name}]`);
-        this.advanceRoundWithPerks(0);
+        this.advanceRoundWithPerks();
         return;
       }
       this.state.pendingSwapPerk = perkId;
@@ -1687,20 +1682,14 @@ class GungloveApp {
       return;
     }
     this.state.perks.push(perkId);
-    this.advanceRoundWithPerks(0);
+    this.advanceRoundWithPerks();
   }
 
   private confirmSwapPerk(replaceIdx: number): void {
     if (!this.state.pendingSwapPerk) return;
     sfx.playClick();
     this.state.perks = replacePerkAt(this.state.perks, replaceIdx, this.state.pendingSwapPerk);
-    this.advanceRoundWithPerks(0);
-  }
-
-  private skipPerkForHeal(): void {
-    sfx.playClick();
-    const baseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
-    this.advanceRoundWithPerks(calcScaledHeal(baseMaxHp, SKIP_PERK_HEAL_RATIO, 4));
+    this.advanceRoundWithPerks();
   }
 
   private applyFusion(fusionId: PerkId): void {
@@ -3529,9 +3518,8 @@ class GungloveApp {
       const tlPreview = getEffectiveTranscendentLevels(this.meta);
       const healPct = Math.round((0.35 + tlPreview.iron_heart * 0.03) * 100);
       const baseMaxHpPreview = s.player.maxHp + (s.player.reaperMaxHpEroded ?? 0);
-      const healPreview = calcScaledHeal(baseMaxHpPreview, 0.35 + tlPreview.iron_heart * 0.03, 8);
-      const tuneGainPreview = calcTuneMaxHpGain(baseMaxHpPreview);
-      const skipHealPreview = calcScaledHeal(baseMaxHpPreview, SKIP_PERK_HEAL_RATIO, 4);
+      const healPreview = getCornermanRecovery('heal', baseMaxHpPreview, tlPreview.iron_heart);
+      const tunePreview = getCornermanRecovery('tune', baseMaxHpPreview);
       const freeRerollsLeft = Math.max(0, this.getFreeRerollQuota() - s.freeRerollsUsed);
       slot.innerHTML = `
         <div class="modal-backdrop">
@@ -3544,11 +3532,14 @@ class GungloveApp {
                 ? ''
                 : `
                   <div class="cornerman-row">
-                    <button class="corner-opt ${s.cornerChoice === 'heal' ? 'selected' : ''}" id="corner-heal">
-                      응급 처치<br/><strong>HP +${healPreview} 회복 (${healPct}%)</strong>
+                    <button class="corner-opt ${s.cornerChoice === 'heal' ? 'selected' : ''}" type="button" data-corner-choice="heal" aria-pressed="${s.cornerChoice === 'heal'}">
+                      응급 처치<br/><strong>HP +${healPreview.healing} 회복 (${healPct}%)</strong>
                     </button>
-                    <button class="corner-opt ${s.cornerChoice === 'tune' ? 'selected' : ''}" id="corner-tune">
-                      글러브 튜닝<br/><strong>최대 HP +${tuneGainPreview} · 회복 +${CORNER_TUNE_FLAT_HEAL}</strong>
+                    <button class="corner-opt ${s.cornerChoice === 'tune' ? 'selected' : ''}" type="button" data-corner-choice="tune" aria-pressed="${s.cornerChoice === 'tune'}">
+                      글러브 튜닝<br/><strong>최대 HP +${tunePreview.maxHp - baseMaxHpPreview} · 회복 +${tunePreview.healing}</strong>
+                    </button>
+                    <button class="corner-opt ${s.cornerChoice === 'scout' ? 'selected' : ''}" type="button" data-corner-choice="scout" aria-pressed="${s.cornerChoice === 'scout'}">
+                      상대 분석<br/><strong>다음 첫 턴 적 행동 1개 공개</strong>
                     </button>
                   </div>
                 `
@@ -3561,7 +3552,7 @@ class GungloveApp {
             ${choicesHtml}
             ${
               isFull
-                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지 (스킵 · HP +${skipHealPreview}(10%) 추가 회복)</button>`
+                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지</button>`
                 : ''
             }
             ${
@@ -3574,22 +3565,22 @@ class GungloveApp {
           </div>
         </div>
       `;
-      slot.querySelector('#corner-heal')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.state.cornerChoice = 'heal';
-        this.renderModal();
-      });
-      slot.querySelector('#corner-tune')?.addEventListener('click', () => {
-        sfx.playClick();
-        this.state.cornerChoice = 'tune';
-        this.renderModal();
+      slot.querySelectorAll<HTMLButtonElement>('[data-corner-choice]').forEach((button) => {
+        button.addEventListener('click', () => {
+          sfx.playClick();
+          this.state.cornerChoice = button.dataset.cornerChoice as CornermanChoice;
+          this.renderModal();
+        });
       });
       slot.querySelector('#btn-reward-fusion')?.addEventListener('click', () => {
         sfx.playClick();
         this.state.showFusion = true;
         this.renderUI();
       });
-      slot.querySelector('#btn-skip-perk')?.addEventListener('click', () => this.skipPerkForHeal());
+      slot.querySelector('#btn-skip-perk')?.addEventListener('click', () => {
+        sfx.playClick();
+        this.advanceRoundWithPerks();
+      });
       slot.querySelectorAll<HTMLButtonElement>('[data-perk]').forEach((btn) => {
         btn.addEventListener('click', () => this.choosePerk(btn.dataset.perk as PerkId));
       });

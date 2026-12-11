@@ -8,6 +8,7 @@ import {
   MYTHIC_ENEMIES,
   planEnemyBeats,
   recordPlayerTurnForScout,
+  revealOpeningMove,
   WESTERN_ENEMIES,
 } from './enemies';
 import {
@@ -20,6 +21,7 @@ import {
   projectAmmoTimeline,
   resolveExchange,
 } from './engine';
+import type { PlannedBeat } from './types';
 import { getRealmForFloor, getTowerAttackBonus, getTowerFloorConfig, MAX_PLAYABLE_TOWER_FLOOR, TOWER_BOSSES } from './tower';
 import {
   buildRoundHighlightReel,
@@ -56,10 +58,24 @@ import {
   resetGymUpgrades,
   resetTranscendentUpgrades,
   resolveActiveRelics,
-  SKIP_PERK_HEAL_RATIO,
+  getCornermanRecovery,
 } from './meta';
 
 describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
+  it('reveals exactly one hidden opening move without changing the planned attacks', () => {
+    const opening: PlannedBeat[] = [
+      { move: 'step_in', hidden: false },
+      { move: 'mummy_bind', hidden: true, hintKind: 'fast', isFeint: true, displayMove: 'backstep' },
+      { move: 'solar_obelisk', hidden: true, hintKind: 'heavy' },
+    ];
+
+    expect(revealOpeningMove(opening)).toBe(true);
+    expect(opening[1]).toMatchObject({ move: 'mummy_bind', hidden: false, scouted: true, feintRevealed: true });
+    expect(opening[1].hintKind).toBeUndefined();
+    expect(opening[2]).toEqual({ move: 'solar_obelisk', hidden: true, hintKind: 'heavy' });
+    expect(revealOpeningMove([opening[0]])).toBe(false);
+  });
+
   it('triggers 1-2 Snipe synergy (Jab mark -> Cross +3 dmg & recoil)', () => {
     const p = createPlayer();
     const e = createEnemy(ENEMIES[0]);
@@ -2065,15 +2081,16 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(getCheckpointStarterMaxHp(91)).toBe(48);
     expect(getCheckpointStarterPerkCount(81)).toBe(4);
 
-    // 3. Cornerman diminishing max-HP gain + flat tune heal + 10% skip heal
+    // 3. Cornerman diminishing max-HP gain + recovery choices
     expect(calcTuneMaxHpGain(18)).toBe(3);
     expect(calcTuneMaxHpGain(50)).toBe(3);
     expect(calcTuneMaxHpGain(51)).toBe(2);
     expect(calcTuneMaxHpGain(80)).toBe(2);
     expect(calcTuneMaxHpGain(81)).toBe(1);
     expect(CORNER_TUNE_FLAT_HEAL).toBe(3);
-    expect(SKIP_PERK_HEAL_RATIO).toBe(0.1);
-    expect(calcScaledHeal(80, SKIP_PERK_HEAL_RATIO, 4)).toBe(8);
+    expect(getCornermanRecovery('tune', 100)).toEqual({ maxHp: 101, healing: 3 });
+    expect(getCornermanRecovery('heal', 100)).toEqual({ maxHp: 100, healing: 35 });
+    expect(getCornermanRecovery('scout', 100)).toEqual({ maxHp: 100, healing: 0 });
 
     // 4. Marked Cross does NOT pierce guard without AP Railgun / Railgun Cannon
     const pMark = createPlayer();

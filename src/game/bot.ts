@@ -44,7 +44,7 @@ export interface StrategyReport {
   roundWinRates: number[]; // R1..R5
 }
 
-function makeRng(seed: number): () => number {
+export function makeRng(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -96,7 +96,7 @@ function chooseGatekeeperPlan(
   enemyPlan: PlannedBeat[],
   gymLevels: GymLevels,
 ): MoveId[] {
-  const ramses = enemy.spriteId === 'ramses';
+  const ramses = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard';
   const plan: MoveId[] = [];
   let playerPos = player.pos;
   let enemyPos = enemy.pos;
@@ -593,6 +593,19 @@ function chooseBotPlan(
   }
 
   return plan;
+}
+
+export function chooseTowerRunPlan(
+  player: FighterState,
+  enemy: FighterState,
+  enemyPlan: PlannedBeat[],
+  gymLevels: GymLevels,
+): MoveId[] {
+  const realmCounter = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard' ||
+    enemy.spriteId === 'bahamut' || enemy.spriteId === 'drake_knight';
+  return realmCounter
+    ? chooseGatekeeperPlan(player, enemy, enemyPlan, gymLevels)
+    : chooseBotPlan('smart_reader', player, enemy, enemyPlan, gymLevels);
 }
 
 export function simulateStrategy(
