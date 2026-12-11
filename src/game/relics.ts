@@ -100,6 +100,16 @@ export const RELICS: Record<RelicId, RelicDef> = {
     accent: '#eab308',
     desc: '3칸↑ 원거리 공격(잽·라이트) 피해 +2 & 끝사거리 감쇠 완전 면제!',
   },
+  relic_frost: {
+    id: 'relic_frost', leagueId: 'mythic', bossName: '빙결 여왕 프레이야 (160F)',
+    name: '서리 심장', icon: '❄️', accent: '#67e8f9',
+    desc: '매 턴 첫 어퍼컷 적중 시 피해 +2.',
+  },
+  relic_dagon: {
+    id: 'relic_dagon', leagueId: 'mythic', bossName: '심연의 군주 다곤 (180F)',
+    name: '심연의 눈', icon: '🐙', accent: '#2dd4bf',
+    desc: '매 전투 첫 턴에 숨겨진 적 행동 1개를 공개.',
+  },
 };
 
 export const RELIC_ORDER: RelicId[] = [
@@ -114,6 +124,8 @@ export const RELIC_ORDER: RelicId[] = [
   'relic_creator',
   'relic_volt',
   'relic_ramses',
+  'relic_frost',
+  'relic_dagon',
 ];
 
 export function getRelicForLeague(leagueId: LeagueId): RelicId {

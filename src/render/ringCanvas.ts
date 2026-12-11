@@ -2404,6 +2404,14 @@ export class RingCanvas {
       });
       this.spawnRing(x2, y2, isBreath ? 70 : 48, '#ef4444');
       this.spawnParticles(x2, y2, dir, 28, '#fde047', 'spark');
+    } else if (move === 'ice_lance' || move === 'whiteout' || move === 'loaded_chip' ||
+               move === 'royal_showdown' || move === 'tentacle_lash' || move === 'abyssal_call') {
+      const color = MOVES[move].accent;
+      const heavy = Boolean(MOVES[move].interruptible);
+      this.beams.push({ x1, y1, x2, y2, color, coreColor: '#f0fbff',
+        width: heavy ? 16 : 6, life: 0.34, maxLife: 0.34, delay: 0 });
+      this.spawnRing(x2, y2, heavy ? 58 : 31, color);
+      this.spawnParticles(x2, y2, dir, heavy ? 24 : 10, color, 'spark');
     } else if (move === 'russian_roulette') {
       // High-caliber golden-crimson fateful round!
       this.beams.push({
@@ -2919,6 +2927,9 @@ export class RingCanvas {
     const isGothicRealm = eSprite === 'crimson_thrall' || eSprite === 'dracula';
     const isPharaohRealm = eSprite === 'anubis_guard' || eSprite === 'ramses';
     const isDragonRealm = eSprite === 'drake_knight' || eSprite === 'bahamut';
+    const isFrostRealm = eSprite === 'frost_sentinel' || eSprite === 'freyja';
+    const isCasinoRealm = eSprite === 'neon_dealer' || eSprite === 'royal_flush';
+    const isAbyssRealm = eSprite === 'deep_acolyte' || eSprite === 'dagon';
 
     const bg = ctx.createLinearGradient(0, 0, 0, this.height);
     if (isCorsairRealm) {
@@ -2941,6 +2952,18 @@ export class RingCanvas {
       bg.addColorStop(0, '#1a0504');
       bg.addColorStop(0.58, '#3b0d09');
       bg.addColorStop(1, '#140302');
+    } else if (isFrostRealm) {
+      bg.addColorStop(0, '#091a36');
+      bg.addColorStop(0.58, '#244773');
+      bg.addColorStop(1, '#102342');
+    } else if (isCasinoRealm) {
+      bg.addColorStop(0, '#220821');
+      bg.addColorStop(0.58, '#4e1148');
+      bg.addColorStop(1, '#1a061c');
+    } else if (isAbyssRealm) {
+      bg.addColorStop(0, '#041d23');
+      bg.addColorStop(0.58, '#103d43');
+      bg.addColorStop(1, '#03151a');
     } else {
       bg.addColorStop(0, '#140c14');
       bg.addColorStop(0.58, '#211520');
@@ -3037,6 +3060,45 @@ export class RingCanvas {
         ctx.fillRect(Math.round(ex2), Math.round(ey2), 3, 3);
       }
       ctx.restore();
+    } else if (isFrostRealm) {
+      ctx.fillStyle = '#43779b';
+      for (let i = 0; i < 9; i++) {
+        const x = 12 + i * 51;
+        ctx.beginPath();
+        ctx.moveTo(x, fy);
+        ctx.lineTo(x + 19, fy - 38 - (i % 4) * 10);
+        ctx.lineTo(x + 36, fy);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#b6eaff';
+      for (let i = 0; i < 22; i++) {
+        const x = ((i * 37 + this.time * 12) % this.width);
+        const y = (i * 17 + this.time * 22) % fy;
+        ctx.fillRect(Math.floor(x), Math.floor(y), i % 3 + 1, 2);
+      }
+    } else if (isCasinoRealm) {
+      ctx.strokeStyle = '#ff73c3';
+      for (let i = 0; i < 7; i++) {
+        const x = (i + 0.5) * this.width / 7;
+        const y = 30 + (i % 2) * 12;
+        ctx.strokeRect(x - 13, y, 26, 35);
+        ctx.fillStyle = i % 2 === 0 ? '#ff7ac8' : '#ffde8c';
+        ctx.fillRect(x - 4, y + 10, 8, 8);
+        ctx.fillRect(x - 2, y + 7, 4, 14);
+      }
+    } else if (isAbyssRealm) {
+      ctx.fillStyle = '#24545c';
+      for (let i = 0; i < 8; i++) {
+        const x = (i + 0.35) * this.width / 8;
+        ctx.fillRect(x, 27, 13, fy - 27);
+        ctx.fillRect(x - 5, 26, 23, 4);
+      }
+      ctx.strokeStyle = 'rgba(116, 232, 218, 0.5)';
+      for (let i = 0; i < 13; i++) {
+        const x = (i * 31 + Math.sin(this.time * 2 + i) * 8 + this.width) % this.width;
+        const y = fy - ((i * 19 + this.time * 24) % fy);
+        ctx.strokeRect(Math.floor(x), Math.floor(y), 3 + i % 4, 3 + i % 4);
+      }
     }
 
     // Overhead hanging lamps + volumetric cones
@@ -3120,6 +3182,8 @@ export class RingCanvas {
             : isDragonRealm
               ? '#36120f'
               : '#2a222b';
+    const laterMat = isFrostRealm ? '#37628b' : isCasinoRealm ? '#6a205a' : isAbyssRealm ? '#24515b' : null;
+    if (laterMat) ctx.fillStyle = laterMat;
     ctx.fillRect(14, fy, this.width - 28, 28);
     ctx.fillStyle = '#d92d20';
     ctx.fillRect(14, fy + 26, this.width - 28, 4);
@@ -3130,7 +3194,7 @@ export class RingCanvas {
     for (let t = 0; t < RING_TILES; t++) {
       const x = 22 + t * tw;
       const isCorner = t === 0 || t === RING_TILES - 1;
-      ctx.fillStyle = isCorner ? '#3b1c22' : t % 2 === 0 ? '#362e38' : '#2c252f';
+      ctx.fillStyle = laterMat && t % 2 === 0 ? laterMat : isCorner ? '#3b1c22' : t % 2 === 0 ? '#362e38' : '#2c252f';
       ctx.fillRect(x + 1, fy + 2, tw - 2, 22);
       ctx.fillStyle = isCorner ? '#5b242c' : '#4a3f4d';
       ctx.fillRect(x + 1, fy + 2, tw - 2, 2);

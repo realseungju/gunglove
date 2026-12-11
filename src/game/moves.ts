@@ -2177,6 +2177,45 @@ export const MOVES: Record<MoveId, MoveDef> = {
     accent: '#b91c1c',
     desc: '최우선 · 지속 반사실드 +2 · 탄창 +2 (훅으로 파쇄 시 용린 폭발 +6!)',
   },
+  ice_lance: {
+    id: 'ice_lance', name: '빙창 직격', gunLabel: '빙창', shortLabel: '빙창',
+    kind: 'attack', ammoCost: 1, ammoGain: 0, speed: 3,
+    minRange: 1, maxRange: 5, damage: 6, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    playerSelectable: false, accent: '#67e8f9', desc: '빠른 1~5칸 직선 빙창',
+  },
+  whiteout: {
+    id: 'whiteout', name: '백색 폭풍', gunLabel: '백색 폭풍', shortLabel: '백색 폭풍',
+    kind: 'attack', ammoCost: 2, ammoGain: 0, speed: 1,
+    minRange: 1, maxRange: 4, damage: 5, advanceBefore: 0, recoilAfter: 0, knockback: 1,
+    interruptible: true, cutInText: 'WHITEOUT', cutInColor: '#cffafe',
+    playerSelectable: false, accent: '#cffafe', desc: '느린 1~4칸 폭풍 · 선공 피격 시 시전 붕괴',
+  },
+  loaded_chip: {
+    id: 'loaded_chip', name: '사기 칩 연사', gunLabel: '칩 연사', shortLabel: '칩 연사',
+    kind: 'attack', ammoCost: 1, ammoGain: 0, speed: 3,
+    minRange: 1, maxRange: 4, damage: 6, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    playerSelectable: false, accent: '#f472b6', desc: '빠른 1~4칸 칩 탄환',
+  },
+  royal_showdown: {
+    id: 'royal_showdown', name: '로얄 플러시', gunLabel: '로얄 플러시', shortLabel: '로얄 플러시',
+    kind: 'attack', ammoCost: 2, ammoGain: 0, speed: 1,
+    minRange: 1, maxRange: 5, damage: 5, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    interruptible: true, cutInText: 'THE HOUSE ALWAYS WINS', cutInColor: '#fbbf24',
+    playerSelectable: false, accent: '#fbbf24', desc: '느린 1~5칸 카드 난사 · 선공 피격 시 시전 붕괴',
+  },
+  tentacle_lash: {
+    id: 'tentacle_lash', name: '촉수 채찍', gunLabel: '촉수 채찍', shortLabel: '촉수 채찍',
+    kind: 'attack', ammoCost: 1, ammoGain: 0, speed: 3,
+    minRange: 1, maxRange: 3, damage: 5, advanceBefore: 0, recoilAfter: 0, knockback: 1,
+    playerSelectable: false, accent: '#2dd4bf', desc: '1~3칸 채찍 · 넉백 1칸',
+  },
+  abyssal_call: {
+    id: 'abyssal_call', name: '심해의 부름', gunLabel: '심해의 부름', shortLabel: '심해의 부름',
+    kind: 'attack', ammoCost: 2, ammoGain: 0, speed: 1,
+    minRange: 2, maxRange: 5, damage: 6, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    interruptible: true, cutInText: 'THE DEEP ANSWERS', cutInColor: '#a78bfa',
+    playerSelectable: false, accent: '#a78bfa', desc: '느린 2~5칸 파동 · 선공 피격 시 시전 붕괴',
+  },
 };
 
 export const PLAYER_ATTACK_MOVES: MoveId[] = ['jab', 'cross', 'upper', 'hook'];

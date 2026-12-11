@@ -8,7 +8,7 @@ import {
 } from './enemies';
 import type { EnemyArchetype, MutatorId, RealmId, RelicId } from './types';
 
-export const MAX_PLAYABLE_TOWER_FLOOR = 150;
+export const MAX_PLAYABLE_TOWER_FLOOR = 180;
 
 export interface RealmDef {
   id: RealmId;
@@ -89,6 +89,42 @@ export const REALM_DEFS: Partial<Record<RealmId, RealmDef>> = {
     floorStart: 141,
     floorEnd: 150,
   },
+  frost: {
+    id: 'frost',
+    icon: '❄️',
+    name: '영원의 빙하 왕국',
+    lawName: '❄️ 절대영도 서리',
+    lawShort: '위빙·백스텝당 서리 +1 · 2중첩 동결: 탄-2·위빙 -35%p',
+    lawDesc: '위빙·백스텝을 쓸 때마다 서리가 쌓입니다. 2중첩에서 탄창을 2 잃고 위빙 성공률이 35%p 낮아집니다. 어퍼컷·전진 공격을 맞히면 서리가 녹고 피해 +2.',
+    counterHint: '앞으로 붙어 잽이나 어퍼컷을 맞히세요. 백색 폭풍은 빠른 공격으로 끊을 수 있습니다.',
+    accent: '#67e8f9',
+    floorStart: 151,
+    floorEnd: 160,
+  },
+  casino: {
+    id: 'casino',
+    icon: '🎰',
+    name: '광기의 네온 카지노',
+    lawName: '🎰 하우스 룰',
+    lawShort: '크리마다 적 실드+1·다음 적중+2 · 비크리 콤보·카운터·파쇄 +2',
+    lawDesc: '플레이어 크리티컬마다 적 실드가 1 늘고 적의 다음 적중 피해가 2 늘어납니다. 크리티컬이 아닌 콤보·카운터·파쇄에는 피해 +2가 붙습니다.',
+    counterHint: '훅으로 실드를 깨고 기술을 섞으세요. 로얄 플러시는 빠른 타격으로 끊을 수 있습니다.',
+    accent: '#f472b6',
+    floorStart: 161,
+    floorEnd: 170,
+  },
+  abyss: {
+    id: 'abyss',
+    icon: '🐙',
+    name: '심해 크툴루 신전',
+    lawName: '👁️ 심연의 광기',
+    lawShort: '적 행동 2개 은폐 · 직전 첫 기술 1턴 봉인',
+    lawDesc: '적 행동 2칸이 숨겨지고 직전 턴에 배치한 첫 기술을 다음 턴에 사용할 수 없습니다. 위빙 회피·훅 파쇄·카운터 잽으로 간파하면 다음 적 행동 3칸 공개와 다음 적중 피해 +3을 얻습니다.',
+    counterHint: '턴마다 시동기를 바꾸세요. 위빙이나 훅 파쇄로 간파하고 심해의 부름을 선공으로 끊으세요.',
+    accent: '#2dd4bf',
+    floorStart: 171,
+    floorEnd: 180,
+  },
 };
 
 export function getRealmForFloor(floor: number | null | undefined): RealmDef | null {
@@ -98,6 +134,9 @@ export function getRealmForFloor(floor: number | null | undefined): RealmDef | n
   if (floor <= 130) return REALM_DEFS.gothic ?? null;
   if (floor <= 140) return REALM_DEFS.pharaoh ?? null;
   if (floor <= 150) return REALM_DEFS.dragon ?? null;
+  if (floor <= 160) return REALM_DEFS.frost ?? null;
+  if (floor <= 170) return REALM_DEFS.casino ?? null;
+  if (floor <= 180) return REALM_DEFS.abyss ?? null;
   return null;
 }
 
@@ -492,6 +531,63 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
       ['tail_whip', 'dragon_scales', 'dragon_breath'],
     ],
   },
+  160: {
+    id: 'freyja',
+    name: '빙결 여왕 프레이야',
+    title: '160F · 영원의 빙하 왕국 수문장',
+    maxHp: 190,
+    maxAmmo: 6,
+    styleTip: '앞으로 붙어 잽이나 어퍼컷을 맞히세요. 백색 폭풍은 빠른 공격으로 끊을 수 있습니다.',
+    passiveDesc: '위빙·백스텝당 서리 +1 · 2중첩 동결: 탄-2·위빙 -35%p',
+    hideOneBeat: true,
+    feintChance: 0.48,
+    patterns: [
+      ['whiteout','guard','ice_lance'],
+      ['ice_lance','whiteout','backstep'],
+      ['guard','ice_lance','whiteout'],
+      ['step_in','whiteout','ice_lance'],
+      ['guard','whiteout','ice_lance'],
+      ['ice_lance','guard','whiteout'],
+    ],
+  },
+  170: {
+    id: 'royal_flush',
+    name: '딜러 로얄 플러시',
+    title: '170F · 광기의 네온 카지노 수문장',
+    maxHp: 205,
+    maxAmmo: 6,
+    styleTip: '훅으로 실드를 깨고 기술을 섞으세요. 로얄 플러시는 빠른 타격으로 끊을 수 있습니다.',
+    passiveDesc: '크리마다 적 실드+1·다음 적중+2 · 비크리 콤보·카운터·파쇄 +2',
+    hideOneBeat: true,
+    feintChance: 0.48,
+    patterns: [
+      ['royal_showdown','guard','loaded_chip'],
+      ['loaded_chip','royal_showdown','backstep'],
+      ['guard','loaded_chip','royal_showdown'],
+      ['step_in','royal_showdown','loaded_chip'],
+      ['guard','royal_showdown','loaded_chip'],
+      ['loaded_chip','guard','royal_showdown'],
+    ],
+  },
+  180: {
+    id: 'dagon',
+    name: '심연의 군주 다곤',
+    title: '180F · 심해 크툴루 신전 수문장',
+    maxHp: 220,
+    maxAmmo: 6,
+    styleTip: '턴마다 시동기를 바꾸세요. 위빙이나 훅 파쇄로 간파하고 심해의 부름을 선공으로 끊으세요.',
+    passiveDesc: '적 행동 2개 은폐 · 직전 첫 기술 1턴 봉인',
+    hideOneBeat: true,
+    feintChance: 0.48,
+    patterns: [
+      ['abyssal_call','guard','tentacle_lash'],
+      ['tentacle_lash','abyssal_call','backstep'],
+      ['guard','tentacle_lash','abyssal_call'],
+      ['step_in','abyssal_call','tentacle_lash'],
+      ['guard','abyssal_call','tentacle_lash'],
+      ['tentacle_lash','guard','abyssal_call'],
+    ],
+  },
 };
 
 export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = {
@@ -595,6 +691,66 @@ export const REALM_NORMAL_ENEMIES: Partial<Record<RealmId, EnemyArchetype[]>> = 
       ],
     },
   ],
+  frost: [
+    {
+      id: 'frost_sentinel',
+      name: '빙하 파수꾼',
+      title: '영원의 빙하 왕국',
+      maxHp: 169,
+      maxAmmo: 5,
+      styleTip: '앞으로 붙어 잽이나 어퍼컷을 맞히세요. 백색 폭풍은 빠른 공격으로 끊을 수 있습니다.',
+      passiveDesc: '위빙·백스텝당 서리 +1 · 2중첩 동결: 탄-2·위빙 -35%p',
+      hideOneBeat: true,
+      feintChance: 0.32,
+      patterns: [
+        ['ice_lance','guard','whiteout'],
+        ['step_in','ice_lance','backstep'],
+        ['guard','ice_lance','whiteout'],
+        ['ice_lance','backstep','ice_lance'],
+        ['whiteout','step_in','guard'],
+      ],
+    },
+  ],
+  casino: [
+    {
+      id: 'neon_dealer',
+      name: '네온 테이블 딜러',
+      title: '광기의 네온 카지노',
+      maxHp: 184,
+      maxAmmo: 5,
+      styleTip: '훅으로 실드를 깨고 기술을 섞으세요. 로얄 플러시는 빠른 타격으로 끊을 수 있습니다.',
+      passiveDesc: '크리마다 적 실드+1·다음 적중+2 · 비크리 콤보·카운터·파쇄 +2',
+      hideOneBeat: true,
+      feintChance: 0.32,
+      patterns: [
+        ['loaded_chip','guard','royal_showdown'],
+        ['step_in','loaded_chip','backstep'],
+        ['guard','loaded_chip','royal_showdown'],
+        ['loaded_chip','backstep','loaded_chip'],
+        ['royal_showdown','step_in','guard'],
+      ],
+    },
+  ],
+  abyss: [
+    {
+      id: 'deep_acolyte',
+      name: '심해의 사도',
+      title: '심해 크툴루 신전',
+      maxHp: 199,
+      maxAmmo: 5,
+      styleTip: '턴마다 시동기를 바꾸세요. 위빙이나 훅 파쇄로 간파하고 심해의 부름을 선공으로 끊으세요.',
+      passiveDesc: '적 행동 2개 은폐 · 직전 첫 기술 1턴 봉인',
+      hideOneBeat: true,
+      feintChance: 0.32,
+      patterns: [
+        ['tentacle_lash','guard','abyssal_call'],
+        ['step_in','tentacle_lash','backstep'],
+        ['guard','tentacle_lash','abyssal_call'],
+        ['tentacle_lash','backstep','tentacle_lash'],
+        ['abyssal_call','step_in','guard'],
+      ],
+    },
+  ],
 };
 
 export function getTowerBossRelic(floor: number): RelicId | null {
@@ -603,6 +759,8 @@ export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 100) return 'relic_creator';
   if (floor === 120) return 'relic_volt';
   if (floor === 140) return 'relic_ramses';
+  if (floor === 160) return 'relic_frost';
+  if (floor === 180) return 'relic_dagon';
   return null;
 }
 
@@ -616,7 +774,7 @@ const ALL_CAMPAIGN_ENEMIES: EnemyArchetype[] = [
 ];
 
 export interface TowerFloorConfig {
-  floor: number; // 31..MAX_PLAYABLE_TOWER_FLOOR (Phase 1: 120, roadmap: 200)
+  floor: number; // 31..MAX_PLAYABLE_TOWER_FLOOR
   archetype: EnemyArchetype;
   mutators: MutatorId[];
   realm: RealmDef | null;
@@ -649,7 +807,7 @@ export function getTowerFloorConfig(floor: number): TowerFloorConfig {
   if (realm && REALM_NORMAL_ENEMIES[realm.id]?.length) {
     const pool = REALM_NORMAL_ENEMIES[realm.id]!;
     const base = pool[(f - realm.floorStart) % pool.length];
-    const scaledHp = Math.round(92 + (f - 101) * 1.6);
+    const scaledHp = f < 151 ? Math.round(92 + (f - 101) * 1.6) : Math.round(170 + (f - 151) * 0.86);
     const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
     const m2 = ALL_MUTATOR_IDS[(f * 11 + 4) % ALL_MUTATOR_IDS.length];
     const mutators: MutatorId[] = m2 !== m1 ? [m1, m2] : [m1];

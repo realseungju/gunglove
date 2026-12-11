@@ -1803,7 +1803,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(farUpper?.type).toBe('attack_hit');
   });
 
-  it('120-Floor Ascension & Abyss Tower invariant audit (31F~120F, all Mutators & Realms, 0 crashes/NaN/OOB)', () => {
+  it('Ascension & Abyss Tower invariant audit across all playable floors', () => {
     let seed = 1337;
     const rng = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -2153,7 +2153,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
 
   it('Abyss Staircase Phase 1 (101F~120F): Corsair Storm Deck, Steampunk Overpressure Boiler, Relic Volt & Transcendent Gym', () => {
     // 1. Floor configs & realms for 101F~150F
-    expect(MAX_PLAYABLE_TOWER_FLOOR).toBe(150);
+    expect(MAX_PLAYABLE_TOWER_FLOOR).toBe(180);
     const f101 = getTowerFloorConfig(101);
     const f110 = getTowerFloorConfig(110);
     const f111 = getTowerFloorConfig(111);

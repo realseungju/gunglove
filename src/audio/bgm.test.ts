@@ -12,9 +12,9 @@ import { LEAGUE_ORDER, LEAGUES } from '../game/enemies';
 import { getTowerFloorConfig } from '../game/tower';
 
 describe('GUNGLOVE Stage & Boss BGM Engine', () => {
-  it('validates all 30 tracks have exact 48/64-step patterns and valid notes/BPM', () => {
+  it('validates all 36 tracks have exact 48/64-step patterns and valid notes/BPM', () => {
     const trackIds = Object.keys(BGM_TRACKS) as BgmTrackId[];
-    expect(trackIds.length).toBe(30);
+    expect(trackIds.length).toBe(36);
 
     for (const id of trackIds) {
       const spec = BGM_TRACKS[id];
@@ -106,6 +106,14 @@ describe('GUNGLOVE Stage & Boss BGM Engine', () => {
     expect(BGM_TRACKS.boss_dracula.isBoss).toBe(true);
     expect(BGM_TRACKS.boss_ramses.isBoss).toBe(true);
     expect(BGM_TRACKS.boss_bahamut.isBoss).toBe(true);
+    for (const [floor, track] of [
+      [151, 'realm_frost'], [160, 'boss_freyja'], [161, 'realm_casino'],
+      [170, 'boss_royal_flush'], [171, 'realm_abyss'], [180, 'boss_dagon'],
+    ] as const) {
+      const cfg = getTowerFloorConfig(floor);
+      expect(resolveBgmTrack('mythic', cfg.archetype.id, floor)).toBe(track);
+      expect(BGM_TRACKS[track].isBoss).toBe(floor % 10 === 0);
+    }
 
     // Ensure Tower super-boss tracks do not collide with the 6 campaign league final boss tracks
     const campaignBossTracks = new Set(

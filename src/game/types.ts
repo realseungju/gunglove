@@ -11,6 +11,9 @@ export type RealmId =
   | 'frost'
   | 'casino'
   | 'abyss'
+  | 'frost'
+  | 'casino'
+  | 'abyss'
   | 'ark'
   | 'void';
 
@@ -43,7 +46,9 @@ export type RelicId =
   | 'relic_asura'
   | 'relic_creator'
   | 'relic_volt'
-  | 'relic_ramses';
+  | 'relic_ramses'
+  | 'relic_frost'
+  | 'relic_dagon';
 
 export interface RelicDef {
   id: RelicId;
@@ -110,7 +115,13 @@ export type FighterSpriteId =
   | 'anubis_guard'
   | 'ramses'
   | 'drake_knight'
-  | 'bahamut';
+  | 'bahamut'
+  | 'frost_sentinel'
+  | 'freyja'
+  | 'neon_dealer'
+  | 'royal_flush'
+  | 'deep_acolyte'
+  | 'dagon';
 
 export type MoveId =
   // Player & Gun-Boxer moves
@@ -233,7 +244,13 @@ export type MoveId =
   | 'sarcophagus_guard'
   | 'dragon_breath'
   | 'tail_whip'
-  | 'dragon_scales';
+  | 'dragon_scales'
+  | 'ice_lance'
+  | 'whiteout'
+  | 'loaded_chip'
+  | 'royal_showdown'
+  | 'tentacle_lash'
+  | 'abyssal_call';
 
 export type PerkId =
   // Sniper Build (6)
@@ -430,6 +447,12 @@ export interface FighterState {
   steamVentReady?: boolean; // 111~120F Steampunk Overpressure Boiler: footwork vented -> next attack +2 dmg & +1 ammo!
   relicVoltReady?: boolean; // Relic Volt (120F): next attack after footwork/slip +2 dmg & +1 ammo!
   sandSlowed?: boolean; // 131~140F Pharaoh Quicksand: ending turn at dist 1 slows next turn B1 speed by -1!
+  frostStacks?: number;
+  casinoTax?: boolean;
+  abyssLockedMove?: MoveId;
+  abyssInsight?: boolean;
+  openingRelicReveal?: boolean;
+  abyssCounterReady?: boolean;
   dragonScaleLockTurns?: number; // 141~150F Dragon Caldera: Hook scale-shatter pauses Dragon Scale regen for 2 turns!
   mutatorTurnCount?: number; // Tracks turns elapsed for mut_lava / mut_sudden!
   luckyGutsUsed?: boolean; // Player: 1-per-round clutch 1HP survival trigger
@@ -486,6 +509,7 @@ export type BeatEventType =
   | 'attack_whiff'
   | 'attack_dodged'
   | 'no_ammo'
+  | 'move_locked'
   | 'wall_slam'
   | 'guard_break'
   | 'phase_shift'

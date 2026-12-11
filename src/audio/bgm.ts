@@ -33,7 +33,7 @@ export type BgmTrackId =
   | 'boss_zero_day'
   | 'boss_prometheus'
   | 'boss_alpha_omega'
-  // 101F~150F Abyss Staircase Phase 1 & 2 Realms
+  // 101F~180F Abyss Staircase Realms
   | 'realm_corsair'
   | 'boss_blackbeard'
   | 'realm_steampunk'
@@ -43,7 +43,13 @@ export type BgmTrackId =
   | 'realm_pharaoh'
   | 'boss_ramses'
   | 'realm_dragon'
-  | 'boss_bahamut';
+  | 'boss_bahamut'
+  | 'realm_frost'
+  | 'boss_freyja'
+  | 'realm_casino'
+  | 'boss_royal_flush'
+  | 'realm_abyss'
+  | 'boss_dagon';
 
 export type LeadVoice =
   | 'square'
@@ -1283,6 +1289,60 @@ export const BGM_TRACKS: Record<BgmTrackId, BgmTrackSpec> = {
       'T.K.S.H.K.KHS.H.|T.K.S.H.K.KHS.O.|' +
       'T.K.S.K.K.K.S.H.|T.T.D.D.K.K.S.O.',
   },
+  realm_frost: {
+    id: 'realm_frost', title: 'Aurora Ramparts', subtitle: '빙하 왕국', isBoss: false, bpm: 106,
+    leadVoice: 'bell', bassVoice: 'sub', arpVoice: 'bell',
+    lead: 'D4 - . F4 - . A4 . | C5 - A4 . G4 - F4 . | G4 - . D4 F4 . A4 . | E4 - D4 - . . . . | D4 - . F4 - . A4 . | G4 - . D4 F4 . A4 . | C5 - A4 . G4 - F4 . | E4 - D4 - . . . .',
+    bass: 'D2 - - . D2 . Bb1 . | Bb1 - - . Bb1 . G2 . | G2 - - . G2 . A2 . | A2 - - . A2 . D2 . | D2 - - . D2 . Bb1 . | G2 - - . G2 . A2 . | Bb1 - - . Bb1 . G2 . | A2 - - . A2 . D2 .',
+    arp: 'D4 . F4 . A4 . F4 . | F4 . A4 . C5 . A4 . | A4 . C5 . D4 . C5 . | C5 . D4 . F4 . D4 . | D4 . F4 . A4 . F4 . | A4 . C5 . D4 . C5 . | F4 . A4 . C5 . A4 . | C5 . D4 . F4 . D4 .',
+    harmony: 'F4 - - . D4 - . . | A4 - - . F4 - . . | C5 - - . A4 - . . | D4 - - . C5 - . . | F4 - - . D4 - . . | C5 - - . A4 - . . | A4 - - . F4 - . . | D4 - - . C5 - . .',
+    drums: 'K...H.S.H...K.H.|K...H.S.H...K.H.|K...H.S.H...K.H.|K.H...S.H.K...S.|K...H.S.H...K.H.|K...H.S.H...K.H.|K...H.S.H...K.H.|K.H...S.H.K...S.',
+  },
+  boss_freyja: {
+    id: 'boss_freyja', title: 'Crown of Whiteout', subtitle: '160F 빙결 여왕 프레이야', isBoss: true, bpm: 136,
+    leadVoice: 'brass', bassVoice: 'gallop', arpVoice: 'bell',
+    lead: 'D4 F4 A4 - D5 - C5 A4 | Bb4 A4 G4 - F4 - D4 . | E4 G4 Bb4 - C#5 - A4 G4 | F4 E4 D4 - A4 - D5 - | D4 F4 A4 - D5 - C5 A4 | E4 G4 Bb4 - C#5 - A4 G4 | Bb4 A4 G4 - F4 - D4 . | F4 E4 D4 - A4 - D5 -',
+    bass: 'D2 . D2 Bb1 D2 - D2 . | Bb1 . Bb1 A2 Bb1 - Bb1 . | A2 . A2 D2 A2 - A2 . | D2 . D2 D2 D2 - D2 . | D2 . D2 Bb1 D2 - D2 . | A2 . A2 D2 A2 - A2 . | Bb1 . Bb1 A2 Bb1 - Bb1 . | D2 . D2 D2 D2 - D2 .',
+    arp: 'D4 . F4 . Bb4 . F4 . | F4 . Bb4 . A4 . Bb4 . | Bb4 . A4 . D4 . A4 . | A4 . D4 . F4 . D4 . | D4 . F4 . Bb4 . F4 . | Bb4 . A4 . D4 . A4 . | F4 . Bb4 . A4 . Bb4 . | A4 . D4 . F4 . D4 .',
+    harmony: 'F4 - - . D4 - . . | Bb4 - - . F4 - . . | A4 - - . Bb4 - . . | D4 - - . A4 - . . | F4 - - . D4 - . . | A4 - - . Bb4 - . . | Bb4 - - . F4 - . . | D4 - - . A4 - . .',
+    drums: 'T.H.K.S.M.K.S.H.|T.H.K.S.M.K.S.H.|T.H.K.S.M.K.S.H.|T.K.H.S.T.K.B.O.|T.H.K.S.M.K.S.H.|T.H.K.S.M.K.S.H.|T.H.K.S.M.K.S.H.|T.K.H.S.T.K.B.O.',
+  },
+  realm_casino: {
+    id: 'realm_casino', title: 'House Lights', subtitle: '광기의 네온 카지노', isBoss: false, bpm: 126,
+    leadVoice: 'pluck', bassVoice: 'funk', arpVoice: 'chip',
+    lead: 'Gb4 . A4 Bb4 . Db5 . Bb4 | A4 . Eb4 Gb4 . A4 . . | Bb4 Db5 . C5 Bb4 . Gb4 . | Eb4 . A4 Gb4 . Eb4 - . | Gb4 . A4 Bb4 . Db5 . Bb4 | Bb4 Db5 . C5 Bb4 . Gb4 . | A4 . Eb4 Gb4 . A4 . . | Eb4 . A4 Gb4 . Eb4 - .',
+    bass: 'Eb2 - - . Eb2 . Gb2 . | Gb2 - - . Gb2 . Bb1 . | Bb1 - - . Bb1 . Db2 . | Db2 - - . Db2 . Eb2 . | Eb2 - - . Eb2 . Gb2 . | Bb1 - - . Bb1 . Db2 . | Gb2 - - . Gb2 . Bb1 . | Db2 - - . Db2 . Eb2 .',
+    arp: 'Eb4 . Gb4 . Bb4 . Gb4 . | Gb4 . Bb4 . C5 . Bb4 . | Bb4 . C5 . Eb4 . C5 . | C5 . Eb4 . Gb4 . Eb4 . | Eb4 . Gb4 . Bb4 . Gb4 . | Bb4 . C5 . Eb4 . C5 . | Gb4 . Bb4 . C5 . Bb4 . | C5 . Eb4 . Gb4 . Eb4 .',
+    harmony: 'Gb4 - - . Eb4 - . . | Bb4 - - . Gb4 - . . | C5 - - . Bb4 - . . | Eb4 - - . C5 - . . | Gb4 - - . Eb4 - . . | C5 - - . Bb4 - . . | Bb4 - - . Gb4 - . . | Eb4 - - . C5 - . .',
+    drums: 'X.H.S.H.K.X.S.O.|X.H.S.H.K.X.S.O.|X.H.S.H.K.X.S.O.|K.X.H.B.K.H.S.H.|X.H.S.H.K.X.S.O.|X.H.S.H.K.X.S.O.|X.H.S.H.K.X.S.O.|K.X.H.B.K.H.S.H.',
+  },
+  boss_royal_flush: {
+    id: 'boss_royal_flush', title: 'Last Hand at Midnight', subtitle: '170F 딜러 로얄 플러시', isBoss: true, bpm: 148,
+    leadVoice: 'square', bassVoice: 'funk', arpVoice: 'pluck',
+    lead: 'A4 . C5 Db5 . E5 Db5 . | C5 B4 Bb4 . A4 . E4 G4 | A4 C5 . C#5 E5 . D5 C5 | B4 . G#4 . A4 - E4 . | A4 . C5 Db5 . E5 Db5 . | A4 C5 . C#5 E5 . D5 C5 | C5 B4 Bb4 . A4 . E4 G4 | B4 . G#4 . A4 - E4 .',
+    bass: 'A2 . A2 F2 A2 - A2 . | F2 . F2 D2 F2 - F2 . | D2 . D2 E2 D2 - D2 . | E2 . E2 A2 E2 - E2 . | A2 . A2 F2 A2 - A2 . | D2 . D2 E2 D2 - D2 . | F2 . F2 D2 F2 - F2 . | E2 . E2 A2 E2 - E2 .',
+    arp: 'A3 . C4 . E4 . C4 . | C4 . E4 . G#4 . E4 . | E4 . G#4 . A3 . G#4 . | G#4 . A3 . C4 . A3 . | A3 . C4 . E4 . C4 . | E4 . G#4 . A3 . G#4 . | C4 . E4 . G#4 . E4 . | G#4 . A3 . C4 . A3 .',
+    harmony: 'C4 - - . A3 - . . | E4 - - . C4 - . . | G#4 - - . E4 - . . | A3 - - . G#4 - . . | C4 - - . A3 - . . | G#4 - - . E4 - . . | E4 - - . C4 - . . | A3 - - . G#4 - . .',
+    drums: 'X.H.B.H.K.X.S.O.|X.H.B.H.K.X.S.O.|X.H.B.H.K.X.S.O.|X.K.H.B.X.H.S.O.|X.H.B.H.K.X.S.O.|X.H.B.H.K.X.S.O.|X.H.B.H.K.X.S.O.|X.K.H.B.X.H.S.O.',
+  },
+  realm_abyss: {
+    id: 'realm_abyss', title: 'Beneath the Seventh Bell', subtitle: '심해 크툴루 신전', isBoss: false, bpm: 102,
+    leadVoice: 'organ', bassVoice: 'sub', arpVoice: 'none',
+    lead: 'F3 - - . Ab3 - C4 . | B3 - . Gb3 F3 - . . | Db4 - C4 . Ab3 - Gb3 . | F3 - - - . . . . | F3 - - . Ab3 - C4 . | Db4 - C4 . Ab3 - Gb3 . | B3 - . Gb3 F3 - . . | F3 - - - . . . .',
+    bass: 'F1 - - . F1 . Db2 . | Db2 - - . Db2 . Gb1 . | Gb1 - - . Gb1 . C2 . | C2 - - . C2 . F1 . | F1 - - . F1 . Db2 . | Gb1 - - . Gb1 . C2 . | Db2 - - . Db2 . Gb1 . | C2 - - . C2 . F1 .',
+    arp: '. . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . . | . . . . . . . .',
+    harmony: 'Ab3 - - . F3 - . . | Db4 - - . Ab3 - . . | C4 - - . Db4 - . . | F3 - - . C4 - . . | Ab3 - - . F3 - . . | C4 - - . Db4 - . . | Db4 - - . Ab3 - . . | F3 - - . C4 - . .',
+    drums: 'T...C...M...C...|T...C...M...C...|T...C...M...C...|T.....C.T...M...|T...C...M...C...|T...C...M...C...|T...C...M...C...|T.....C.T...M...',
+  },
+  boss_dagon: {
+    id: 'boss_dagon', title: 'The Deep Answers', subtitle: '180F 심연의 군주 다곤', isBoss: true, bpm: 120,
+    leadVoice: 'organ', bassVoice: 'taiko', arpVoice: 'bell',
+    lead: 'F4 - Ab4 . C5 - B4 . | Gb4 F4 . Eb4 . C4 - . | Ab4 . B4 C5 - Eb5 C5 Ab4 | Gb4 . E4 F4 - - . . | F4 - Ab4 . C5 - B4 . | Ab4 . B4 C5 - Eb5 C5 Ab4 | Gb4 F4 . Eb4 . C4 - . | Gb4 . E4 F4 - - . .',
+    bass: 'F2 . F2 Gb1 F2 - F2 . | Gb1 . Gb1 Ab1 Gb1 - Gb1 . | Ab1 . Ab1 C2 Ab1 - Ab1 . | C2 . C2 F2 C2 - C2 . | F2 . F2 Gb1 F2 - F2 . | Ab1 . Ab1 C2 Ab1 - Ab1 . | Gb1 . Gb1 Ab1 Gb1 - Gb1 . | C2 . C2 F2 C2 - C2 .',
+    arp: 'F3 . C4 . Gb4 . C4 . | C4 . Gb4 . Ab4 . Gb4 . | Gb4 . Ab4 . F3 . Ab4 . | Ab4 . F3 . C4 . F3 . | F3 . C4 . Gb4 . C4 . | Gb4 . Ab4 . F3 . Ab4 . | C4 . Gb4 . Ab4 . Gb4 . | Ab4 . F3 . C4 . F3 .',
+    harmony: 'C4 - - . F3 - . . | Gb4 - - . C4 - . . | Ab4 - - . Gb4 - . . | F3 - - . Ab4 - . . | C4 - - . F3 - . . | Ab4 - - . Gb4 - . . | Gb4 - - . C4 - . . | F3 - - . Ab4 - . .',
+    drums: 'T...D.H.M.C.T.S.|T...D.H.M.C.T.S.|T...D.H.M.C.T.S.|T.H.T.D.M.K.D.O.|T...D.H.M.C.T.S.|T...D.H.M.C.T.S.|T...D.H.M.C.T.S.|T.H.T.D.M.K.D.O.',
+  },
 };
 
 const LEAGUE_STAGE_TRACK: Record<LeagueId, BgmTrackId> = {
@@ -1310,12 +1370,15 @@ const BOSS_ENEMY_TRACK: Record<string, BgmTrackId> = {
   zero_day: 'boss_zero_day',
   prometheus: 'boss_prometheus',
   alpha_omega: 'boss_alpha_omega',
-  // 101F~150F Abyss Staircase Gatekeepers
+  // 101F~180F Abyss Staircase Gatekeepers
   blackbeard: 'boss_blackbeard',
   count_volt: 'boss_count_volt',
   dracula: 'boss_dracula',
   ramses: 'boss_ramses',
   bahamut: 'boss_bahamut',
+  freyja: 'boss_freyja',
+  royal_flush: 'boss_royal_flush',
+  dagon: 'boss_dagon',
 };
 
 /**
@@ -1333,6 +1396,9 @@ export function resolveBgmTrack(
   const bossTrack = BOSS_ENEMY_TRACK[enemyId];
   if (bossTrack) return bossTrack;
   if (towerFloor !== null) {
+    if (towerFloor >= 171 && towerFloor <= 180) return 'realm_abyss';
+    if (towerFloor >= 161 && towerFloor <= 170) return 'realm_casino';
+    if (towerFloor >= 151 && towerFloor <= 160) return 'realm_frost';
     if (towerFloor >= 141 && towerFloor <= 150) return 'realm_dragon';
     if (towerFloor >= 131 && towerFloor <= 140) return 'realm_pharaoh';
     if (towerFloor >= 121 && towerFloor <= 130) return 'realm_gothic';

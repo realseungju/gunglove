@@ -205,6 +205,7 @@ export function applyRoundStartEffects(
   transcendentLevels?: TranscendentGymLevels,
 ): void {
   const tl = transcendentLevels ?? createZeroTranscendentLevels();
+  enemy.openingRelicReveal = hasRelic(playerRelics, 'relic_dagon');
   const baseStartOd = (hasRelic(playerRelics, 'relic_creator') ? 50 : 0) + tl.od_core * 10;
   if (baseStartOd > 0) {
     player.overdrive = Math.min(100, Math.max(player.overdrive ?? 0, baseStartOd));
@@ -521,6 +522,7 @@ export function resolveExchange(
   const activeRealm = getRealmForFloor(towerFloor)?.id ?? null;
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
+  enemy.abyssInsight = false;
   player.stepGuardActive = false;
   player.backstepBonusUsed = false;
   player.breakStormReady = false;
@@ -616,6 +618,7 @@ export function resolveExchange(
   let playerComboHits = 0;
   const playerComboHitMoves: MoveId[] = [];
   let playerJabCountThisTurn = 0;
+  let frostRelicUsed = false;
   let playerForwardMovesThisTurn = 0;
   const playerAttackMoveCounts: Partial<Record<MoveId, number>> = {};
   let boltTrialCompleted = false;
@@ -709,6 +712,21 @@ export function resolveExchange(
 
       const actorPosBefore = actor.pos;
       const targetPosBefore = target.pos;
+
+      if (isPlayer && activeRealm === 'abyss' && enemy.abyssLockedMove === move) {
+        actor.lastHitMove = null;
+        actor.lastMove = move;
+        playerComboHits = 0;
+        events.push({
+          beatIndex, actor: 'player', target: 'enemy', move, type: 'move_locked', damage: 0,
+          bonusTags: ['👁️ 심연의 광기 · 기술 봉인'],
+          actorPosBefore, actorPosAfter: actor.pos, targetPosBefore, targetPosAfter: target.pos,
+          actorHpAfter: actor.hp, targetHpAfter: target.hp,
+          actorAmmoAfter: actor.ammo, targetAmmoAfter: target.ammo,
+          summary: `${stats.shortLabel} 기술이 심연의 광기로 봉인됐습니다.`,
+        });
+        continue;
+      }
 
       // 1. Check Samurai Iaido prerequisite BEFORE ammo/attack
       if (stats.requiresIaido && actor.iaidoCharge <= 0) {
@@ -808,7 +826,7 @@ export function resolveExchange(
           cutInColor: emperorInterrupted ? '#f5b82e' : undefined,
           summary: emperorInterrupted
             ? `${actor.name} 황금탄 장전 저지 → 실린더 대역폭발! (-6 HP · 탄창 0 · 빈틈!)`
-            : `${actor.name} 선공 피격으로 매그넘 난사 중단! (빈틈 노출)`,
+            : `${actor.name} 선공 피격으로 ${stats.shortLabel} 시전 중단! (빈틈 노출)`,
         });
         if (emperorInterrupted && actor.hp <= 0) {
           winner = target.side;
@@ -864,6 +882,19 @@ export function resolveExchange(
       }
 
       actor.ammo = Math.min(actor.maxAmmo, actor.ammo - effectiveAmmoCost + stats.ammoGain);
+      let frostTag: string | undefined;
+      if (isPlayer && activeRealm === 'frost' && (move === 'slip' || move === 'backstep')) {
+        const oldStacks = actor.frostStacks ?? 0;
+        if (oldStacks < 2) {
+          actor.frostStacks = oldStacks + 1;
+          if (actor.frostStacks === 2) {
+            actor.ammo = Math.max(0, actor.ammo - 2);
+            frostTag = '❄️ 동결 · 탄 -2 · 위빙 -35%p';
+          } else {
+            frostTag = '❄️ 서리 +1';
+          }
+        }
+      }
 
       // 3. Defense / Stance / Footwork moves
       if (stats.kind === 'defense') {
@@ -887,6 +918,7 @@ export function resolveExchange(
             cooledSolar = true;
           }
           const slipTags = isFeintStep ? ['페인트!', '회피 대기'] : ['회피 대기'];
+          if (frostTag) slipTags.push(frostTag);
           if (cooledSolar) slipTags.push('❄️ 태양열 냉각 (+3 폭발탄!)');
           events.push({
             beatIndex,
@@ -1715,6 +1747,7 @@ export function resolveExchange(
             : isFeintStep
               ? ['페인트!', `+${stats.ammoGain}탄`]
               : [extraBackstepAmmo ? '+2탄(훈련)' : `+${stats.ammoGain}탄`];
+        if (frostTag) moveTags.push(frostTag);
         if (grantedStepGuard) moveTags.push('스텝 가드(-1)');
         if (cooledSolar) moveTags.push('❄️ 태양열 냉각 (+3 폭발탄!)');
         if (sandRootedMove) moveTags.push('🌪️ 모래 늪 속박(전진 불가!)');
@@ -2493,7 +2526,9 @@ export function resolveExchange(
                 effectiveGym,
               );
 
-          if (isSignaturePerfectSlip || rng() < slipChance) {
+          const frostPenalty = activeRealm === 'frost' && target.side === 'player' && (target.frostStacks ?? 0) === 2
+            ? 0.35 : 0;
+          if (isSignaturePerfectSlip || rng() < Math.max(0.05, slipChance - frostPenalty)) {
             applyRecoil();
             // Slip grants Counter (+2 & pierce) +2 ammo (+3 vs Tommy Burst!) WITHOUT double-dipping Exposed!
             actor.lastHitMove = null;
@@ -2510,6 +2545,11 @@ export function resolveExchange(
                 : ['SLIP +2탄!', '카운터 장전'];
             if (target.side === 'player') {
               chargeOverdrive(25);
+              if (activeRealm === 'abyss') {
+                enemy.abyssInsight = true;
+                enemy.abyssCounterReady = true;
+                dodgeTags.push('👁️ 심연 간파 · 다음 적 행동 전부 공개');
+              }
               if (actor.spriteId === 'asura') asuraCounterplays += 1;
             }
             if (target.side === 'player' && hasPerk(playerPerks, 'counter_gloves')) {
@@ -2782,7 +2822,8 @@ export function resolveExchange(
       if (piercedSlip) {
         bonusTags.push(move === 'deadeye_snipe' ? '락온 위빙 불가!' : '위빙 불가 탄막!');
       }
-      if (isPlayer && MOVES[enemyPlan[beatIndex]]?.interruptible) {
+      const phaseThreeCast = eMove === 'whiteout' || eMove === 'royal_showdown' || eMove === 'abyssal_call';
+      if (isPlayer && !phaseThreeCast && MOVES[eMove].interruptible) {
         const isEmp = enemyPlan[beatIndex] === 'emperor_decree';
         if (isEmp) {
           bonusTags.push(
@@ -3874,6 +3915,50 @@ export function resolveExchange(
         }
       }
 
+      if (damage > 0) {
+        if (isPlayer) {
+          if (phaseThreeCast && beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
+            damage += 7;
+            bonusTags.push('💥 시전 붕괴 +7!');
+          }
+          if (activeRealm === 'frost' && (actor.frostStacks ?? 0) > 0 &&
+              (move === 'upper' || stats.advanceBefore > 0)) {
+            actor.frostStacks = 0;
+            damage += 2;
+            bonusTags.push('🔥 해동 +2!');
+          }
+          if (move === 'upper' && !frostRelicUsed && hasRelic(playerRelics, 'relic_frost')) {
+            frostRelicUsed = true;
+            damage += 2;
+            bonusTags.push('❄️ 서리 심장 +2!');
+          }
+          if (activeRealm === 'casino') {
+            if (isLuckyEvent) {
+              enemy.casinoTax = true;
+              enemy.shield = Math.min(3, enemy.shield + 1);
+              bonusTags.push('🎰 딜러 세금 · 적 실드 +1');
+            } else if (brokeGuard || wasCounter || playerComboHits >= 2) {
+              damage += 2;
+              bonusTags.push('🃏 정타 +2!');
+            }
+          }
+          if (activeRealm === 'abyss') {
+            if (brokeGuard || (move === 'jab' && (wasCounter || enemyCounterJabStunned))) {
+              enemy.abyssInsight = true;
+              enemy.abyssCounterReady = true;
+            }
+            if (enemy.abyssCounterReady) {
+              enemy.abyssCounterReady = false;
+              damage += 3;
+              bonusTags.push('👁️ 심연 간파 +3!');
+            }
+          }
+        } else if (activeRealm === 'casino' && enemy.casinoTax) {
+          enemy.casinoTax = false;
+          damage += 2;
+          bonusTags.push('🎰 딜러 세금 +2!');
+        }
+      }
       target.hp = Math.max(0, target.hp - damage);
       actor.lastHitMove = move;
       actor.lastMove = move;
@@ -5030,6 +5115,8 @@ export function resolveExchange(
       }
     }
   }
+
+  if (activeRealm === 'abyss') enemy.abyssLockedMove = playerPlan[0];
 
   return {
     events,

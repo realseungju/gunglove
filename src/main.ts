@@ -334,6 +334,15 @@ function shortRoundTip(arch: EnemyArchetype): string {
       return '141~149F 🐉 용린 갑각 · 매 턴 실드+2(잽·라이트 1뎀 고정)! 훅으로 용린 폭발(+6·2턴 봉인) 후 어퍼 강타!';
     case 'bahamut':
       return '150F 🐉 화염 고룡 바하무트 · 훅 파쇄(+6·턴 시작 재생 2턴 봉인) 후 어퍼컷! 1칸으로 붙으면 용염 브레스 회피, 용미 강타는 위빙!';
+    case 'frost_sentinel':
+    case 'freyja':
+      return arch.styleTip;
+    case 'neon_dealer':
+    case 'royal_flush':
+      return arch.styleTip;
+    case 'deep_acolyte':
+    case 'dagon':
+      return arch.styleTip;
   }
 }
 
@@ -889,10 +898,10 @@ class GungloveApp {
   private queueMove(moveId: MoveId): void {
     if (this.state.mode !== 'playing') return;
     if (this.state.playerPlan.length >= 3) return;
-    if (this.state.enemy.hackedMove === moveId) {
+    if (this.state.enemy.hackedMove === moveId || this.state.enemy.abyssLockedMove === moveId) {
       sfx.unlock();
       sfx.playClick();
-      this.state.logLine = `🔒 EMP 해킹! 이번 턴 [${MOVES[moveId].name}] 사용 불가 — 다른 기술로 대응하세요!`;
+      this.state.logLine = `🔒 이번 턴 [${MOVES[moveId].name}] 사용 불가 · 다른 기술로 대응하세요!`;
       this.renderUI();
       return;
     }
@@ -1954,6 +1963,17 @@ class GungloveApp {
       e.shield > 0
         ? `🛡 실드 x${e.shield}${e.shieldReflect ? '(반사)' : ''} · 훅 파쇄! | `
         : '';
+    const realm = getRealmForFloor(this.state.towerFloor)?.id;
+    if (realm === 'frost') {
+      return `${shieldPrefix}❄️ 서리 ${this.state.player.frostStacks ?? 0}/2 · 어퍼컷·전진 공격으로 해동`;
+    }
+    if (realm === 'casino') {
+      return `${shieldPrefix}🎰 딜러 세금 ${e.casinoTax ? '다음 피격 +2' : '대기'}`;
+    }
+    if (realm === 'abyss') {
+      const locked = e.abyssLockedMove ? MOVES[e.abyssLockedMove].shortLabel : '없음';
+      return `${shieldPrefix}👁️ 봉인 ${locked}${e.abyssInsight ? ' · 심연 간파' : ''}`;
+    }
     if (e.spriteId === 'samurai') {
       return `${shieldPrefix}발도 기 ${'🔥'.repeat(e.iaidoCharge) || '0'}(${e.iaidoCharge}/3) · 파악 ${seen}종`;
     }
@@ -2610,7 +2630,7 @@ class GungloveApp {
 
       const renderAttackBtn = (moveId: MoveId) => {
         const st = getEffectiveMoveStats(moveId, s.perks, true, s.relics, Boolean(s.enemy.rangeInverted));
-        const isEmpLocked = s.enemy.hackedMove === moveId;
+        const isEmpLocked = s.enemy.hackedMove === moveId || s.enemy.abyssLockedMove === moveId;
         const affordable =
           !isEmpLocked &&
           s.mode === 'playing' &&
@@ -2664,7 +2684,7 @@ class GungloveApp {
                     ? '바디+2'
                     : null;
         const trait = isEmpLocked
-          ? '🔒EMP 잠김'
+          ? '🔒기술 봉인'
           : isZeroDayScan
             ? '🔍스캔+3!'
             : isKageWeak
@@ -2703,7 +2723,7 @@ class GungloveApp {
                 <div class="move-name" style="color:${st.accent}">${st.name}</div>
               </div>
               <div class="move-badges">
-                ${isEmpLocked ? `<span class="move-cost emp-badge">🔒EMP</span>` : `<span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span><span class="move-cost">${odActive ? '0탄!' : `-${st.ammoCost}탄`}</span>`}
+                ${isEmpLocked ? `<span class="move-cost emp-badge">🔒봉인</span>` : `<span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span><span class="move-cost">${odActive ? '0탄!' : `-${st.ammoCost}탄`}</span>`}
               </div>
             </div>
             <div class="move-chips">
@@ -2718,7 +2738,8 @@ class GungloveApp {
 
       const renderFootworkBtn = (moveId: MoveId) => {
         const st = getEffectiveMoveStats(moveId, s.perks, true);
-        const affordable = s.mode === 'playing' && s.playerPlan.length < 3;
+        const locked = s.enemy.abyssLockedMove === moveId;
+        const affordable = !locked && s.mode === 'playing' && s.playerPlan.length < 3;
         const sub =
           moveId === 'slip'
             ? '회피'
@@ -2739,7 +2760,7 @@ class GungloveApp {
                 ${moveIconSvg(moveId, st.accent)}
                 <span class="move-name" style="color:${st.accent}">${st.name}</span>
               </div>
-              <span class="move-cost gain">${gainBadge}</span>
+              <span class="move-cost gain">${locked ? '🔒봉인' : gainBadge}</span>
             </div>
             <div class="move-chips">
               <span class="bolts spd-${st.speed}">${speedBolts(st.speed)}</span>
@@ -2939,18 +2960,7 @@ class GungloveApp {
       const checkpointBtnsHtml = TOWER_CHECKPOINTS.filter((cp) => cp <= MAX_PLAYABLE_TOWER_FLOOR)
         .map((cp) => {
           const unlocked = cp <= highestF;
-          const label =
-            cp === 101
-              ? '🏴‍☠️101F'
-              : cp === 111
-                ? '⚙️111F'
-                : cp === 121
-                  ? '🦇121F'
-                  : cp === 131
-                    ? '🏜️131F'
-                    : cp === 141
-                      ? '🐉141F'
-                      : `${cp}F`;
+          const label = `${getRealmForFloor(cp)?.icon ?? ''}${cp}F`;
           return `<button type="button" class="tower-cp-btn ${s.towerFloor !== null && s.towerFloor >= cp && s.towerFloor < cp + 10 ? 'active' : ''}" data-tower-cp="${cp}" ${unlocked ? '' : 'disabled'}>${unlocked ? label : `🔒${cp}F`}</button>`;
         })
         .join('');
@@ -2967,7 +2977,7 @@ class GungloveApp {
                   <span class="league-card-name" style="color:#fde047">7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)</span>
                   <span class="league-card-pt">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물</span>
                 </div>
-                <div class="league-card-sub">31~100F 초월 보스 7인 + 101~150F 🏴‍☠️해적선·⚙️스팀펑크·🦇고딕·🏜️피라미드·🐉화산 성채!</div>
+                <div class="league-card-sub">31~100F 초월의 탑 · 101~180F 심연의 계단 · 151~180F 빙하 왕국·네온 카지노·심해 신전</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
               </div>
             </div>
@@ -3624,18 +3634,17 @@ class GungloveApp {
       const nextLeagueId: LeagueId | null =
         !isTowerClear && curIdx >= 0 && curIdx < LEAGUE_ORDER.length - 1 ? LEAGUE_ORDER[curIdx + 1] : null;
       const lg = LEAGUES[s.leagueId];
-      const leagueRelic = RELICS[
-        isAbyssFinaleClear ? 'relic_ramses' : isTowerClear ? 'relic_creator' : getRelicForLeague(s.leagueId)
-      ];
+      const victoryRelicId = isTowerClear ? s.lastClearReward?.unlockedRelic : getRelicForLeague(s.leagueId);
+      const victoryRelic = victoryRelicId ? RELICS[victoryRelicId] : null;
       const victoryTitle = isAbyssFinaleClear
-        ? `🐉 ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
+        ? `🐙 ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
         : isTower100Clear
           ? '👑 ASCENSION TOWER 100F CONQUERED!!'
           : s.leagueId === 'mythic'
             ? 'GOD OF GUNGLOVE (30R CLEAR!!)'
             : `${lg.shortLabel.toUpperCase()} CHAMPION!`;
       const victorySub = isAbyssFinaleClear
-        ? '화염 고룡 바하무트 격파! 🔮 초월 체육관 [유물 4슬롯 공명] 해금 & 150F 정복 완료! (151F~200F 업데이트 예정)'
+        ? '심연의 군주 다곤 격파! 🐙 심연의 눈 획득 · 180층 정복 완료 (181~200층 업데이트 예정)'
         : isTower100Clear
           ? '창조주 알파 & 오메가 격파! ⚡ 초월 체육관(한계돌파) & 101F 🏴‍☠️ 심연의 해적선 해금!!'
           : `${lg.subtitle} — 5연전 제패!`;
@@ -3654,7 +3663,7 @@ class GungloveApp {
             </div>
             ${
               s.lastClearReward
-                ? `<div class="gym-reward-banner">🏆 +${s.lastClearReward.earned} PT 획득!${s.lastClearReward.isFirstClear ? ' (최초 보너스)' : ''} · ${leagueRelic.icon} 유물 [${leagueRelic.name}] 흡수!</div>`
+                ? `<div class="gym-reward-banner">🏆 +${s.lastClearReward.earned} PT 획득!${s.lastClearReward.isFirstClear ? ' (최초 보너스)' : ''}${victoryRelic ? ` · ${victoryRelic.icon} 유물 [${victoryRelic.name}] 흡수!` : ''}</div>`
                 : ''
             }
             <button class="reward-btn" id="btn-victory-gym">${isTowerClear ? '⚡ 초월 체육관 / 기술 강화' : '🏋️ 체육관 기술 강화하기'} (🏆 ${this.meta.points} PT)</button>

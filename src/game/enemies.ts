@@ -1220,6 +1220,36 @@ export function planEnemyBeats(
   scoutState?: EnemyScoutState,
   mutators?: MutatorId[],
 ): PlannedBeat[] {
+  const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
+  if (archetype.id === 'dagon' || archetype.id === 'deep_acolyte') {
+    if (enemy.abyssInsight) {
+      beats.forEach((beat) => {
+        beat.hidden = false;
+        beat.hintKind = undefined;
+        beat.scouted = true;
+        if (beat.isFeint) beat.feintRevealed = true;
+      });
+    } else {
+      const visibleIndex = Math.max(0, beats.findIndex((beat) => !beat.hidden));
+      beats.forEach((beat, index) => {
+        beat.hidden = index !== visibleIndex;
+        if (!beat.hidden) beat.hintKind = undefined;
+      });
+    }
+  }
+  if (turnNumber === 1 && enemy.openingRelicReveal) revealOpeningMove(beats);
+  return beats;
+}
+
+function planEnemyMoves(
+  archetype: EnemyArchetype,
+  enemy: FighterState,
+  player: FighterState,
+  turnNumber: number,
+  rng = Math.random,
+  scoutState?: EnemyScoutState,
+  mutators?: MutatorId[],
+): PlannedBeat[] {
   const dist = Math.abs(enemy.pos - player.pos);
   const recentPlayerMoves = scoutState?.recentPlayerMoves ?? [];
   const recentSlips = recentPlayerMoves.filter((m) => m === 'slip').length;

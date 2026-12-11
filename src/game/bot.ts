@@ -509,9 +509,9 @@ function chooseBotPlan(
       prefs = ['backstep', 'cross', 'slip'];
     }
 
-    let picked: MoveId = 'step_in';
+    let picked: MoveId = enemy.abyssLockedMove === 'step_in' ? 'backstep' : 'step_in';
     for (const m of prefs) {
-      if (m === hacked) continue;
+      if (m === hacked || m === enemy.abyssLockedMove) continue;
       if (
         canAffordMoveAt(
           player.ammo,
@@ -595,12 +595,70 @@ function chooseBotPlan(
   return plan;
 }
 
+function isPhaseThreeEnemy(enemy: FighterState): boolean {
+  return enemy.spriteId === 'frost_sentinel' || enemy.spriteId === 'freyja' ||
+    enemy.spriteId === 'neon_dealer' || enemy.spriteId === 'royal_flush' ||
+    enemy.spriteId === 'deep_acolyte' || enemy.spriteId === 'dagon';
+}
+
+function choosePhaseThreePlan(
+  player: FighterState, enemy: FighterState, enemyPlan: PlannedBeat[], gym: GymLevels,
+): MoveId[] {
+  const plan: MoveId[] = [];
+  let distance = Math.abs(enemy.pos - player.pos);
+  let shield = enemy.shield;
+  let frost = player.frostStacks ?? 0;
+  const overdrive = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
+
+  for (const beat of enemyPlan) {
+    const visible = getVisibleMove(beat);
+    const heavy = visible === 'whiteout' || visible === 'royal_showdown' || visible === 'abyssal_call';
+    const canCounter = visible !== null && MOVES[visible].kind === 'attack' &&
+      distance >= MOVES[visible].minRange && distance <= MOVES[visible].maxRange;
+    const isFrost = enemy.spriteId === 'freyja' || enemy.spriteId === 'frost_sentinel';
+    let preferences: MoveId[];
+    if (distance > 4) {
+      preferences = ['step_in', 'jab', 'backstep', 'slip'];
+    } else if (heavy) {
+      preferences = distance > 2 ? ['jab', 'cross', 'step_in'] : ['hook', 'jab', 'upper', 'step_in'];
+    } else if (canCounter && !plan.includes('slip') &&
+        (visible === 'tentacle_lash' || visible === 'loaded_chip' || (visible === 'ice_lance' && frost === 0))) {
+      preferences = ['slip', 'hook', 'jab', 'cross', 'step_in'];
+    } else if (distance <= 2 && (shield > 0 || visible === 'guard')) {
+      preferences = ['hook', 'jab', 'upper', 'step_in'];
+    } else if (distance <= 2 && (plan.at(-1) === 'hook' || (isFrost && frost > 0))) {
+      preferences = ['upper', 'jab', 'step_in'];
+    } else if (distance <= 2) {
+      preferences = ['jab', 'hook', 'upper', 'step_in'];
+    } else if (canCounter && !isFrost && !plan.includes('slip')) {
+      preferences = ['slip', 'cross', 'jab', 'step_in'];
+    } else {
+      preferences = ['jab', 'cross', 'step_in'];
+    }
+
+    const candidates: MoveId[] = [...preferences, 'step_in', 'backstep', 'slip'];
+    const picked = candidates.find((move) =>
+      move !== enemy.hackedMove && move !== enemy.abyssLockedMove &&
+      canAffordMoveAt(player.ammo, player.maxAmmo, plan, move, enemyPlan, gym, overdrive),
+    ) ?? 'step_in';
+    plan.push(picked);
+    if (isFrost && (picked === 'slip' || picked === 'backstep')) frost = Math.min(2, frost + 1);
+    if (isFrost && (picked === 'jab' || picked === 'upper')) frost = 0;
+    if (picked === 'step_in' || picked === 'jab') distance = Math.max(1, distance - 1);
+    if (picked === 'backstep' || picked === 'cross' || picked === 'upper') distance = Math.min(6, distance + 1);
+    if (visible === 'guard') shield = Math.max(1, shield);
+    if (picked === 'hook' && distance <= 2) shield = 0;
+  }
+  return plan;
+}
+
 export function chooseTowerRunPlan(
   player: FighterState,
   enemy: FighterState,
   enemyPlan: PlannedBeat[],
   gymLevels: GymLevels,
 ): MoveId[] {
+  if (isPhaseThreeEnemy(enemy)) return choosePhaseThreePlan(player, enemy, enemyPlan, gymLevels);
   const realmCounter = enemy.spriteId === 'ramses' || enemy.spriteId === 'anubis_guard' ||
     enemy.spriteId === 'bahamut' || enemy.spriteId === 'drake_knight';
   return realmCounter
@@ -736,6 +794,8 @@ export interface TowerBossReport {
     scaleShatters: number;
     followUpUpperHits: number;
     dragonBreathHits: number;
+    interrupts: number;
+    realmCounterHits: number;
   };
 }
 
@@ -759,9 +819,9 @@ export function simulateTowerBosses(
     const arch = cfg.archetype;
     // Realistic checkpoint-climb arrival HP (starter HP at checkpoint floor-9 + ~10 HP tuned across 9 floors)
     const effectiveMaxHp = playerMaxHp ?? getCheckpointStarterMaxHp(floor - 9) + 10;
-    const isGatekeeper = arch.id === 'ramses' || arch.id === 'bahamut';
+    const isGatekeeper = [140, 150, 160, 170, 180].includes(floor);
     const useRealmCounter = strategy === 'realm_counter' && isGatekeeper;
-    const tactics = { desertAimHits: 0, sandErosions: 0, scaleShatters: 0, followUpUpperHits: 0, dragonBreathHits: 0 };
+    const tactics = { desertAimHits: 0, sandErosions: 0, scaleShatters: 0, followUpUpperHits: 0, dragonBreathHits: 0, interrupts: 0, realmCounterHits: 0 };
     let wins = 0;
     let totalTurns = 0;
     let timeouts = 0;
@@ -781,7 +841,7 @@ export function simulateTowerBosses(
         if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
         const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout, cfg.mutators);
         const pPlan = useRealmCounter
-          ? chooseGatekeeperPlan(player, enemy, ePlan, gymLevels)
+          ? chooseTowerRunPlan(player, enemy, ePlan, gymLevels)
           : chooseBotPlan('smart_reader', player, enemy, ePlan, gymLevels);
         const res = resolveExchange(
           player,
@@ -800,6 +860,11 @@ export function simulateTowerBosses(
         if (isGatekeeper) {
           let shatterWindow = (enemy.dragonScaleLockTurns ?? 0) > 0;
           for (const event of res.events) {
+            if (event.actor === 'player') {
+              if (event.bonusTags.some((tag) => tag.includes('시전 붕괴'))) tactics.interrupts++;
+              if (event.bonusTags.some((tag) => tag.includes('해동 +2') || tag.includes('정타 +2') ||
+                  tag.includes('심연 간파 +3'))) tactics.realmCounterHits++;
+            }
             if (event.type === 'attack_hit' && event.damage > 0) {
               if (event.bonusTags.includes('☀️ 사막 조준 +3!')) tactics.desertAimHits++;
               if (event.bonusTags.includes('🌪️ 모래 늪 침식 -4!')) tactics.sandErosions++;

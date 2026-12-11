@@ -1174,6 +1174,42 @@ const PALETTES: Record<FighterSpriteId, FighterPalette> = {
     bootsDark: '#120303',
     eye: '#ffffff',
   },
+  frost_sentinel: {
+    ink: '#172c52', skinHi: '#a5f3fc', skin: '#819dbc', skinDark: '#155e75',
+    hairHi: '#a5f3fc', hair: '#155e75', gearHi: '#a5f3fc', gear: '#155e75', gearDark: '#172c52',
+    shorts: '#155e75', shortsDark: '#172c52', trim: '#22d3ee', gloveHi: '#a5f3fc', glove: '#22d3ee', gloveDark: '#155e75',
+    steelHi: '#e0f2fe', steel: '#819dbc', steelDark: '#172c52', boots: '#155e75', bootsDark: '#172c52', eye: '#a5f3fc',
+  },
+  freyja: {
+    ink: '#183153', skinHi: '#f0f9ff', skin: '#becfef', skinDark: '#433880',
+    hairHi: '#f0f9ff', hair: '#433880', gearHi: '#f0f9ff', gear: '#433880', gearDark: '#183153',
+    shorts: '#433880', shortsDark: '#183153', trim: '#81dcff', gloveHi: '#f0f9ff', glove: '#81dcff', gloveDark: '#433880',
+    steelHi: '#d7e4ff', steel: '#becfef', steelDark: '#183153', boots: '#433880', bootsDark: '#183153', eye: '#f0f9ff',
+  },
+  neon_dealer: {
+    ink: '#180c26', skinHi: '#fb7185', skin: '#aa72a1', skinDark: '#701a53',
+    hairHi: '#fb7185', hair: '#701a53', gearHi: '#fb7185', gear: '#701a53', gearDark: '#180c26',
+    shorts: '#701a53', shortsDark: '#180c26', trim: '#fde047', gloveHi: '#fb7185', glove: '#fde047', gloveDark: '#701a53',
+    steelHi: '#ffe6a4', steel: '#aa72a1', steelDark: '#180c26', boots: '#701a53', bootsDark: '#180c26', eye: '#fb7185',
+  },
+  royal_flush: {
+    ink: '#23071e', skinHi: '#f0abfc', skin: '#785688', skinDark: '#78134f',
+    hairHi: '#f0abfc', hair: '#78134f', gearHi: '#f0abfc', gear: '#78134f', gearDark: '#23071e',
+    shorts: '#78134f', shortsDark: '#23071e', trim: '#fc62ce', gloveHi: '#f0abfc', glove: '#fc62ce', gloveDark: '#78134f',
+    steelHi: '#fde68a', steel: '#785688', steelDark: '#23071e', boots: '#78134f', bootsDark: '#23071e', eye: '#f0abfc',
+  },
+  deep_acolyte: {
+    ink: '#052820', skinHi: '#5eead4', skin: '#597b62', skinDark: '#235346',
+    hairHi: '#5eead4', hair: '#235346', gearHi: '#5eead4', gear: '#235346', gearDark: '#052820',
+    shorts: '#235346', shortsDark: '#052820', trim: '#2dd4bf', gloveHi: '#5eead4', glove: '#2dd4bf', gloveDark: '#235346',
+    steelHi: '#a5f3fc', steel: '#597b62', steelDark: '#052820', boots: '#235346', bootsDark: '#052820', eye: '#5eead4',
+  },
+  dagon: {
+    ink: '#071d25', skinHi: '#7dd3fc', skin: '#54727f', skinDark: '#23495b',
+    hairHi: '#7dd3fc', hair: '#23495b', gearHi: '#7dd3fc', gear: '#23495b', gearDark: '#071d25',
+    shorts: '#23495b', shortsDark: '#071d25', trim: '#a78bfa', gloveHi: '#7dd3fc', glove: '#a78bfa', gloveDark: '#23495b',
+    steelHi: '#e9d5ff', steel: '#54727f', steelDark: '#071d25', boots: '#23495b', bootsDark: '#071d25', eye: '#7dd3fc',
+  },
 };
 
 /**
@@ -2765,6 +2801,29 @@ export function drawFighterSprite(
         }
         pxRect(ctx, px, hx + 3, hy + 2, 2, 2, '#fde047');
         pxRect(ctx, px, hx + 6, hy + 2, 2, 2, '#fde047');
+      } else if (spriteId === 'frost_sentinel' || spriteId === 'freyja') {
+        const crown = spriteId === 'freyja';
+        box3(ctx, px, hx - 2, hy - 2, headW + 4, 3, pal.gear, ink, pal.gearHi, pal.gearDark);
+        for (let point = 0; point < (crown ? 3 : 2); point++) {
+          const height = crown && point === 1 ? 6 : 4;
+          box3(ctx, px, hx + point * 4, hy - height - 1, 3, height, pal.trim, ink, pal.steelHi, pal.gear);
+        }
+        pxRect(ctx, px, hx + 2, hy + 2, headW - 3, 1, pal.eye);
+      } else if (spriteId === 'neon_dealer' || spriteId === 'royal_flush') {
+        const topHat = spriteId === 'royal_flush';
+        box3(ctx, px, hx - 4, hy - 2, headW + 8, 2, pal.gear, ink, pal.trim, pal.gearDark);
+        box3(ctx, px, hx, hy - (topHat ? 8 : 5), headW, topHat ? 6 : 3, pal.gearDark, ink, pal.gloveHi, pal.ink);
+        pxRect(ctx, px, hx + 3, hy + 1, 4, 3, pal.trim);
+        pxRect(ctx, px, hx + 4, hy + 2, 2, 1, pal.eye);
+      } else if (spriteId === 'deep_acolyte' || spriteId === 'dagon') {
+        const tall = spriteId === 'dagon';
+        for (let side = 0; side < 2; side++) {
+          const x = side === 0 ? hx - 3 : hx + headW;
+          box3(ctx, px, x, hy + 1, 3, tall ? 9 : 6, pal.gear, ink, pal.trim, pal.gearDark);
+          pxRect(ctx, px, x + 1, hy + 5, 1, tall ? 5 : 3, pal.eye);
+        }
+        if (tall) box3(ctx, px, hx + 1, hy - 5, headW - 2, 5, pal.glove, ink, pal.gearHi, pal.ink);
+        pxRect(ctx, px, hx + 2, hy + 1, headW - 3, 2, pal.eye);
       } else if (spriteId === 'drake_knight' || spriteId === 'bahamut') {
         // Swept Crimson-Gold Dragon Horns + Blazing Visor!
         const hornH = spriteId === 'bahamut' ? 8 : 5;
