@@ -12,7 +12,7 @@ import {
   isAresLavaTile,
   resolveExchange,
 } from './engine';
-import { createZeroGymLevels } from './meta';
+import { calcTuneMaxHpGain, CORNER_TUNE_FLAT_HEAL, createZeroGymLevels, getCheckpointStarterMaxHp } from './meta';
 import { MOVES } from './moves';
 import {
   fusePerks,
@@ -22,7 +22,7 @@ import {
   MAX_PERK_SLOTS,
   pickRandomPerks,
 } from './perks';
-import { TOWER_BOSSES } from './tower';
+import { getTowerFloorConfig } from './tower';
 import type { FighterState, GymLevels, LeagueId, MoveId, PerkId, PlannedBeat, RelicId } from './types';
 
 export type BotStrategy = 'cross_slip_cheese' | 'jab_combo' | 'infighter' | 'smart_reader';
@@ -489,10 +489,10 @@ export function simulateStrategy(
       let enemy = createEnemy(arch);
       if (r > 0) {
         const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
-        // Cornerman logic: heal +8 if below 70% HP, else tune maxHp +3 & heal +3
+        // Cornerman logic: heal 35% (min +8) if below 70% HP, else tune diminishing maxHp & flat +3 heal
         const needHeal = player.hp < player.maxHp * 0.7;
-        const nextMaxHp = needHeal ? player.maxHp : player.maxHp + 3;
-        const heal = needHeal ? 8 : 3;
+        const nextMaxHp = needHeal ? player.maxHp : player.maxHp + calcTuneMaxHpGain(player.maxHp);
+        const heal = needHeal ? Math.max(8, Math.round(nextMaxHp * 0.35)) : CORNER_TUNE_FLAT_HEAL;
         player = {
           ...createPlayer(perks),
           maxHp: nextMaxHp,
@@ -593,28 +593,31 @@ export function simulateTowerBosses(
   gymLevels: GymLevels = { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 },
   perks: PerkId[] = ['double_mark', 'vamp_rounds', 'chrono_mag', 'pierce_scope', 'last_chamber'],
   relics: RelicId[] = ['relic_king'],
-  playerMaxHp = 26,
+  playerMaxHp: number | null = null,
 ): TowerBossReport[] {
   const floors = [40, 50, 60, 70, 80, 90, 100];
   return floors.map((floor) => {
-    const arch = TOWER_BOSSES[floor];
+    const cfg = getTowerFloorConfig(floor);
+    const arch = cfg.archetype;
+    // Realistic checkpoint-climb arrival HP (starter HP at checkpoint floor-9 + ~10 HP tuned across 9 floors)
+    const effectiveMaxHp = playerMaxHp ?? getCheckpointStarterMaxHp(floor - 9) + 10;
     let wins = 0;
     let totalTurns = 0;
     for (let i = 0; i < runs; i++) {
       const rng = makeRng(9000 + floor * 101 + i * 7919);
       let player: FighterState = {
         ...createPlayer(perks),
-        maxHp: playerMaxHp,
-        hp: playerMaxHp,
+        maxHp: effectiveMaxHp,
+        hp: effectiveMaxHp,
       };
       let enemy = createEnemy(arch);
-      applyRoundStartEffects(player, enemy, [], relics);
+      applyRoundStartEffects(player, enemy, cfg.mutators, relics);
       const scout = createEnemyScoutState(4);
       let winner: 'player' | 'enemy' | null = null;
       for (let t = 1; t <= 35 && !winner; t++) {
         totalTurns += 1;
         if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
-        const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout);
+        const ePlan = planEnemyBeats(arch, enemy, player, t, rng, scout, cfg.mutators);
         const pPlan = chooseBotPlan('smart_reader', player, enemy, ePlan, gymLevels);
         const res = resolveExchange(
           player,
@@ -626,7 +629,7 @@ export function simulateTowerBosses(
           rng,
           gymLevels,
           relics,
-          [],
+          cfg.mutators,
           floor,
         );
         recordPlayerTurnForScout(scout, pPlan);

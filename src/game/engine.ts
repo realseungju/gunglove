@@ -352,10 +352,10 @@ function getEffectiveSpeed(
     if (moveId === 'cross' && target.markStacks > 0) {
       speed = Math.max(speed, hasPerk(playerPerks, 'quick_draw') ? 3 : 2);
     }
-    // Chrono Mag & Godslayer Rail: 2nd consecutive identical attack gains +1 speed (Cross -> 3 with Godslayer Rail!)
+    // Chrono Mag & Godslayer Rail: 2nd consecutive identical attack gains +1 speed (Cross -> 2, reserving speed 3 for Quick Draw!)
     if (actor.lastMove === moveId) {
       if (moveId === 'cross' && hasPerk(playerPerks, 'godslayer_rail')) {
-        speed = Math.max(speed, 3);
+        speed = Math.max(speed, 2);
       } else if (hasPerk(playerPerks, 'chrono_mag')) {
         speed = Math.min(4, speed + 1);
       }
@@ -2607,14 +2607,11 @@ export function resolveExchange(
           }
         }
       }
-      // 2) Cross Long-Range Bonus (+1 dmg & 2x Lucky Crit at dist >= 3) & Marked Cross Guard Pierce!
+      // 2) Cross Long-Range Bonus (+1 dmg & +12% Lucky Crit at dist >= 3); guard pierce belongs to AP Railgun / Railgun Cannon!
       const isLongRangeCross = isPlayer && move === 'cross' && dist >= 3;
       if (isLongRangeCross) {
         damage += 1;
         bonusTags.push('🎯 장거리 저격 +1!');
-      }
-      if (isPlayer && move === 'cross' && target.markStacks > 0) {
-        pierceGuard = true;
       }
 
       // === OVERDRIVE FINISHER (+3 dmg & Guard Pierce on final attack beat!) ===
@@ -3008,7 +3005,12 @@ export function resolveExchange(
       }
       if (isPlayer && actor.lastMove === move && hasPerk(playerPerks, 'chrono_mag')) {
         actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
-        bonusTags.push('⏳ 시간 탄창 +1탄');
+        if (move === 'cross' && hasPerk(playerPerks, 'godslayer_rail')) {
+          damage += 2;
+          bonusTags.push('🎯 신살 연사 +2·+1탄');
+        } else {
+          bonusTags.push('⏳ 시간 탄창 +1탄');
+        }
       }
       if (isPlayer && actor.ammo === 0 && effectiveAmmoCost > 0) {
         if (hasPerk(playerPerks, 'zero_nova')) {
@@ -3424,7 +3426,7 @@ export function resolveExchange(
         dist === effectiveMaxRange &&
         damage > 0 &&
         !(isPlayer && isOverdriveTurn) &&
-        !(isPlayer && (hasPerk(playerPerks, 'hawk_eye') || hasPerk(playerPerks, 'pierce_scope')))
+        !(isPlayer && hasPerk(playerPerks, 'hawk_eye'))
       ) {
         const threshold = move === 'jab' ? 0.6 : 0.65; // 40% chance for Jab, 35% chance for Cross!
         if (rng() >= threshold) {
@@ -3451,7 +3453,7 @@ export function resolveExchange(
         const clutchBoost =
           actor.hp <= Math.ceil(actor.maxHp * 0.35) || wasCounter || playerComboHits >= 3;
         let critProb = hasMut('mut_roulette') ? 0.35 : clutchBoost ? 0.2 : 0.12;
-        if (isLongRangeCross) critProb *= 2;
+        if (isLongRangeCross) critProb += 0.12;
         if (hasPerk(playerPerks, 'double_nothing')) critProb += 0.12;
         if (hasRelic(playerRelics, 'relic_creator')) critProb += 0.1;
         critProb = Math.min(0.85, critProb);

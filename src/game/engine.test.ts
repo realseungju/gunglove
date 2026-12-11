@@ -38,7 +38,10 @@ import {
 import {
   awardLeagueClearPoints,
   calcScaledHeal,
+  calcTuneMaxHpGain,
+  CORNER_TUNE_FLAT_HEAL,
   createDefaultGymMeta,
+  getCheckpointStarterMaxHp,
   getCheckpointStarterPerkCount,
   getEffectiveGymLevels,
   getPlayerAttackAccuracy,
@@ -46,6 +49,7 @@ import {
   purchaseGymUpgrade,
   resetGymUpgrades,
   resolveActiveRelics,
+  SKIP_PERK_HEAL_RATIO,
 } from './meta';
 
 describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
@@ -242,7 +246,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
       () => 0.1,
     );
     const crossEv = res.events.find((ev) => ev.actor === 'player' && ev.move === 'cross');
-    expect(crossEv?.damage).toBe(15); // base 3 + 2*3 (double mark) + 3 (3-HIT) + 1 (dist>=3 long-range) + 2 (2x lucky crit!) = 15!
+    expect(crossEv?.damage).toBe(13); // base 3 + 2*3 (double mark) + 3 (3-HIT) + 1 (dist>=3 long-range) = 13 (no 2x crit spike at rng=0.1!)
     expect(crossEv?.bonusTags).toContain('원-투 스나이프 +6');
     expect(crossEv?.bonusTags).toContain('🎯 장거리 저격 +1!');
     expect(crossEv?.bonusTags).toContain('3-HIT FINISHER!! (+3·+1탄)');
@@ -1834,8 +1838,8 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(getTowerAttackBonus(null)).toBe(0);
     expect(getTowerAttackBonus(35)).toBe(1);
     expect(getTowerAttackBonus(50)).toBe(2);
-    expect(getTowerAttackBonus(70)).toBe(3);
-    expect(getTowerAttackBonus(100)).toBe(4);
+    expect(getTowerAttackBonus(70)).toBe(4);
+    expect(getTowerAttackBonus(100)).toBe(5);
     expect(calcScaledHeal(20, 0.35, 8)).toBe(8);
     expect(calcScaledHeal(60, 0.35, 8)).toBe(21);
     expect(calcGiantSlayerBonus(22, true)).toBe(0);
@@ -2029,5 +2033,96 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     );
     const cross3 = res3.events.find((e) => e.actor === 'player' && e.move === 'cross');
     expect(cross3?.type).toBe('attack_whiff');
+  });
+
+  it('Balance Overhaul v2.5: Uncapped Tower HP scaling, HP tune curve/heal brake, Marked Cross guard check, Godslayer Rail speed 2 & Pierce Scope falloff', () => {
+    // 1. Tower HP scaling uncapped beyond 40 & bosses scale up to 90 HP
+    const f31 = getTowerFloorConfig(31);
+    const f52 = getTowerFloorConfig(52);
+    const f95 = getTowerFloorConfig(95);
+    expect(f31.archetype.maxHp).toBeGreaterThanOrEqual(26);
+    expect(f52.archetype.maxHp).toBeGreaterThanOrEqual(41);
+    expect(f95.archetype.maxHp).toBeGreaterThanOrEqual(72);
+    expect(TOWER_BOSSES[50].maxHp).toBe(52);
+    expect(TOWER_BOSSES[70].maxHp).toBe(78);
+    expect(TOWER_BOSSES[100].maxHp).toBe(108);
+    expect(getTowerFloorConfig(70).mutators).toEqual(['mut_blood']);
+    expect(getTowerFloorConfig(80).mutators).toEqual(['mut_giant_slayer']);
+    expect(getTowerFloorConfig(90).mutators).toEqual(['mut_lava']);
+    expect(getTowerFloorConfig(100).mutators).toEqual(['mut_tempo']);
+
+    // 2. Checkpoint starter HP & perks scale with floor
+    expect(getCheckpointStarterMaxHp(31)).toBe(24);
+    expect(getCheckpointStarterMaxHp(51)).toBe(32);
+    expect(getCheckpointStarterMaxHp(81)).toBe(44);
+    expect(getCheckpointStarterMaxHp(91)).toBe(48);
+    expect(getCheckpointStarterPerkCount(81)).toBe(4);
+
+    // 3. Cornerman diminishing max-HP gain + flat tune heal + 10% skip heal
+    expect(calcTuneMaxHpGain(18)).toBe(3);
+    expect(calcTuneMaxHpGain(50)).toBe(3);
+    expect(calcTuneMaxHpGain(51)).toBe(2);
+    expect(calcTuneMaxHpGain(80)).toBe(2);
+    expect(calcTuneMaxHpGain(81)).toBe(1);
+    expect(CORNER_TUNE_FLAT_HEAL).toBe(3);
+    expect(SKIP_PERK_HEAL_RATIO).toBe(0.1);
+    expect(calcScaledHeal(80, SKIP_PERK_HEAL_RATIO, 4)).toBe(8);
+
+    // 4. Marked Cross does NOT pierce guard without AP Railgun / Railgun Cannon
+    const pMark = createPlayer();
+    pMark.pos = 1;
+    const eGuard = createEnemy(ENEMIES[0]);
+    eGuard.pos = 4; // dist 3
+    eGuard.markStacks = 1;
+    const resNoPierce = resolveExchange(
+      pMark,
+      eGuard,
+      ['cross', 'backstep', 'backstep'],
+      ['guard', 'backstep', 'backstep'],
+      [],
+      undefined,
+      () => 0.1,
+    );
+    const crossNoPierce = resNoPierce.events.find((e) => e.actor === 'player' && e.move === 'cross');
+    expect(crossNoPierce?.type).toBe('attack_hit');
+    expect(crossNoPierce?.bonusTags.some((t) => t.includes('가드 관통'))).toBe(false);
+    expect(crossNoPierce?.bonusTags.some((t) => t.includes('실드 -2') || t.includes('가드 -2'))).toBe(true);
+
+    // 5. Godslayer Rail consecutive 2nd Cross is speed 2 (loses to enemy speed 3 Jab, gets +2 dmg & +1 ammo)
+    const pGod = createPlayer(['godslayer_rail']);
+    pGod.ammo = 4;
+    pGod.pos = 2;
+    const eFast = createEnemy(ENEMIES[0]);
+    eFast.pos = 4; // dist 2
+    const resGod = resolveExchange(
+      pGod,
+      eFast,
+      ['cross', 'cross', 'backstep'],
+      ['guard', 'jab', 'backstep'],
+      ['godslayer_rail'],
+      undefined,
+      () => 0.1,
+    );
+    const b2Order = resGod.events.filter((e) => e.beatIndex === 1 && (e.move === 'jab' || e.move === 'cross'));
+    expect(b2Order[0]?.actor).toBe('enemy'); // Enemy speed 3 Jab beats Godslayer 2nd Cross (speed 2)!
+    const secondCross = resGod.events.find((e) => e.beatIndex === 1 && e.actor === 'player' && e.move === 'cross');
+    expect(secondCross?.bonusTags).toContain('🎯 신살 연사 +2·+1탄');
+
+    // 6. Pierce Scope no longer exempts max-range falloff (only Hawk Eye & Overdrive do!)
+    const pPierce = createPlayer(['pierce_scope']);
+    pPierce.pos = 0;
+    const eFar = createEnemy(ENEMIES[0]);
+    eFar.pos = 4; // dist 4 = Cross maxRange -> rng 0.90 triggers 70% falloff!
+    const resFalloff = resolveExchange(
+      pPierce,
+      eFar,
+      ['cross', 'backstep', 'backstep'],
+      ['guard', 'guard', 'guard'],
+      ['pierce_scope'],
+      undefined,
+      () => 0.9,
+    );
+    const farCross = resFalloff.events.find((e) => e.actor === 'player' && e.move === 'cross');
+    expect(farCross?.bonusTags).toContain('💨 끝사거리 감쇠(70%)');
   });
 });

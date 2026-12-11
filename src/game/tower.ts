@@ -135,9 +135,16 @@ export function getTowerAttackBonus(floor: number | null | undefined): number {
   if (floor === null || floor === undefined || floor < 31) return 0;
   if (floor <= 45) return 1;
   if (floor <= 65) return 2;
-  if (floor <= 85) return 3;
-  return 4;
+  if (floor <= 85) return 4;
+  return 5;
 }
+
+export const TOWER_BOSS_MUTATORS: Partial<Record<number, MutatorId[]>> = {
+  70: ['mut_blood'],
+  80: ['mut_giant_slayer'],
+  90: ['mut_lava'],
+  100: ['mut_tempo'],
+};
 
 export const ALL_MUTATOR_IDS: MutatorId[] = Object.keys(MUTATORS) as MutatorId[];
 
@@ -146,7 +153,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'phantom_joker',
     name: '"팬텀 조커"',
     title: '40F · 운명의 카드 마술사',
-    maxHp: 35,
+    maxHp: 44,
     maxAmmo: 5,
     styleTip: '매 턴 🃏조커 함정 박자에 공격하면 탄창 0·빈틈! 조커 박자를 위빙/스텝으로 넘기면 역폭발(-3·빈틈)!',
     passiveDesc: '🃏 운명의 3카드 (조커 박자 공격 시 탄0·빈틈 / 풋워크·위빙으로 넘기면 조커 역폭발 -3!) · 페인트 45%',
@@ -165,7 +172,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'magnum_emperor',
     name: '진·매그넘 엠퍼러',
     title: '50F · 황금 실린더 황제',
-    maxHp: 35,
+    maxHp: 52,
     maxAmmo: 6,
     styleTip: '6발째 황금탄(위빙불가 7뎀)! 황금탄 박자에 1~2칸 초근접 훅/어퍼 선공 시 실린더 역폭발(-6·탄0)!',
     passiveDesc: '👑 6연발 황금 실린더 (6발째 위빙불가 7뎀 · 1~2칸 훅/어퍼 선공 차단 시 역폭발 -6!) · 페인트 45%',
@@ -184,7 +191,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'leviathan',
     name: '레비아탄 MK-Z',
     title: '60F · 심해 거대 기갑',
-    maxHp: 34,
+    maxHp: 70,
     maxAmmo: 5,
     styleTip: '매 턴 심해 해류로 왼쪽 1칸 밀림! 위빙불가 대해일(2~5칸)은 1칸 초근접 잠수(스텝인)로 사각지대 회피!',
     passiveDesc: '🌊 심해 해류(매 턴 왼쪽 1칸 밀림) + 위빙불가 대해일(2~5칸 · 1칸 초근접 완전 회피!) · 페인트 45%',
@@ -203,7 +210,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'asura',
     name: '"아수라"',
     title: '70F · 육도 팔완의 무신',
-    maxHp: 38,
+    maxHp: 78,
     maxAmmo: 6,
     styleTip: '3박자 🔴위빙 / 🔵잽선공 / 🟡훅파쇄 3색 오라! 한 턴 2개 이상 파훼 시 아수라의 팔 영구 봉인(-1뎀)!',
     passiveDesc: '🔥 6팔 3색 오라 (한 턴 2박자 이상 정석 파훼 시 팔 1쌍 영구 봉인 · 최대 -3뎀!) · 페인트 50%',
@@ -222,7 +229,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'zero_day',
     name: '"제로데이"',
     title: '80F · 고스트 해커 (시야 은신)',
-    maxHp: 38,
+    maxHp: 88,
     maxAmmo: 6,
     styleTip: '가장 많이 쓴 주무기 실시간 잠금 + 시야 해킹 위치 은신! 잽·라이트 장거리 스캔 적중 시 은신 해제(+3·무기 해방)!',
     passiveDesc: '💻 최다 사용 주무기 실시간 봉인 + 시야 글리치 은신 → 잽·라이트 스캔 적중 시 크래시 +3 & 해방! · 페인트 50%',
@@ -241,7 +248,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'prometheus',
     name: '"프로메테우스"',
     title: '90F · 태초의 태양신',
-    maxHp: 40,
+    maxHp: 96,
     maxAmmo: 6,
     styleTip: '내 공격마다 태양열(+1뎀) 축적, 4스택 초과 시 화상(-2)! 백스텝·위빙 냉각 시 태양 폭발탄(+3뎀) 장전!',
     passiveDesc: '☀️ 양방향 태양열 (공격 시 +1뎀/스택 · 4스택 화상 → 백스텝/위빙 냉각 시 +3 태양 폭발!) · 페인트 50%',
@@ -260,7 +267,7 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     id: 'alpha_omega',
     name: '알파 & 오메가',
     title: '100F · 링의 창조주 (진 최종보스)',
-    maxHp: 44,
+    maxHp: 108,
     maxAmmo: 6,
     styleTip: 'P1 원거리↔근접 사거리 반전 → P2 6리그 보스 필살기 소환 → P3 HP 10 vs 10 순수 라스트 라운드!',
     passiveDesc: '👁️ 3막 법칙 개변: P1 사거리 반전 · P2 6챔피언 필살기 소환 · P3 10 vs 10 순수 결투!! · 페인트 55%',
@@ -330,17 +337,18 @@ export function getTowerFloorConfig(floor: number): TowerFloorConfig {
     return {
       floor: f,
       archetype: boss,
-      mutators: [], // Transcendent bosses carry their own signature rule-breaking mechanics!
+      mutators: TOWER_BOSS_MUTATORS[f] ?? [],
       isSuperBoss: true,
       isAltarAfter: false,
     };
   }
 
-  // Pick a campaign boss deterministically across floors with subtle HP scaling
+  // Pick a campaign boss deterministically across floors with uncapped floor-based HP scaling
+  // Preserves each boss's relative tankiness (+/-4 around baseline) while scaling 31F (~30) -> 52F (~46) -> 99F (~83)!
   const idx = (f * 7 + 3) % ALL_CAMPAIGN_ENEMIES.length;
   const base = ALL_CAMPAIGN_ENEMIES[idx];
-  const tier = Math.floor((f - 31) / 10); // 0..6
-  const scaledHp = Math.min(40, base.maxHp + 2 + Math.floor(tier * 1.4));
+  const archetypeOffset = Math.round((base.maxHp - 24) * 0.5);
+  const scaledHp = Math.max(26, Math.round(30 + (f - 31) * 0.78 + archetypeOffset));
 
   // Assign 1 mutator on 31..50, 2 distinct mutators on 51..99!
   const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];

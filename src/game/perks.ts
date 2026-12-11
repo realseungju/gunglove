@@ -448,7 +448,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
     name: '🎯 신살의 레일건',
     build: 'mythic',
     tag: '신화 결합',
-    desc: '관통 조준경+시간 왜곡 탄창 계승 · 모든 회피/은신 무시 & 연속 라이트 2발째 ⚡⚡⚡ 선공!',
+    desc: '관통 조준경+시간 왜곡 탄창 계승 · 모든 회피/은신 무시 & 연속 라이트 2발째 ⚡⚡(+2뎀·+1탄)!',
     accent: '#fde047',
     isFusion: true,
     ingredients: ['pierce_scope', 'chrono_mag'],

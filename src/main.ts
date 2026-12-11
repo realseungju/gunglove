@@ -34,10 +34,13 @@ import {
   ALL_GYM_SKILLS,
   awardLeagueClearPoints,
   calcScaledHeal,
+  calcTuneMaxHpGain,
   canUpgradeSkill,
   clearActiveRun,
   clearGymMeta,
+  CORNER_TUNE_FLAT_HEAL,
   getBossMasteryLabel,
+  getCheckpointStarterMaxHp,
   getCheckpointStarterPerkCount,
   getEffectiveGymLevels,
   getPlayerAttackAccuracy,
@@ -55,6 +58,7 @@ import {
   resolveActiveRelics,
   saveActiveRun,
   saveGymMeta,
+  SKIP_PERK_HEAL_RATIO,
   TOWER_CHECKPOINTS,
 } from './game/meta';
 import {
@@ -1532,14 +1536,15 @@ class GungloveApp {
 
     const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
     const restoredBaseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
-    const nextMaxHp = this.state.cornerChoice === 'tune' ? restoredBaseMaxHp + 3 : restoredBaseMaxHp;
+    const tuneGain = calcTuneMaxHpGain(restoredBaseMaxHp);
+    const nextMaxHp = this.state.cornerChoice === 'tune' ? restoredBaseMaxHp + tuneGain : restoredBaseMaxHp;
     const luckyBonusHeal = this.state.luckyJackpotText?.includes('럭키 잭팟')
       ? calcScaledHeal(nextMaxHp, 0.15, 4)
       : 0;
     this.state.luckyJackpotText = null;
     const cornerHeal =
       this.state.cornerChoice === 'tune'
-        ? calcScaledHeal(nextMaxHp, 0.12, 3)
+        ? CORNER_TUNE_FLAT_HEAL
         : calcScaledHeal(nextMaxHp, 0.35, 8);
     const healAmount = cornerHeal + extraSkipHeal + luckyBonusHeal;
 
@@ -1615,7 +1620,7 @@ class GungloveApp {
   private skipPerkForHeal(): void {
     sfx.playClick();
     const baseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
-    this.advanceRoundWithPerks(calcScaledHeal(baseMaxHp, 0.18, 4));
+    this.advanceRoundWithPerks(calcScaledHeal(baseMaxHp, SKIP_PERK_HEAL_RATIO, 4));
   }
 
   private applyFusion(fusionId: PerkId): void {
@@ -1768,7 +1773,7 @@ class GungloveApp {
     const runAbsorbedRelics: RelicId[] = carryOverPerks ? [...this.state.runAbsorbedRelics] : [];
     const relics = resolveActiveRelics(this.meta.equippedRelic, runAbsorbedRelics);
     const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
-    const baseMaxHp = carryOverPerks ? this.state.player.maxHp : floor >= 61 ? 26 : floor >= 41 ? 24 : 22;
+    const baseMaxHp = carryOverPerks ? this.state.player.maxHp : getCheckpointStarterMaxHp(floor);
     const player: FighterState = {
       ...createPlayer(perks),
       maxHp: baseMaxHp,
@@ -3131,7 +3136,7 @@ class GungloveApp {
             ? `
             <ul class="help-list">
               <li><strong>전진 잽 & 초근접 어퍼컷:</strong> <strong>잽(⚡⚡⚡)은 1칸 전진하며 타격</strong>하는 진입·시동기! <strong>어퍼컷(샷건)</strong>은 제자리 초근접 전용으로 <strong>1칸=100% 풀딜 / 2칸=70% 산탄 감쇠</strong>(Lv3 85%).</li>
-              <li><strong>원거리 끝사거리 감쇠 & 라이트:</strong> 잽(3칸 40%)·라이트(끝칸 35%)는 끝사거리에서 70% 감쇠 확률(호크 아이·오버드라이브 면제). 라이트는 <strong>3칸↑ +1뎀·크리 2배</strong> & 표식 적 <strong>속도 2·관통</strong>!</li>
+              <li><strong>원거리 끝사거리 감쇠 & 라이트:</strong> 잽(3칸 40%)·라이트(끝칸 35%)는 끝사거리에서 70% 감쇠 확률(호크 아이·오버드라이브 면제). 라이트는 <strong>3칸↑ +1뎀·크리 +12%</strong> & 표식 적 <strong>속도 2·사거리 +1</strong>(관통은 철갑 레일건)!</li>
               <li><strong>신규 잽 특전:</strong> <strong>⚡ 카운터 잽</strong>(선공 시 40~60% 적 공격 무효화!) · <strong>🦋 셔플 잽</strong>(선공 적중 후 자동 백스텝 히트앤런!) + 신화 결합(스톱퍼 잽 · 나비 셔플)!</li>
               <li><strong>복싱 콤보 & ⚡ 오버드라이브:</strong> 2연타(+1)·3연타 피니셔(+3·100%·관통·+1탄)! OD 100% 발동 시 1턴 <strong>0탄·100%·막타 +3뎀!</strong></li>
             </ul>
@@ -3141,7 +3146,7 @@ class GungloveApp {
               <li><strong>5슬롯 특전 & 16종 신화 결합:</strong> 기본 특전 32종 중 5개 보유 가능. 짝이 맞는 재료 2개를 <strong>✨결합</strong>하면 2슬롯→1슬롯으로 압축하며 상위 신화 효과를 얻습니다!</li>
               <li><strong>보스 유물 9종 & 🏆 연전 돌파 중첩:</strong> 체육관 기본 장착 1종 + <strong>1리그부터 이어서 격파한 보스 유물은 해당 런 동안 모두 누적 중첩</strong>됩니다!</li>
               <li><strong>🗼 초월의 탑 (31F~100F):</strong> <strong>14종 링 변이</strong>(상단 배지 탭 시 효과 확인) + 10층마다 초월 보스 7인(조커·엠퍼러·레비아탄·아수라·제로데이·프로메테우스·알파&오메가) + X5층 비밀의 제단!</li>
-              <li><strong>자동 이어하기 & 스타터 드래프트:</strong> 매 턴 진행이 자동 저장되며, 41F↑ 체크포인트 시작 시 <strong>스타터 특전 2~3개</strong>를 먼저 고르고 입장합니다!</li>
+              <li><strong>자동 이어하기 & 스타터 드래프트:</strong> 매 턴 진행이 자동 저장되며, 41F↑ 체크포인트 시작 시 <strong>스타터 특전 2~4개 & 층수 비례 HP</strong>를 받고 입장합니다!</li>
             </ul>
           `;
       slot.innerHTML = `
@@ -3301,8 +3306,8 @@ class GungloveApp {
       const isStarterDraft = s.starterDraftRemaining > 0;
       const baseMaxHpPreview = s.player.maxHp + (s.player.reaperMaxHpEroded ?? 0);
       const healPreview = calcScaledHeal(baseMaxHpPreview, 0.35, 8);
-      const tuneHealPreview = calcScaledHeal(baseMaxHpPreview + 3, 0.12, 3);
-      const skipHealPreview = calcScaledHeal(baseMaxHpPreview, 0.18, 4);
+      const tuneGainPreview = calcTuneMaxHpGain(baseMaxHpPreview);
+      const skipHealPreview = calcScaledHeal(baseMaxHpPreview, SKIP_PERK_HEAL_RATIO, 4);
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
@@ -3318,7 +3323,7 @@ class GungloveApp {
                       응급 처치<br/><strong>HP +${healPreview} 회복 (35%)</strong>
                     </button>
                     <button class="corner-opt ${s.cornerChoice === 'tune' ? 'selected' : ''}" id="corner-tune">
-                      글러브 튜닝<br/><strong>최대 HP +3 · 회복 +${tuneHealPreview} (12%)</strong>
+                      글러브 튜닝<br/><strong>최대 HP +${tuneGainPreview} · 회복 +${CORNER_TUNE_FLAT_HEAL}</strong>
                     </button>
                   </div>
                 `
@@ -3331,7 +3336,7 @@ class GungloveApp {
             ${choicesHtml}
             ${
               isFull
-                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지 (스킵 · HP +${skipHealPreview}(18%) 추가 회복)</button>`
+                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지 (스킵 · HP +${skipHealPreview}(10%) 추가 회복)</button>`
                 : ''
             }
             ${

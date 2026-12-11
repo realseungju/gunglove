@@ -290,6 +290,19 @@ export function calcScaledHeal(maxHp: number, ratio: number, minHeal: number): n
 }
 
 /**
+ * Diminishing max-HP growth curve for Cornerman Glove Tuning (still uncapped, prevents vertical HP inflation).
+ * <= 50 maxHp: +3 | 51..80 maxHp: +2 | 81+ maxHp: +1
+ */
+export function calcTuneMaxHpGain(currentMaxHp: number): number {
+  if (currentMaxHp <= 50) return 3;
+  if (currentMaxHp <= 80) return 2;
+  return 1;
+}
+
+export const CORNER_TUNE_FLAT_HEAL = 3;
+export const SKIP_PERK_HEAL_RATIO = 0.1;
+
+/**
  * Awards Champion Points exclusively upon clearing a 5-stage league boss.
  * Tuned so a single 30-stage pass yields ~20 PT (out of 42 PT full-max),
  * keeping Gym builds meaningful instead of maxing every skill before R30.
@@ -507,9 +520,20 @@ export function clearGymMeta(): GymMetaState {
 }
 
 export function getCheckpointStarterPerkCount(floor: number): number {
+  if (floor >= 81) return 4;
   if (floor >= 61) return 3;
   if (floor >= 41) return 2;
   return 0;
+}
+
+export function getCheckpointStarterMaxHp(floor: number): number {
+  if (floor >= 91) return 48;
+  if (floor >= 81) return 44;
+  if (floor >= 71) return 40;
+  if (floor >= 61) return 36;
+  if (floor >= 51) return 32;
+  if (floor >= 41) return 28;
+  return 24;
 }
 
 export interface SavedRunSnapshot {
