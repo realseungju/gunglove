@@ -3,9 +3,12 @@ import { PLAYER_BOT_KNOWLEDGE, PLAYER_BOT_STYLES, type PlayerBotKnowledge, type 
 import { PERKS } from '../src/game/perks';
 import { RELICS } from '../src/game/relics';
 import { getTowerBossRelic } from '../src/game/tower';
-import { simulateTowerRun, type TowerRunOptions } from '../src/game/towerRun';
+import { simulateTowerRun } from '../src/game/towerRun';
 import type { MoveId } from '../src/game/types';
-import { getBotLoadout, LOADOUT_CANDIDATES, type BotLoadout } from './bot-loadouts';
+import {
+  BOT_LOADOUT_CHECK_LEVELS as conditions, BOT_LOADOUT_CHECK_SEED, BOT_LOADOUT_SEED_STRIDE as seedStride,
+  getBotLoadout, LOADOUT_CANDIDATES, type BotLoadout,
+} from './bot-loadouts';
 
 const fights = [
   { id: 'ramses', start: 140, end: 140, hp: 135 },
@@ -15,12 +18,6 @@ const fights = [
   { id: 'gauntlet', start: 181, end: 200, hp: 124 },
 ] as const;
 type Fight = typeof fights[number];
-const seedStride = 7_919;
-const conditions = {
-  gym: { jab: 4, cross: 4, upper: 4, hook: 4, step_in: 3, backstep: 3, slip: 3 },
-  transcendence: { iron_heart: 5, power_break: 5, od_core: 5, lucky_gunslinger: 5, relic_resonance: 1 },
-} satisfies Pick<TowerRunOptions, 'gym' | 'transcendence'>;
-
 function check(fight: Fight, style: PlayerBotStyle, loadout: BotLoadout, knowledge: PlayerBotKnowledge, count: number, seed: number) {
   const [equippedRelic, ...absorbedRelics] = loadout.relics;
   const moves: Partial<Record<MoveId, number>> = {};
@@ -117,7 +114,7 @@ const { values } = parseArgs({
     runs: { type: 'string', default: '120' },
     tune: { type: 'boolean' },
     'tune-runs': { type: 'string', default: '32' },
-    seed: { type: 'string', default: '391213' },
+    seed: { type: 'string', default: String(BOT_LOADOUT_CHECK_SEED) },
     'tune-seed': { type: 'string', default: '261212' },
     json: { type: 'boolean' },
     'per-seed': { type: 'boolean' },

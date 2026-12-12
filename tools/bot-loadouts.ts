@@ -1,5 +1,12 @@
 import type { PlayerBotStyle } from '../src/game/bot';
-import type { PerkId, RelicId } from '../src/game/types';
+import type { GymLevels, PerkId, RelicId, TranscendentGymLevels } from '../src/game/types';
+
+export const BOT_LOADOUT_CHECK_SEED = 391_213;
+export const BOT_LOADOUT_SEED_STRIDE = 7_919;
+export const BOT_LOADOUT_CHECK_LEVELS = {
+  gym: { jab: 4, cross: 4, upper: 4, hook: 4, step_in: 3, backstep: 3, slip: 3 },
+  transcendence: { iron_heart: 5, power_break: 5, od_core: 5, lucky_gunslinger: 5, relic_resonance: 1 },
+} satisfies { gym: GymLevels; transcendence: TranscendentGymLevels };
 
 type PerkSet = [PerkId, PerkId, PerkId, PerkId, PerkId];
 export type RelicSet = [RelicId, RelicId, RelicId, RelicId];
