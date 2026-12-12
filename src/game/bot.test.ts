@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choosePlayerBotPlan, makeRng, simulateStrategy, simulateTowerBosses, type BotStrategy } from './bot';
+import { choosePlayerBotPlan, makeRng, PLAYER_BOT_STYLES, simulateStrategy, simulateTowerBosses, type BotStrategy } from './bot';
 import { canAffordMoveAt, createEnemy, createPlayer } from './engine';
 import { createZeroGymLevels } from './meta';
 import { MOVES } from './moves';
@@ -194,7 +194,7 @@ describe('player-style tower bots', () => {
       { ...display[1], move: 'jab' },
       { ...display[2], move: 'hook' },
     ];
-    for (const style of styles) {
+    for (const style of PLAYER_BOT_STYLES) {
       for (const seed of [261211, 398132, 582932]) {
         const plan = (beats: PlannedBeat[]) => choosePlayerBotPlan(style, player, enemy, beats, gym, [], [], makeRng(seed));
         expect(plan(display)).toEqual(plan(alternative));
@@ -206,7 +206,7 @@ describe('player-style tower bots', () => {
     const shortOnAmmo = { ...player, ammo: 0 };
     const locked = { ...enemy, hackedMove: 'jab' as const, abyssLockedMove: 'hook' as const };
     const enemyPlan: PlannedBeat[] = [{ move: 'jab' }, { move: 'hook', hidden: true }, { move: 'cross' }];
-    for (const style of styles) {
+    for (const style of PLAYER_BOT_STYLES) {
       const plan = choosePlayerBotPlan(style, shortOnAmmo, locked, enemyPlan, gym, [], [], makeRng(261211));
       expect(plan).toHaveLength(3);
       const queued: MoveId[] = [];
@@ -234,5 +234,34 @@ describe('player-style tower bots', () => {
     expect(plans('pressure', shown).filter(plan => plan[0] === 'jab').length).toBeGreaterThan(
       plans('counter', shown).filter(plan => plan[0] === 'jab').length,
     );
+  });
+
+  it('conserves low ammo and picks planned combos according to play style', () => {
+    const nearby = { ...enemy, pos: 3 };
+    const safe: PlannedBeat[] = [{ move: 'guard' }, { move: 'guard' }, { move: 'guard' }];
+    const seeds = Array.from({ length: 30 }, (_, index) => 261_211 + index * 7_919);
+    const plans = (style: 'careful' | 'combo' | 'rookie', ammo: number) => seeds.map(seed =>
+      choosePlayerBotPlan(style, { ...player, ammo }, nearby, safe, gym, [], [], makeRng(seed)));
+    const retreats = (style: 'careful' | 'combo', ammo: number) => plans(style, ammo)
+      .filter(plan => plan[0] === 'backstep').length;
+    expect(retreats('careful', 2)).toBeGreaterThan(retreats('careful', 4));
+    expect(retreats('careful', 2)).toBeGreaterThan(retreats('combo', 2));
+
+    const chains = (style: 'combo' | 'rookie') => plans(style, 4).filter(plan =>
+      plan.some((move, index) => (move === 'jab' && ['cross', 'upper', 'hook'].includes(plan[index + 1]))
+        || (move === 'hook' && plan[index + 1] === 'upper'))).length;
+    expect(chains('combo')).toBeGreaterThan(chains('rookie'));
+  });
+
+  it('reads the standing jab and uses Metatron’s displayed interruption and recovery windows', () => {
+    const read = (at: typeof enemy, move: MoveId) => choosePlayerBotPlan(
+      'reader', player, at, [{ move }], gym, [], [], makeRng(261_211),
+    )[0];
+    expect(read({ ...enemy, pos: 3 }, 'origin_counter_jab')).toBe('backstep');
+    expect(read(enemy, 'origin_counter_jab')).toBe('cross');
+
+    const metatron = { ...createEnemy(getTowerFloorConfig(190).archetype), pos: 4 };
+    expect(read(metatron, 'judgment_ray')).toBe('jab');
+    expect(read({ ...metatron, metatronAftershock: true, shield: 2 }, 'guard')).toBe('hook');
   });
 });

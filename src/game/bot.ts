@@ -1,3 +1,4 @@
+import { METATRON_OVERLOAD_HOOK_REACH } from './abyssGatekeepers';
 import { getAbyssSpecialist, isAbyssSpecialistMove } from './abyssSpecialists';
 import {
   createEnemyScoutState,
@@ -96,12 +97,17 @@ function getVisibleMove(beat: PlannedBeat): MoveId | null {
   return beat.isFeint && !beat.feintRevealed ? beat.displayMove ?? beat.move : beat.move;
 }
 
-export type PlayerBotStyle = 'pressure' | 'outbox' | 'counter';
+export const PLAYER_BOT_STYLES = ['pressure', 'outbox', 'counter', 'rookie', 'careful', 'combo', 'reader'] as const;
+export type PlayerBotStyle = typeof PLAYER_BOT_STYLES[number];
 
 const PLAYER_STYLE_WEIGHTS: Record<PlayerBotStyle, Partial<Record<MoveId, number>>> = {
   pressure: { jab: 2.2, cross: 0, upper: 1.6, hook: 2, step_in: 1.5, backstep: 0, slip: 0.2 },
   outbox: { jab: 0.9, cross: 2.2, upper: 0.8, hook: 0.1, step_in: 0, backstep: 1.6, slip: 0.4 },
   counter: { jab: 1.2, cross: 1, upper: 1, hook: 1, step_in: 0.7, backstep: 0.4, slip: 1.8 },
+  rookie: { jab: 3, cross: 0.4, upper: 0.2, hook: 0.2, step_in: 1.2, backstep: 0.5, slip: -0.4 },
+  careful: { jab: 1, cross: 1.2, upper: 0.1, hook: 0.7, step_in: 0.2, backstep: 1.7, slip: 1.1 },
+  combo: { jab: 2.4, cross: 0.6, upper: 1.6, hook: 1.6, step_in: 1.3, backstep: 0, slip: 0.1 },
+  reader: { jab: 1, cross: 1, upper: 0.8, hook: 1.2, step_in: 0.5, backstep: 0.5, slip: 0.4 },
 };
 
 const PLAYER_BOT_MOVES = [...PLAYER_ATTACK_MOVES, ...PLAYER_FOOTWORK_MOVES];
@@ -125,7 +131,16 @@ export function choosePlayerBotPlan(
   let shielded = enemy.shield > 0;
   let counterReady = player.counterReady;
   const overdrive = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
+  const rookie = style === 'rookie';
+  const careful = style === 'careful';
+  const combo = style === 'combo';
+  const reader = style === 'reader';
   const isArk = getRealmForFloor(enemy.abyssFloor)?.id === 'ark';
+  const avoidRepeats = isArk && (!rookie || lastExchange.some(event =>
+    event.bonusTags.includes('⚖️ 신벌 · 반복 행동 무효')));
+  const observedMoves = reader ? enemyPlan.map(getVisibleMove) : [];
+  const counterBeat = observedMoves.indexOf('origin_counter_jab');
+  const haloOpening = enemy.finaleOpening === 'metatron' ? 2 : enemy.metatronAftershock ? 1 : 0;
   const lowHp = player.hp / player.maxHp < 0.35;
   const stalled = lastExchange.length > 0 && !lastExchange.some(event =>
     event.actor === 'player' && event.type === 'attack_hit' && event.damage > 0);
@@ -133,46 +148,63 @@ export function choosePlayerBotPlan(
     (event.type === 'attack_hit' || event.type === 'attack_whiff' || event.type === 'attack_dodged')).length >= 2;
 
   for (const [beatIndex, beat] of enemyPlan.entries()) {
-    const visibleMove = getVisibleMove(beat);
+    const visibleMove = rookie ? null : getVisibleMove(beat);
     const visible = visibleMove ? MOVES[visibleMove] : null;
     const distance = enemyPos - playerPos;
     const closeOnTell = Math.max(1, distance - (visible?.advanceBefore ?? 0));
     const threatened = visible?.kind === 'attack' &&
       closeOnTell >= visible.minRange && closeOnTell <= visible.maxRange;
-    const guessedThreat = !visible && recentPressure && distance <= 3;
+    const guessedThreat = !rookie && !visible && recentPressure && distance <= 3;
     const projectedAmmo = projectAmmoTimeline(player.ammo, player.maxAmmo, plan, enemyPlan, gym, overdrive, research)
       .at(-1) ?? player.ammo;
     const reversed = enemy.tempoReversedBeat === beatIndex;
+    const movesUntilCounter = counterBeat > beatIndex ? observedMoves.slice(beatIndex, counterBeat) : [];
+    const distanceBeforeCounter = movesUntilCounter.reduce((gap, move) =>
+      move ? gap - MOVES[move].advanceBefore + MOVES[move].recoilAfter : gap, distance);
+    const openForFollowUp = (beatIndex < haloOpening || (beatIndex === 0 && enemy.finaleOpening === 'origin'))
+      && !plan.some(move => MOVES[move].kind === 'attack');
+    const previousMove = plan.at(-1);
     let bestMove: MoveId = 'step_in';
     let bestScore = -Infinity;
 
     for (const move of PLAYER_BOT_MOVES) {
       const stats = getEffectiveMoveStats(move, perks, true, undefined, Boolean(enemy.rangeInverted));
       if (move === enemy.hackedMove || move === enemy.abyssLockedMove ||
-          (isArk && plan.includes(move)) || (!overdrive && stats.ammoCost > projectedAmmo)) continue;
+          (avoidRepeats && plan.includes(move)) || (!overdrive && stats.ammoCost > projectedAmmo)) continue;
 
-      let score = (PLAYER_STYLE_WEIGHTS[style][move] ?? 0) + rng() * 2.2;
-      const followsSameMove = plan.at(-1) === move || (beatIndex === 0 && player.lastMove === move);
-      if (followsSameMove) score -= 1.1;
+      let score = (PLAYER_STYLE_WEIGHTS[style][move] ?? 0) + rng() * (rookie ? 3.1 : 2.2);
+      const followsSameMove = previousMove === move || (beatIndex === 0 && player.lastMove === move);
+      if (followsSameMove && !rookie) score -= 1.1;
 
       if (stats.kind === 'attack') {
         const actsFirst = visible
           ? (reversed ? stats.speed <= visible.speed : stats.speed >= visible.speed)
-          : beat.hintKind === 'heavy' && !reversed && stats.speed > 2;
+          : !rookie && beat.hintKind === 'heavy' && !reversed && stats.speed > 2;
         const approach = actsFirst ? distance : closeOnTell;
         const advance = Math.min(stats.advanceBefore, enemyPos - playerPos - 1);
         const stepsToShot = Math.max(1, approach - advance);
-        const previous = plan.at(-1);
-        const min = move === 'cross' && previous === 'jab' ? 1 : stats.minRange;
+        const min = move === 'cross' && previousMove === 'jab' ? 1 : stats.minRange;
         const max = move === 'cross' && marked && !enemy.rangeInverted ? 5 : stats.maxRange;
-        const gap = Math.max(0, min - stepsToShot, stepsToShot - max);
+        const extraReach = reader && openForFollowUp && beatIndex < haloOpening && move === 'hook'
+          ? METATRON_OVERLOAD_HOOK_REACH : 0;
+        const gap = Math.max(0, min - stepsToShot, stepsToShot - max - extraReach);
         score += gap === 0 ? 3 + stats.damage * 0.4 : -3 * gap;
         if (move === 'hook' && (shielded || visibleMove === 'guard')) score += 3;
         if (gap === 0 && stalled) score += 1;
         if (gap === 0 && counterReady) score += 2.4;
         if (gap === 0 && threatened && actsFirst) score += 0.9;
         if (gap === 0 && threatened && visible?.interruptible && actsFirst) score += 2;
-        if (gap === 0 && move === 'hook' && previous === 'jab') score += 1.4;
+        if (gap === 0 && move === 'hook' && previousMove === 'jab') score += 1.4;
+        if (careful && !overdrive && projectedAmmo === stats.ammoCost && !counterReady && !stalled) score -= 2.8;
+        if (combo && gap === 0) {
+          if (previousMove === 'jab' && move !== 'jab') score += 3.5;
+          if (previousMove === 'hook' && move === 'upper') score += 4.5;
+          if (move === 'jab' && beatIndex < 2 && !overdrive && projectedAmmo >= 3) score += 1.6;
+        }
+        if (reader && gap === 0) {
+          if (visible?.interruptible && actsFirst && stepsToShot <= 2) score += 5;
+          if (openForFollowUp || (visibleMove === 'origin_counter_jab' && distance >= 3 && advance === 0)) score += 5.5;
+        }
         if (gap === 0 && move === 'cross' && marked) score += 0.7;
         if (lowHp && threatened && !actsFirst) score -= 1.7;
       } else if (move === 'slip') {
@@ -191,6 +223,14 @@ export function choosePlayerBotPlan(
         if (threatened && closeOnTell + 1 > visible.maxRange && playerPos > RING_MIN) score += 2.5;
         if (stalled && !threatened) score -= 1;
       }
+
+      if (careful && move === 'backstep' && playerPos > RING_MIN && projectedAmmo <= 2 && !overdrive) score += 4;
+      if (careful && move === 'slip' && (!threatened || visible?.unslippable)) score -= 5;
+      if (reader && move === 'slip' && visible?.unslippable) score -= 8;
+      if (reader && move === 'backstep' && playerPos > RING_MIN &&
+          ((movesUntilCounter.length > 0 && distanceBeforeCounter < 3) ||
+            (visibleMove === 'origin_counter_jab' && distance === 2))) score += 8;
+      if (reader && move === 'step_in' && observedMoves[beatIndex + 1] === 'judgment_ray' && distance >= 3) score += 5;
 
       if (score > bestScore) {
         bestScore = score;

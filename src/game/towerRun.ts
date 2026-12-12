@@ -11,7 +11,7 @@ import {
 import { ORIGIN_DUEL_FLOOR } from './originDuel';
 import { getAvailablePerkResearch, getResearchBossRetryHp, isResearchBossFloor } from './perkResearch';
 import { getTowerBossRelic, getTowerFloorConfig } from './tower';
-import type { BeatEvent, GymLevels, PerkId, PerkResearchId, RelicId, ResearchRunSetup, TranscendentGymLevels } from './types';
+import type { BeatEvent, GymLevels, MoveId, PerkId, PerkResearchId, RelicId, ResearchRunSetup, TranscendentGymLevels } from './types';
 
 export type TowerRecoveryPolicy =
   | 'legacy'
@@ -25,13 +25,15 @@ export interface TowerRunOptions {
   endFloor: number;
   startHp: number;
   perks: PerkId[];
-  equippedRelic: RelicId;
+  equippedRelic: RelicId | null;
   absorbedRelics: RelicId[];
   gym: GymLevels;
   transcendence: TranscendentGymLevels;
   playerStyle?: PlayerBotStyle;
   researchRun?: ResearchRunSetup;
   researchBalance?: 'existing' | 'relief' | 'checkpoint';
+  allowOriginMercy?: boolean;
+  observeTurn?: (floor: number, plan: readonly MoveId[], events: readonly BeatEvent[]) => void;
 }
 
 interface TowerArrival {
@@ -59,6 +61,7 @@ export function simulateTowerRun(
   const arrivals = new Map<number, TowerArrival>();
   let cornerChoice: CornermanChoice = 'heal';
   let opponentAnalyses = 0;
+  const allowOriginMercy = options.allowOriginMercy ?? Boolean(options.researchBalance);
 
   for (let floor = options.startFloor; floor <= options.endFloor; floor++) {
     const balance = options.researchBalance;
@@ -105,6 +108,7 @@ export function simulateTowerRun(
           gym, relics, config.mutators, floor, transcendence, readyResearch,
         );
 
+        options.observeTurn?.(floor, plan, result.events);
         recordPlayerTurnForScout(scout, plan);
         let bonusReveals = 0;
         for (const event of result.events) {
@@ -119,7 +123,7 @@ export function simulateTowerRun(
         enemy = result.enemy;
         lastExchange = result.events;
         arrival.turns++;
-        if (balance && floor === ORIGIN_DUEL_FLOOR && result.winner === 'enemy' && !mercyUsed) {
+        if (allowOriginMercy && floor === ORIGIN_DUEL_FLOOR && result.winner === 'enemy' && !mercyUsed) {
           acceptOriginMercy(player, enemy);
           mercyUsed = true;
           continue;
