@@ -559,11 +559,21 @@ export function replacePerkAt(owned: PerkId[], replaceIdx: number, newPerkId: Pe
   return next;
 }
 
+export function getDraftableBasePerks(owned: PerkId[]): PerkId[] {
+  return BASE_PERK_IDS.filter((id) => !hasPerk(owned, id));
+}
+
 /**
  * Picks random base perks not already owned (and not already absorbed into an owned Mythic Fusion).
  */
-export function pickRandomPerks(owned: PerkId[], count = 3, rng = Math.random): PerkId[] {
-  const pool = BASE_PERK_IDS.filter((id) => !hasPerk(owned, id));
+export function pickRandomPerks(
+  owned: PerkId[],
+  count = 3,
+  rng = Math.random,
+  reserved?: PerkId,
+): PerkId[] {
+  const pool = getDraftableBasePerks(owned);
   const shuffled = [...pool].sort(() => rng() - 0.5);
-  return shuffled.slice(0, count);
+  if (!reserved || count <= 0 || !pool.includes(reserved)) return shuffled.slice(0, count);
+  return [reserved, ...shuffled.filter((id) => id !== reserved).slice(0, count - 1)];
 }

@@ -65,6 +65,9 @@ import {
   loadGymMeta,
   OPPONENT_ANALYSIS_HP_THRESHOLD,
   purchaseGymUpgrade,
+  purchasePerkResearch,
+  canPurchasePerkResearch,
+  prepareResearchRun,
   purchaseTranscendentUpgrade,
   recordBossEncounter,
   recordOriginDuelClear,
@@ -74,6 +77,8 @@ import {
   resolveActiveRelics,
   saveActiveRun,
   saveGymMeta,
+  saveGymMetaWithActiveRun,
+  type SavedRunSnapshot,
   TOWER_CHECKPOINTS,
   TRANSCENDENT_GYM_DEFS,
 } from './game/meta';
@@ -89,6 +94,7 @@ import {
   FUSION_RECIPES,
   fusePerks,
   getAvailableFusions,
+  getDraftableBasePerks,
   getFusionHintForCandidate,
   hasPerk,
   MAX_PERK_SLOTS,
@@ -96,6 +102,10 @@ import {
   pickRandomPerks,
   replacePerkAt,
 } from './game/perks';
+import {
+  DRAFT_RESERVATION_COST, FUSION_RESEARCH_IDS, getAvailablePerkResearch,
+  isPerkResearchId, PERK_RESEARCH, PERK_RESEARCH_IDS, REGULAR_RESEARCH_IDS, RESEARCH_START_FLOOR,
+} from './game/perkResearch';
 import { getRelicForLeague, RELIC_ORDER, RELICS } from './game/relics';
 import {
   getOriginDuelDialogue, ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_DUEL_NAME,
@@ -124,6 +134,7 @@ import type {
   PerkId,
   PlannedBeat,
   RelicId,
+  ResearchRunSetup,
   Side,
   TranscendentGymSkillId,
 } from './game/types';
@@ -167,7 +178,8 @@ interface GameSession {
   inspectedMutator: MutatorId | null;
   inspectedRealm: boolean;
   gymPopupRelic: RelicId | null;
-  gymTab: 'basic' | 'transcendent';
+  gymTab: 'basic' | 'transcendent' | 'research';
+  researchRun?: ResearchRunSetup;
   starterDraftRemaining: number;
   helpTab: 'basic' | 'combo' | 'tower';
   confirmWipeSave: boolean;
@@ -386,11 +398,10 @@ class GungloveApp {
     }
   }
 
-  private persistCurrentRun(): void {
-    const s = this.state;
+  private persistCurrentRun(s = this.state, meta?: GymMetaState): boolean {
     const originOffer = s.towerFloor === ORIGIN_DUEL_FLOOR && s.mode === 'origin_offer';
-    if (!originOffer && (s.player.hp <= 0 || (s.mode !== 'perk' && (s.mode !== 'playing' || s.enemy.hp <= 0)))) return;
-    saveActiveRun({
+    if (!originOffer && (s.player.hp <= 0 || (s.mode !== 'perk' && (s.mode !== 'playing' || s.enemy.hp <= 0)))) return false;
+    const snapshot: SavedRunSnapshot = {
       version: 1,
       leagueId: s.leagueId,
       towerFloor: s.towerFloor,
@@ -409,6 +420,7 @@ class GungloveApp {
       perks: [...s.perks],
       runAbsorbedRelics: [...s.runAbsorbedRelics],
       reviveUsedThisRun: s.reviveUsedThisRun,
+      researchRun: s.researchRun,
       originDuel: s.towerFloor === ORIGIN_DUEL_FLOOR
         ? originOffer ? 'offer' : s.originSecondChanceUsed ? 'revived' : 'active'
         : undefined,
@@ -418,7 +430,8 @@ class GungloveApp {
         perkRerolledThisRound: s.perkRerolledThisRound, freeRerollsUsed: s.freeRerollsUsed,
       } : undefined,
       stats: { ...s.stats },
-    });
+    };
+    return meta ? saveGymMetaWithActiveRun(meta, snapshot) : saveActiveRun(snapshot);
   }
 
   private restoreSavedRun(): GameSession | null {
@@ -459,6 +472,7 @@ class GungloveApp {
       return {
         leagueId: snap.leagueId,
         towerFloor: snap.towerFloor,
+        researchRun: snap.researchRun,
         towerArchetype: towerCfg ? towerCfg.archetype : null,
         activeMutators: snap.activeMutators ?? [],
         roundIndex: snap.roundIndex,
@@ -948,6 +962,7 @@ class GungloveApp {
         this.state.enemyPlan,
         getEffectiveGymLevels(this.meta),
         Boolean(this.state.player.overdriveActive && (this.state.player.overdrive ?? 0) >= 100),
+        this.getReadyPerkResearch(),
       )
     ) {
       return;
@@ -1062,6 +1077,11 @@ class GungloveApp {
     }
   }
 
+  private getReadyPerkResearch() {
+    const s = this.state;
+    return getAvailablePerkResearch(this.meta.pureMode ? undefined : s.researchRun, s.perks, s.player.usedPerkResearch);
+  }
+
   private async executeTurn(): Promise<void> {
     if (this.state.mode !== 'playing' || this.state.playerPlan.length !== 3) return;
     sfx.unlock();
@@ -1090,6 +1110,7 @@ class GungloveApp {
       this.state.activeMutators,
       this.state.towerFloor,
       getEffectiveTranscendentLevels(this.meta),
+      this.getReadyPerkResearch(),
     );
 
     // Build exact 6-slot playback order (2 actions per beat, ordered by actual turn execution!)
@@ -1520,10 +1541,11 @@ class GungloveApp {
       if (this.state.towerFloor !== null) {
         const clearedFloor = this.state.towerFloor;
         const bossRelic = getTowerBossRelic(clearedFloor);
-        const towerProg = recordTowerProgress(this.meta, clearedFloor, bossRelic);
+        const researchRun = Boolean(this.state.researchRun);
+        const towerProg = recordTowerProgress(this.meta, clearedFloor, bossRelic, researchRun);
         this.meta = towerProg.nextMeta;
         const earnedPt = towerProg.earnedPt;
-        saveGymMeta(this.meta);
+        if (!researchRun) saveGymMeta(this.meta);
         if (bossRelic && !this.state.runAbsorbedRelics.includes(bossRelic)) {
           const maxRelicCap = getEffectiveMaxActiveRelics(this.meta);
           const prevActiveCount = this.state.relics.length;
@@ -1541,7 +1563,7 @@ class GungloveApp {
               points: this.meta.points + 1,
               totalEarned: this.meta.totalEarned + 1,
             };
-            saveGymMeta(this.meta);
+            if (!researchRun) saveGymMeta(this.meta);
             this.showToast(`✨ 유물 ${maxRelicCap}슬롯 공명 교체! 초과 보너스 HP +${overflowHeal} · 🏆 +1 PT!`);
           }
         }
@@ -1625,7 +1647,7 @@ class GungloveApp {
       this.state.mode = 'ko';
       this.state.logLine = '다운! 다시 일어나거나 새 경기를 시작하세요.';
     }
-    this.persistCurrentRun();
+    this.persistCurrentRun(this.state, this.state.researchRun ? this.meta : undefined);
     this.renderUI();
   }
 
@@ -1834,10 +1856,15 @@ class GungloveApp {
   private completeOriginDuel(): void {
     const s = this.state;
     const isFirstClear = !isTrueEndingUnlocked(this.meta);
-    const reward = recordOriginDuelClear(this.meta, !s.originSecondChanceUsed && !s.player.relicChronosUsed);
+    const unassisted = !s.researchRun && !s.originSecondChanceUsed && !s.player.relicChronosUsed;
+    const reward = recordOriginDuelClear(this.meta, unassisted);
     this.meta = reward.nextMeta;
-    saveGymMeta(this.meta);
-    clearActiveRun();
+    if (s.researchRun) {
+      saveGymMetaWithActiveRun(this.meta, null);
+    } else {
+      saveGymMeta(this.meta);
+      clearActiveRun();
+    }
     s.completedRuns++;
     s.lastClearReward = {
       earned: reward.earnedPt,
@@ -1849,7 +1876,8 @@ class GungloveApp {
     s.logLine = `${ORIGIN_DUEL_NAME} 격파 · 200층 정복`;
     bgm.duck(0.18, 1.6);
     sfx.playVictoryFanfare();
-    this.openOriginEnding();
+    if (s.researchRun) this.renderUI();
+    else this.openOriginEnding();
   }
 
   private openOriginEnding(): void {
@@ -1961,7 +1989,13 @@ class GungloveApp {
     }
   }
 
-  private startTowerRun(startFloor: number, carryOverPerks = false): void {
+  private startTowerRun(startFloor: number, carryOverPerks = false, researchRun?: ResearchRunSetup): void {
+    const launchMeta = researchRun ? prepareResearchRun(loadGymMeta(), researchRun) : this.meta;
+    if (!launchMeta) {
+      this.showToast('연구 연전 조건 또는 잔여 PT를 확인하세요.');
+      return;
+    }
+
     sfx.unlock();
     bgm.unlockAndResume();
     sfx.playRoundBell();
@@ -1970,13 +2004,13 @@ class GungloveApp {
 
     const floor = Math.max(31, Math.min(MAX_PLAYABLE_TOWER_FLOOR, startFloor));
     const cfg = getTowerFloorConfig(floor);
-    const tl = getEffectiveTranscendentLevels(this.meta);
+    const tl = getEffectiveTranscendentLevels(launchMeta);
     const perks: PerkId[] = carryOverPerks ? [...this.state.perks] : [];
     const runAbsorbedRelics: RelicId[] = carryOverPerks ? [...this.state.runAbsorbedRelics] : [];
     const relics = resolveActiveRelics(
-      this.meta.equippedRelic,
+      launchMeta.equippedRelic,
       runAbsorbedRelics,
-      getEffectiveMaxActiveRelics(this.meta),
+      getEffectiveMaxActiveRelics(launchMeta),
     );
     const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
     const baseMaxHp = carryOverPerks
@@ -1991,9 +2025,8 @@ class GungloveApp {
     };
     const enemy = createEnemy(cfg.archetype);
     applyRoundStartEffects(player, enemy, cfg.mutators, relics, tl);
-    this.meta = recordBossEncounter(this.meta, cfg.archetype.id);
-    saveGymMeta(this.meta);
-    const enemyScout = createEnemyScoutState(this.meta.bossEncounters?.[cfg.archetype.id] ?? 1);
+    const nextMeta = recordBossEncounter(launchMeta, cfg.archetype.id);
+    const enemyScout = createEnemyScoutState(nextMeta.bossEncounters?.[cfg.archetype.id] ?? 1);
     const enemyPlan = planEnemyBeats(
       cfg.archetype,
       enemy,
@@ -2005,9 +2038,10 @@ class GungloveApp {
     );
     const starterDraftCount = carryOverPerks ? 0 : getCheckpointStarterPerkCount(floor);
 
-    this.state = {
+    const nextState: GameSession = {
       ...this.createFreshRun(this.state.completedRuns, 'mythic'),
       towerFloor: floor,
+      researchRun,
       towerArchetype: cfg.archetype,
       activeMutators: cfg.mutators,
       player,
@@ -2020,22 +2054,32 @@ class GungloveApp {
       showLeagues: false,
       showAltar: false,
       starterDraftRemaining: starterDraftCount,
-      perkChoices: starterDraftCount > 0 ? pickRandomPerks(perks, 3) : [],
+      perkChoices: starterDraftCount > 0 ? pickRandomPerks(perks, 3, Math.random, researchRun?.reservedPerk) : [],
       mode: starterDraftCount > 0 ? 'perk' : 'playing',
       logLine:
         starterDraftCount > 0
           ? `🗼 ${floor}F 체크포인트 진입! 스타터 특전 ${starterDraftCount}종을 먼저 고르세요!`
           : `🗼 초월의 탑 ${floor}F 입장! ${shortRoundTip(cfg.archetype)}`,
     };
+    if (researchRun && !this.persistCurrentRun(nextState, nextMeta)) {
+      this.showToast('연구 연전을 저장할 수 없습니다. 브라우저 저장 공간을 확인하세요.');
+      return;
+    }
+    this.meta = nextMeta;
+    this.state = nextState;
+    if (!researchRun) saveGymMeta(this.meta);
     this.ringCanvas?.clearRoundFloor();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
     this.syncStageBgm(true);
-    if (starterDraftCount === 0) this.persistCurrentRun();
+    if (!researchRun) this.persistCurrentRun();
     this.renderUI();
   }
 
   private restartRun(): void {
-    if (this.state.towerFloor !== null) {
+    if (this.state.researchRun && !this.meta.pureMode) {
+      const { regular, fusion } = this.state.researchRun;
+      this.startTowerRun(RESEARCH_START_FLOOR, false, { regular, fusion });
+    } else if (this.state.towerFloor !== null) {
       const checkpoint =
         [...TOWER_CHECKPOINTS].reverse().find((cp) => cp <= (this.state.towerFloor ?? 31)) ?? 31;
       this.startTowerRun(checkpoint, false);
@@ -2334,7 +2378,7 @@ class GungloveApp {
     const roundPill = this.root.querySelector('#round-pill');
     if (roundPill) {
       if (s.towerFloor !== null) {
-        roundPill.textContent = `${s.towerFloor}F/${MAX_PLAYABLE_TOWER_FLOOR}F`;
+        roundPill.textContent = `${s.researchRun ? '연구 · ' : ''}${s.towerFloor}F/${MAX_PLAYABLE_TOWER_FLOOR}F`;
       } else {
         const leagueIdx = LEAGUE_ORDER.indexOf(s.leagueId);
         const absRound = leagueIdx * 5 + s.roundIndex + 1;
@@ -2359,6 +2403,7 @@ class GungloveApp {
     const effGym = getEffectiveGymLevels(this.meta);
     const odReady = (s.player.overdrive ?? 0) >= 100;
     const odActive = Boolean(odReady && s.player.overdriveActive);
+    const readyResearch = this.getReadyPerkResearch();
     const ammoTimeline = projectAmmoTimeline(
       s.player.ammo,
       s.player.maxAmmo,
@@ -2366,6 +2411,7 @@ class GungloveApp {
       s.enemyPlan,
       effGym,
       odActive,
+      readyResearch,
     );
     const projectedEndAmmo =
       ammoTimeline.length > 0 ? ammoTimeline[ammoTimeline.length - 1] : s.player.ammo;
@@ -2761,7 +2807,7 @@ class GungloveApp {
           !isEmpLocked &&
           s.mode === 'playing' &&
           s.playerPlan.length < 3 &&
-          canAffordMoveAt(s.player.ammo, s.player.maxAmmo, s.playerPlan, moveId, s.enemyPlan, effGym, odActive);
+          canAffordMoveAt(s.player.ammo, s.player.maxAmmo, s.playerPlan, moveId, s.enemyPlan, effGym, odActive, readyResearch);
         const rangeText = `${st.advanceBefore ? '전진+' : ''}${st.minRange}~${st.maxRange}칸${s.enemy.rangeInverted ? '🔄' : ''}`;
         const adaptLv = s.enemy.spriteId === 'philosopher' ? (s.enemy.adaptedMoves[moveId] ?? 0) : 0;
         const distAfterAdv = Math.max(1, simPlanDist - st.advanceBefore);
@@ -3028,6 +3074,106 @@ class GungloveApp {
     this.renderModal();
   }
 
+  private renderResearchGym(slot: Element): void {
+    const meta = this.meta;
+    const owned = meta.perkResearch ?? [];
+    const researchRows = PERK_RESEARCH_IDS.map((id) => {
+      const def = PERK_RESEARCH[id];
+      return `
+        <div class="gym-row">
+          <div class="gym-row-info">
+            <strong>${PERKS[id].name}</strong>
+            <div class="gym-row-desc">${def.desc}</div>
+          </div>
+          <button type="button" class="icon-btn" data-research-buy="${id}" ${canPurchasePerkResearch(meta, id) ? '' : 'disabled'}>
+            ${owned.includes(id) ? '연구 완료' : def.cost + ' PT'}
+          </button>
+        </div>
+      `;
+    }).join('');
+    const regularOptions = REGULAR_RESEARCH_IDS.filter((id) => owned.includes(id))
+      .map((id) => `<option value="${id}">${PERKS[id].name}</option>`).join('');
+    const fusionOptions = FUSION_RESEARCH_IDS.filter((id) => owned.includes(id))
+      .map((id) => `<option value="${id}">${PERKS[id].name}</option>`).join('');
+    const reservationOptions = getDraftableBasePerks([])
+      .map((id) => `<option value="${id}">${PERKS[id].name}</option>`).join('');
+    const hp = getCheckpointStarterMaxHp(RESEARCH_START_FLOOR) + getEffectiveTranscendentLevels(meta).iron_heart * 4;
+    slot.innerHTML = `
+      <div class="modal-backdrop">
+        <div class="modal-card gym-modal">
+          <h2 class="modal-title">특전 연구 · 🏆 ${meta.points} PT</h2>
+          <div class="help-tabs" aria-label="체육관 메뉴">
+            <button type="button" class="help-tab-btn" data-gym-tab="basic">🏋️ 기본 기술</button>
+            <button type="button" class="help-tab-btn" data-gym-tab="transcendent">⚡ 초월 한계돌파</button>
+            <button type="button" class="help-tab-btn active" aria-current="page">특전 연구</button>
+          </div>
+          <div class="gym-list">${researchRows}</div>
+          <form id="research-run-form" class="research-run-form">
+            <h3>181~200층 연구 연전 · 시작 HP ${hp}</h3>
+            <p class="modal-sub">선택한 연구는 연전에서 해당 특전을 직접 획득하면 발동합니다. 「한 번의 링」은 일반 탑에서 도전할 수 있습니다.</p>
+            <label>일반 특전 연구
+              <select name="regular"><option value="">선택 안 함</option>${regularOptions}</select>
+            </label>
+            <label>합성 특성 연구
+              <select name="fusion"><option value="">선택 안 함</option>${fusionOptions}</select>
+            </label>
+            <label>첫 드래프트 예약 · ${DRAFT_RESERVATION_COST} PT
+              <select name="reservation" ${meta.points >= DRAFT_RESERVATION_COST && !meta.pureMode ? '' : 'disabled'}>
+                <option value="">예약 안 함</option>${reservationOptions}
+              </select>
+            </label>
+            ${meta.pureMode ? '<p class="modal-sub">기본 또는 초월 체육관에서 순정 모드를 끄면 연구 연전에 입장할 수 있습니다.</p>' : ''}
+            <button type="submit" class="fight-btn" ${meta.pureMode ? 'disabled' : ''}>연구 연전 시작 · 0 PT</button>
+          </form>
+          <button type="button" class="primary-btn" id="btn-close-research">링으로 돌아가기</button>
+        </div>
+      </div>
+    `;
+    slot.querySelectorAll<HTMLButtonElement>('[data-gym-tab]').forEach((button) => {
+      button.addEventListener('click', () => {
+        this.state.gymTab = button.dataset.gymTab === 'transcendent' ? 'transcendent' : 'basic';
+        this.renderUI();
+      });
+    });
+    slot.querySelectorAll<HTMLButtonElement>('[data-research-buy]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.dataset.researchBuy;
+        if (!isPerkResearchId(id)) return;
+        const currentMeta = loadGymMeta();
+        const next = purchasePerkResearch(currentMeta, id);
+        if (next === currentMeta) return;
+        if (!saveGymMeta(next)) {
+          this.showToast('특전 연구를 저장할 수 없습니다.');
+          return;
+        }
+        this.meta = next;
+        sfx.playClick();
+        this.renderUI();
+      });
+    });
+    const form = slot.querySelector<HTMLFormElement>('#research-run-form');
+    const reservation = form?.querySelector<HTMLSelectElement>('select[name="reservation"]');
+    const start = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+    reservation?.addEventListener('change', () => {
+      if (start) start.textContent = '연구 연전 시작 · ' + (reservation.value ? DRAFT_RESERVATION_COST : 0) + ' PT';
+    });
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!this.state.showGym || this.state.gymTab !== 'research') return;
+      const data = new FormData(form);
+      this.startTowerRun(RESEARCH_START_FLOOR, false, {
+        regular: (data.get('regular') || undefined) as ResearchRunSetup['regular'],
+        fusion: (data.get('fusion') || undefined) as ResearchRunSetup['fusion'],
+        reservedPerk: (data.get('reservation') || undefined) as ResearchRunSetup['reservedPerk'],
+      });
+    });
+    slot.querySelector('#btn-close-research')?.addEventListener('click', () => {
+      sfx.playClick();
+      this.state.showGym = false;
+      this.renderUI();
+    });
+  }
+
   private renderModal(): void {
     const slot = this.root.querySelector('#modal-slot');
     if (!slot) return;
@@ -3135,13 +3281,19 @@ class GungloveApp {
                 <div class="league-card-sub">31~100F 초월의 탑 · 101~200F 심연의 계단 · 181~200F 기계 천국 아크·공허의 성좌</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
                 ${this.meta.originUnassistedClear ? `<p class="league-card-sub" id="origin-achievement">🏆 업적 · ${ORIGIN_UNASSISTED_TITLE} · 200층 무부활 승리</p>` : ''}
-                ${isTrueEndingUnlocked(this.meta) ? '<button type="button" class="reward-btn" id="btn-replay-true-ending">🌌 진엔딩 다시 보기</button>' : ''}
+                ${isTrueEndingUnlocked(this.meta) ? '<button type="button" class="reward-btn" id="btn-league-research">181~200층 연구 연전</button><button type="button" class="reward-btn" id="btn-replay-true-ending">🌌 진엔딩 다시 보기</button>' : ''}
               </div>
             </div>
             <button class="primary-btn" id="btn-close-leagues">닫기</button>
           </div>
         </div>
       `;
+      slot.querySelector('#btn-league-research')?.addEventListener('click', () => {
+        this.state.showLeagues = false;
+        this.state.showGym = true;
+        this.state.gymTab = 'research';
+        this.renderUI();
+      });
       slot.querySelectorAll<HTMLButtonElement>('[data-select-league]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.selectLeague as LeagueId;
@@ -3235,6 +3387,10 @@ class GungloveApp {
     }
 
     if (s.showGym) {
+      if (s.gymTab === 'research' && isTrueEndingUnlocked(this.meta)) {
+        this.renderResearchGym(slot);
+        return;
+      }
       const transUnlocked = isTranscendentGymUnlocked(this.meta);
       const gymTab = s.gymTab === 'transcendent' && transUnlocked ? 'transcendent' : 'basic';
       const spentBasic = getTotalSpentPoints(this.meta.upgrades);
@@ -3320,6 +3476,7 @@ class GungloveApp {
             <div class="help-tabs" style="margin-bottom:6px">
               <button type="button" class="help-tab-btn ${gymTab === 'basic' ? 'active' : ''}" data-gym-tab="basic">🏋️ 기본 기술</button>
               <button type="button" class="help-tab-btn ${gymTab === 'transcendent' ? 'active' : ''}" data-gym-tab="transcendent" ${transUnlocked ? '' : 'disabled'}>${transUnlocked ? '⚡ 초월 한계돌파' : '🔒 초월 (100F 클리어)'}</button>
+              ${isTrueEndingUnlocked(this.meta) ? '<button type="button" class="help-tab-btn" data-gym-tab="research">특전 연구</button>' : ''}
             </div>
             <div class="gym-header-bar">
               <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
@@ -3391,7 +3548,7 @@ class GungloveApp {
       slot.querySelectorAll<HTMLButtonElement>('[data-gym-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
           sfx.playClick();
-          this.state.gymTab = btn.dataset.gymTab as 'basic' | 'transcendent';
+          this.state.gymTab = btn.dataset.gymTab as GameSession['gymTab'];
           this.renderModal();
         });
       });
@@ -3694,6 +3851,8 @@ class GungloveApp {
         .join('');
 
       const isStarterDraft = s.starterDraftRemaining > 0;
+      const reserved = s.starterDraftRemaining === getCheckpointStarterPerkCount(RESEARCH_START_FLOOR)
+        && !s.perkRerolledThisRound ? s.researchRun?.reservedPerk : undefined;
       const tlPreview = getEffectiveTranscendentLevels(this.meta);
       const healPct = Math.round((0.35 + tlPreview.iron_heart * 0.03) * 100);
       const baseMaxHpPreview = s.player.maxHp + (s.player.reaperMaxHpEroded ?? 0);
@@ -3709,6 +3868,7 @@ class GungloveApp {
           <div class="modal-card">
             <h2 class="modal-title">${isStarterDraft ? `🗼 ${s.towerFloor}F 스타터 특전 드래프트 (${s.starterDraftRemaining}회 남음)` : `${s.towerFloor !== null ? `${s.towerFloor}F` : `ROUND ${LEAGUE_ORDER.indexOf(s.leagueId) * 5 + s.roundIndex + 1}`} K.O. 승리!`}</h2>
             ${s.luckyJackpotText ? `<div class="gym-reward-banner">${s.luckyJackpotText}</div>` : ''}
+            ${reserved ? `<div class="gym-reward-banner">예약 후보 · ${PERKS[reserved].name}</div>` : ''}
             <p class="modal-sub">${isStarterDraft ? `고층 체크포인트 진입 보너스! 시작 특전을 고르세요 (보유 ${s.perks.length}/${MAX_PERK_SLOTS})` : `1. 코너맨 정비 → 2. 특전 선택 (보유 ${s.perks.length}/${MAX_PERK_SLOTS}${isFull ? ' · 선택 시 기존 1개 교체' : ''})`}</p>
             ${
               isStarterDraft
@@ -3853,7 +4013,7 @@ class GungloveApp {
             }
             ${s.lastClearReward?.achievementPt ? `<div class="gym-reward-banner" id="origin-clear-achievement">🏆 업적 · ${ORIGIN_UNASSISTED_TITLE} · 무부활 보너스 +${s.lastClearReward.achievementPt} PT</div>` : ''}
             ${isAbyssFinaleClear ? '<button type="button" class="reward-btn" id="btn-victory-ending">🌌 진엔딩 다시 보기</button>' : ''}
-            <button class="reward-btn" id="btn-victory-gym">${isTowerClear ? '⚡ 초월 체육관 / 기술 강화' : '🏋️ 체육관 기술 강화하기'} (🏆 ${this.meta.points} PT)</button>
+            <button class="reward-btn" id="btn-victory-gym">${isAbyssFinaleClear ? '특전 연구' : isTowerClear ? '⚡ 초월 체육관 / 기술 강화' : '🏋️ 체육관 기술 강화하기'} (🏆 ${this.meta.points} PT)</button>
             ${
               isTower100Clear
                 ? `<button class="fight-btn" id="btn-enter-abyss">🏴‍☠️ 심연 계단 101F (해적선) 이어서 등반 ▶</button>`
@@ -3878,7 +4038,9 @@ class GungloveApp {
       slot.querySelector('#btn-victory-gym')?.addEventListener('click', () => {
         sfx.playClick();
         this.state.showGym = true;
-        if (isTowerClear && isTranscendentGymUnlocked(this.meta)) {
+        if (isAbyssFinaleClear) {
+          this.state.gymTab = 'research';
+        } else if (isTowerClear && isTranscendentGymUnlocked(this.meta)) {
           this.state.gymTab = 'transcendent';
         }
         this.renderUI();

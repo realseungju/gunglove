@@ -17,6 +17,7 @@ import type {
   MoveId,
   MutatorId,
   PerkId,
+  PerkResearchId,
   PlannedBeat,
   RealmId,
   RelicId,
@@ -249,6 +250,7 @@ export function cloneFighter(f: FighterState): FighterState {
     asuraAuras: f.asuraAuras ? [...f.asuraAuras] : undefined,
     stealthGlitchTiles: f.stealthGlitchTiles ? [...f.stealthGlitchTiles] : undefined,
     playerMoveUsage: f.playerMoveUsage ? { ...f.playerMoveUsage } : undefined,
+    usedPerkResearch: f.usedPerkResearch ? { ...f.usedPerkResearch } : undefined,
   };
 }
 
@@ -263,8 +265,11 @@ export function projectAmmoTimeline(
   enemyPlan?: PlannedBeat[],
   gymLevels?: GymLevels,
   overdriveActive = false,
+  research: readonly PerkResearchId[] = [],
 ): number[] {
   let ammo = startAmmo;
+  let drumResearchReady = research.includes('drum_mag');
+  let flashResearchReady = research.includes('flash_breaker');
   let backstepBonusUsed = false;
   let attackStreak = 0;
   const out: number[] = [];
@@ -275,6 +280,10 @@ export function projectAmmoTimeline(
     if (m === 'backstep' && (gymLevels?.backstep ?? 0) >= 3 && !backstepBonusUsed) {
       gain += 1;
       backstepBonusUsed = true;
+    }
+    if (m === 'backstep' && drumResearchReady && ammo <= 2) {
+      gain += 1;
+      drumResearchReady = false;
     }
     if (m === 'slip') {
       const eBeat = enemyPlan?.[i];
@@ -295,6 +304,10 @@ export function projectAmmoTimeline(
       // Infight Combo (Jab -> Hook) refunds +1 ammo so 4-ammo 3-hit combos (Jab->Hook->Upper) work!
       if (m === 'hook' && i > 0 && plan[i - 1] === 'jab') {
         gain += 1;
+        if (flashResearchReady) {
+          gain += 1;
+          flashResearchReady = false;
+        }
       }
       // 3-HIT COMBO FINISHER refunds +1 ammo!
       if (attackStreak >= 3) {
@@ -318,9 +331,10 @@ export function canAffordMoveAt(
   enemyPlan?: PlannedBeat[],
   gymLevels?: GymLevels,
   overdriveActive = false,
+  research: readonly PerkResearchId[] = [],
 ): boolean {
   if (overdriveActive) return true;
-  const timeline = projectAmmoTimeline(startAmmo, maxAmmo, currentPlan, enemyPlan, gymLevels, overdriveActive);
+  const timeline = projectAmmoTimeline(startAmmo, maxAmmo, currentPlan, enemyPlan, gymLevels, overdriveActive, research);
   const avail = timeline.length > 0 ? timeline[timeline.length - 1] : startAmmo;
   return avail >= MOVES[nextMove].ammoCost;
 }
@@ -520,6 +534,7 @@ export function resolveExchange(
   mutators: MutatorId[] = [],
   towerFloor: number | null = null,
   transcendentLevels?: TranscendentGymLevels,
+  research: readonly PerkResearchId[] = [],
 ): ExchangeResult {
   const effectiveGym = gymLevels ?? createZeroGymLevels();
   const tl = transcendentLevels ?? createZeroTranscendentLevels();
@@ -530,6 +545,11 @@ export function resolveExchange(
   const giantSlayerCap = isLateAscensionRegularFloor(towerFloor) ? LATE_ASCENSION_GIANT_SLAYER_CAP : Infinity;
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
+  const usePerkResearch = (id: PerkResearchId): boolean => {
+    if (!research.includes(id) || !playerPerks.includes(id) || player.usedPerkResearch?.[id]) return false;
+    (player.usedPerkResearch ??= {})[id] = true;
+    return true;
+  };
   if (originDuel) enemy.ammo = enemy.maxAmmo;
   enemy.abyssInsight = false;
   player.stepGuardActive = false;
@@ -929,6 +949,7 @@ export function resolveExchange(
         continue;
       }
 
+      const lowAmmoBeforeMove = actor.ammo <= 2;
       actor.ammo = Math.min(actor.maxAmmo, actor.ammo - effectiveAmmoCost + stats.ammoGain);
       let frostTag: string | undefined;
       if (isPlayer && activeRealm === 'frost' && (move === 'slip' || move === 'backstep')) {
@@ -1796,6 +1817,10 @@ export function resolveExchange(
             : isFeintStep
               ? ['페인트!', `+${stats.ammoGain}탄`]
               : [extraBackstepAmmo ? '+2탄(훈련)' : `+${stats.ammoGain}탄`];
+        if (isPlayer && move === 'backstep' && lowAmmoBeforeMove && actor.ammo < actor.maxAmmo && usePerkResearch('drum_mag')) {
+          actor.ammo += 1;
+          moveTags.push('드럼 탄창 연구 +1탄');
+        }
         if (frostTag) moveTags.push(frostTag);
         if (grantedStepGuard) moveTags.push('스텝 가드(-1)');
         if (cooledSolar) moveTags.push('❄️ 태양열 냉각 (+3 폭발탄!)');
@@ -3252,6 +3277,10 @@ export function resolveExchange(
           damage += 2;
           if (target.ammo > 0) target.ammo = Math.max(0, target.ammo - 1);
           bonusTags.push('플래시 +2·-1탄!');
+          if (actor.ammo < actor.maxAmmo && usePerkResearch('flash_breaker')) {
+            actor.ammo += 1;
+            bonusTags.push('플래시 브레이커 연구 +1탄');
+          }
         }
       }
 
@@ -3781,6 +3810,10 @@ export function resolveExchange(
         if (hitWall) {
           wallSlammed = true;
           damage += wallSlamBonus;
+          if (isPlayer && move === 'upper' && hadHookSetup && usePerkResearch('inferno_hammer')) {
+            damage += 1;
+            bonusTags.push('인페르노 해머 연구 +1 피해');
+          }
           bonusTags.push(isAresArena ? `🔥 화염 벽꿍 +${wallSlamBonus}!` : `벽꿍 +${wallSlamBonus}!`);
         }
         // Ares Lava Ring-Out: knocking Ares onto a lava tile deals +4 lava burn & melts his shield!
@@ -3883,8 +3916,10 @@ export function resolveExchange(
         damage >= 3 &&
         (wallSlammed || rng() < 0.25)
       ) {
-        actor.hp = Math.min(actor.maxHp, actor.hp + 1);
-        bonusTags.push('🩸 흡혈 +1 HP');
+        const studied = actor.hp < actor.maxHp && usePerkResearch('vamp_rounds');
+        const heal = studied ? Math.min(2, actor.maxHp - actor.hp) : 1;
+        actor.hp = Math.min(actor.maxHp, actor.hp + heal);
+        bonusTags.push(studied ? '🩸 흡혈 탄환 연구 +' + heal + ' HP' : '🩸 흡혈 +1 HP');
       }
 
       // Signature Execution Check (Ali <20% HP, Tyson wall-slam <25% HP, Reaper Doom 0 Death Toll!)

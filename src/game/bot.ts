@@ -26,7 +26,7 @@ import {
   MAX_PERK_SLOTS,
   pickRandomPerks,
 } from './perks';
-import { getTowerFloorConfig } from './tower';
+import { getRealmForFloor, getTowerFloorConfig } from './tower';
 import type {
   BeatEvent,
   FighterState,
@@ -34,6 +34,7 @@ import type {
   LeagueId,
   MoveId,
   PerkId,
+  PerkResearchId,
   PlannedBeat,
   RelicId,
   TranscendentGymLevels,
@@ -115,6 +116,7 @@ export function choosePlayerBotPlan(
   perks: PerkId[],
   lastExchange: readonly BeatEvent[],
   rng: () => number,
+  research: readonly PerkResearchId[] = [],
 ): MoveId[] {
   const plan: MoveId[] = [];
   let playerPos = player.pos;
@@ -123,6 +125,7 @@ export function choosePlayerBotPlan(
   let shielded = enemy.shield > 0;
   let counterReady = player.counterReady;
   const overdrive = Boolean(player.overdriveActive && (player.overdrive ?? 0) >= 100);
+  const isArk = getRealmForFloor(enemy.abyssFloor)?.id === 'ark';
   const lowHp = player.hp / player.maxHp < 0.35;
   const stalled = lastExchange.length > 0 && !lastExchange.some(event =>
     event.actor === 'player' && event.type === 'attack_hit' && event.damage > 0);
@@ -137,7 +140,7 @@ export function choosePlayerBotPlan(
     const threatened = visible?.kind === 'attack' &&
       closeOnTell >= visible.minRange && closeOnTell <= visible.maxRange;
     const guessedThreat = !visible && recentPressure && distance <= 3;
-    const projectedAmmo = projectAmmoTimeline(player.ammo, player.maxAmmo, plan, enemyPlan, gym, overdrive)
+    const projectedAmmo = projectAmmoTimeline(player.ammo, player.maxAmmo, plan, enemyPlan, gym, overdrive, research)
       .at(-1) ?? player.ammo;
     const reversed = enemy.tempoReversedBeat === beatIndex;
     let bestMove: MoveId = 'step_in';
@@ -146,7 +149,7 @@ export function choosePlayerBotPlan(
     for (const move of PLAYER_BOT_MOVES) {
       const stats = getEffectiveMoveStats(move, perks, true, undefined, Boolean(enemy.rangeInverted));
       if (move === enemy.hackedMove || move === enemy.abyssLockedMove ||
-          (!overdrive && stats.ammoCost > projectedAmmo)) continue;
+          (isArk && plan.includes(move)) || (!overdrive && stats.ammoCost > projectedAmmo)) continue;
 
       let score = (PLAYER_STYLE_WEIGHTS[style][move] ?? 0) + rng() * 2.2;
       const followsSameMove = plan.at(-1) === move || (beatIndex === 0 && player.lastMove === move);

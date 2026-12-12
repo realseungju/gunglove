@@ -1,4 +1,8 @@
-import { hasPerk } from './perks';
+import { getDraftableBasePerks, hasPerk } from './perks';
+import {
+  DRAFT_RESERVATION_COST, FUSION_RESEARCH_IDS, isPerkResearchId,
+  PERK_RESEARCH, REGULAR_RESEARCH_IDS, RESEARCH_START_FLOOR,
+} from './perkResearch';
 import { ORIGIN_DUEL_FLOOR, ORIGIN_UNASSISTED_PT } from './originDuel';
 import { getRelicForLeague, RELICS } from './relics';
 import type {
@@ -11,8 +15,10 @@ import type {
   MoveId,
   MutatorId,
   PerkId,
+  PerkResearchId,
   PlannedBeat,
   RelicId,
+  ResearchRunSetup,
   TranscendentGymLevels,
   TranscendentGymSkillId,
 } from './types';
@@ -325,6 +331,7 @@ export function createDefaultGymMeta(): GymMetaState {
     bossEncounters: {},
     highestTowerFloor: 31,
     clearedTowerBossFloors: [],
+    perkResearch: [],
   };
 }
 
@@ -334,6 +341,7 @@ export function recordTowerProgress(
   meta: GymMetaState,
   clearedFloor: number,
   unlockedRelic?: RelicId | null,
+  researchRun = false,
 ): { nextMeta: GymMetaState; earnedPt: number } {
   const prevBest = meta.highestTowerFloor ?? 31;
   const nextBest = Math.max(prevBest, Math.min(200, clearedFloor + 1));
@@ -342,7 +350,7 @@ export function recordTowerProgress(
   const isFirstAbyssBossClear = clearedFloor >= 110 && isBossFloor && !prevClearedBosses.includes(clearedFloor);
   const earnedPt = isBossFloor
     ? clearedFloor >= 110
-      ? isFirstAbyssBossClear
+      ? isFirstAbyssBossClear && !researchRun
         ? 5
         : 3
       : clearedFloor >= 90
@@ -733,20 +741,42 @@ export function loadGymMeta(): GymMetaState {
         ? parsed.clearedTowerBossFloors.filter((n): n is number => typeof n === 'number' && n >= 100)
         : [],
       originUnassistedClear: parsed.originUnassistedClear === true,
+      perkResearch: Array.isArray(parsed.perkResearch)
+        ? [...new Set(parsed.perkResearch.filter(isPerkResearchId))]
+        : [],
     };
   } catch {
     return createDefaultGymMeta();
   }
 }
 
-export function saveGymMeta(meta: GymMetaState): void {
+type GymSave = Partial<GymMetaState> & { activeRun?: SavedRunSnapshot | null };
+
+function readGymSave(storage: Storage): GymSave {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(GYM_STORAGE_KEY, JSON.stringify(meta));
-    }
+    return JSON.parse(storage.getItem(GYM_STORAGE_KEY) ?? 'null') ?? {};
   } catch {
-    // Ignore storage quota/privacy mode errors
+    return {};
   }
+}
+
+function writeGymSave(patch: GymSave): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    const storage = window.localStorage;
+    storage.setItem(GYM_STORAGE_KEY, JSON.stringify({ ...readGymSave(storage), ...patch }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveGymMeta(meta: GymMetaState): boolean {
+  return writeGymSave(meta);
+}
+
+export function saveGymMetaWithActiveRun(meta: GymMetaState, activeRun: SavedRunSnapshot | null): boolean {
+  return writeGymSave({ ...meta, activeRun });
 }
 
 export function clearGymMeta(): GymMetaState {
@@ -763,6 +793,30 @@ export function clearGymMeta(): GymMetaState {
 
 export function isTrueEndingUnlocked(meta: GymMetaState): boolean {
   return meta.clearedTowerBossFloors?.includes(200) ?? false;
+}
+
+export function canPurchasePerkResearch(meta: GymMetaState, id: PerkResearchId): boolean {
+  return isTrueEndingUnlocked(meta)
+    && !meta.perkResearch?.includes(id)
+    && meta.points >= PERK_RESEARCH[id].cost;
+}
+
+export function purchasePerkResearch(meta: GymMetaState, id: PerkResearchId): GymMetaState {
+  if (!canPurchasePerkResearch(meta, id)) return meta;
+  return {
+    ...meta,
+    points: meta.points - PERK_RESEARCH[id].cost,
+    perkResearch: [...(meta.perkResearch ?? []), id],
+  };
+}
+
+export function prepareResearchRun(meta: GymMetaState, setup: ResearchRunSetup): GymMetaState | null {
+  if (!isTrueEndingUnlocked(meta) || meta.pureMode) return null;
+  if (setup.regular && (!REGULAR_RESEARCH_IDS.includes(setup.regular) || !meta.perkResearch?.includes(setup.regular))) return null;
+  if (setup.fusion && (!FUSION_RESEARCH_IDS.includes(setup.fusion) || !meta.perkResearch?.includes(setup.fusion))) return null;
+  if (!setup.reservedPerk) return meta;
+  if (meta.points < DRAFT_RESERVATION_COST || !getDraftableBasePerks([]).includes(setup.reservedPerk)) return null;
+  return { ...meta, points: meta.points - DRAFT_RESERVATION_COST };
 }
 
 export function getCheckpointStarterPerkCount(floor: number): number {
@@ -812,6 +866,7 @@ export interface SavedRunSnapshot {
   runAbsorbedRelics: RelicId[];
   reviveUsedThisRun: boolean;
   originDuel?: 'active' | 'revived' | 'offer';
+  researchRun?: ResearchRunSetup;
   pendingReward?: {
     perkChoices: PerkId[];
     cornerChoice: CornermanChoice;
@@ -829,27 +884,24 @@ export interface SavedRunSnapshot {
   };
 }
 
-export function saveActiveRun(snap: SavedRunSnapshot): void {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(RUN_STORAGE_KEY, JSON.stringify(snap));
-    }
-  } catch {
-    // Ignore storage errors
-  }
+export function saveActiveRun(snap: SavedRunSnapshot): boolean {
+  return writeGymSave({ activeRun: snap });
 }
 
 export function loadActiveRun(): SavedRunSnapshot | null {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
-    const raw = window.localStorage.getItem(RUN_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SavedRunSnapshot>;
-    if (parsed.version !== 1 || !parsed.player || !parsed.enemy || !Array.isArray(parsed.enemyPlan)) {
+    const storage = window.localStorage;
+    const saved = readGymSave(storage);
+    const parsed = saved.activeRun === undefined
+      ? JSON.parse(storage.getItem(RUN_STORAGE_KEY) ?? 'null') as Partial<SavedRunSnapshot> | null
+      : saved.activeRun;
+    if (!parsed || parsed.version !== 1 || !parsed.player || !parsed.enemy || !Array.isArray(parsed.enemyPlan)) {
       return null;
     }
     const originOffer = parsed.towerFloor === ORIGIN_DUEL_FLOOR && parsed.originDuel === 'offer';
     if ((parsed.player.hp <= 0 && !originOffer) || (parsed.enemy.hp <= 0 && !parsed.pendingReward)) return null;
+    if (parsed.researchRun && (parsed.towerFloor ?? 0) < RESEARCH_START_FLOOR) return null;
     return parsed as SavedRunSnapshot;
   } catch {
     return null;
@@ -857,11 +909,10 @@ export function loadActiveRun(): SavedRunSnapshot | null {
 }
 
 export function clearActiveRun(): void {
+  if (!writeGymSave({ activeRun: null })) return;
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.removeItem(RUN_STORAGE_KEY);
-    }
+    window.localStorage.removeItem(RUN_STORAGE_KEY);
   } catch {
-    // Ignore storage errors
+    // The null snapshot already masks the legacy key.
   }
 }

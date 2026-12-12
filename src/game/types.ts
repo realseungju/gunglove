@@ -340,6 +340,14 @@ export type TranscendentGymSkillId =
 
 export type TranscendentGymLevels = Record<TranscendentGymSkillId, number>; // 0..5 (relic_resonance 0..1)
 
+export type PerkResearchId = 'drum_mag' | 'vamp_rounds' | 'flash_breaker' | 'inferno_hammer';
+
+export interface ResearchRunSetup {
+  regular?: 'drum_mag' | 'vamp_rounds';
+  fusion?: 'flash_breaker' | 'inferno_hammer';
+  reservedPerk?: PerkId;
+}
+
 export interface GymMetaState {
   points: number;
   totalEarned: number;
@@ -353,6 +361,7 @@ export interface GymMetaState {
   highestTowerFloor?: number; // Highest reached Ascension/Abyss Tower floor (31..200)
   clearedTowerBossFloors?: number[]; // Tracks first-clear bonus on 110F..200F gatekeepers
   originUnassistedClear?: boolean;
+  perkResearch?: PerkResearchId[];
 }
 
 export interface MoveDef {
@@ -411,6 +420,7 @@ export interface FighterState {
   counterReady: boolean;
   originSlipCounterReady?: boolean;
   originSlipCounteredLastTurn?: boolean;
+  usedPerkResearch?: Partial<Record<PerkResearchId, true>>;
   guarding: boolean;
   guardReflect: boolean; // Spartan phalanx shield reflect
   shield: number; // Persistent shield stacks (0..3) that survive across beats & turns until shattered by Hook

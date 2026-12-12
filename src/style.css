@@ -1505,6 +1505,33 @@ body {
   gap: 5px;
 }
 
+.research-run-form {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.research-run-form h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.research-run-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.research-run-form select {
+  width: 100%;
+  min-height: 34px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  color: inherit;
+  font: inherit;
+  padding: 4px 7px;
+}
+
 .gym-row {
   display: flex;
   align-items: center;

@@ -8,8 +8,9 @@ import {
   resolveActiveRelics,
   type CornermanChoice,
 } from './meta';
+import { getAvailablePerkResearch } from './perkResearch';
 import { getTowerBossRelic, getTowerFloorConfig } from './tower';
-import type { BeatEvent, GymLevels, PerkId, RelicId, TranscendentGymLevels } from './types';
+import type { BeatEvent, GymLevels, PerkId, PerkResearchId, RelicId, ResearchRunSetup, TranscendentGymLevels } from './types';
 
 export type TowerRecoveryPolicy =
   | 'legacy'
@@ -28,14 +29,17 @@ export interface TowerRunOptions {
   gym: GymLevels;
   transcendence: TranscendentGymLevels;
   playerStyle?: PlayerBotStyle;
+  researchRun?: ResearchRunSetup;
 }
 
 interface TowerArrival {
   hp: number;
   maxHp: number;
   cleared: boolean;
+  unassisted: boolean;
   turns: number;
   hpLost: number;
+  researchUsed: PerkResearchId[];
 }
 
 /** Models an established five-perk build that declines every new perk and rests at altars. */
@@ -57,7 +61,7 @@ export function simulateTowerRun(
     const config = getTowerFloorConfig(floor);
     let enemy = createEnemy(config.archetype);
     applyRoundStartEffects(player, enemy, config.mutators, relics, transcendence);
-    const arrival: TowerArrival = { hp: player.hp, maxHp: player.maxHp, cleared: false, turns: 0, hpLost: 0 };
+    const arrival: TowerArrival = { hp: player.hp, maxHp: player.maxHp, cleared: false, unassisted: false, turns: 0, hpLost: 0, researchUsed: [] };
     arrivals.set(floor, arrival);
 
     const scout = createEnemyScoutState(4);
@@ -72,13 +76,14 @@ export function simulateTowerRun(
       if (turn === 1 && floor !== options.startFloor && cornerChoice === 'scout' && revealOpeningMove(enemyPlan)) {
         opponentAnalyses++;
       }
+      const readyResearch = getAvailablePerkResearch(options.researchRun, perks, player.usedPerkResearch);
       const plan = options.playerStyle
-        ? choosePlayerBotPlan(options.playerStyle, player, enemy, enemyPlan, gym, perks, lastExchange, makeRng(turnSeed + 297_173))
+        ? choosePlayerBotPlan(options.playerStyle, player, enemy, enemyPlan, gym, perks, lastExchange, makeRng(turnSeed + 297_173), readyResearch)
         : chooseTowerRunPlan(player, enemy, enemyPlan, gym);
       const result = resolveExchange(
         player, enemy, plan, enemyPlan.map((beat) => beat.move), perks,
         enemyPlan.map((beat) => Boolean(beat.isFeint)), makeRng(turnSeed + 973_781),
-        gym, relics, config.mutators, floor, transcendence,
+        gym, relics, config.mutators, floor, transcendence, readyResearch,
       );
 
       recordPlayerTurnForScout(scout, plan);
@@ -97,10 +102,13 @@ export function simulateTowerRun(
       lastExchange = result.events;
       if (result.winner) {
         arrival.cleared = result.winner === 'player';
+        arrival.unassisted = arrival.cleared && !result.player.relicChronosUsed;
         break;
       }
     }
     arrival.hpLost = Math.max(0, arrival.hp - player.hp);
+    arrival.researchUsed = getAvailablePerkResearch(options.researchRun, perks)
+      .filter((id) => player.usedPerkResearch?.[id]);
     if (!arrival.cleared || floor === options.endFloor) break;
 
     const bossRelic = getTowerBossRelic(floor);
