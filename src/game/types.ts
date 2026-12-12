@@ -348,6 +348,15 @@ export interface ResearchRunSetup {
   reservedPerk?: PerkId;
 }
 
+export interface ResearchBossCheckpoint {
+  floor: 190 | 200;
+  player: FighterState;
+  enemy: FighterState;
+  perks: PerkId[];
+  relics: RelicId[];
+  scoutOpening: boolean;
+}
+
 export interface GymMetaState {
   points: number;
   totalEarned: number;

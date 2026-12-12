@@ -2,6 +2,7 @@ import { getAbyssEncounter } from './abyssEncounters';
 import { getAbyssGatekeeper } from './abyssGatekeepers';
 import { createAbyssSpecialists, getAbyssSpecialistHp } from './abyssSpecialists';
 import { ORIGIN_DUEL_NAME, ORIGIN_DUEL_PATTERNS } from './originDuel';
+import { RESEARCH_START_FLOOR } from './perkResearch';
 import {
   BOXING_LEGENDS_ENEMIES,
   CYBER_ENEMIES,
@@ -890,7 +891,11 @@ export interface TowerFloorConfig {
 /**
  * Generates a deterministic floor configuration. Resume an in-progress realm battle with its saved opponent.
  */
-export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteId): TowerFloorConfig {
+export function getTowerFloorConfig(
+  floor: number,
+  savedEnemyId?: FighterSpriteId,
+  researchRun = false,
+): TowerFloorConfig {
   const f = Math.max(31, Math.min(MAX_PLAYABLE_TOWER_FLOOR, Math.floor(floor)));
   const isSuperBoss = f in TOWER_BOSSES;
   const isAltarAfter = f % 10 === 5;
@@ -920,6 +925,8 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
     const abyssFloor = slot === normalSlot ? f : realm.floorStart + slot;
     const scaledHp = f >= 191 ? Math.round(196 + (f - 191) * 1.05)
       : f >= 151 ? Math.round(170 + (f - 151) * 0.86) : Math.round(92 + (f - 101) * 1.6);
+    const specialistHp = getAbyssSpecialistHp(scaledHp, base.id);
+    const maxHp = researchRun && f >= RESEARCH_START_FLOOR ? Math.round(specialistHp * 0.85) : specialistHp;
     const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
     const m2 = ALL_MUTATOR_IDS[(f * 11 + 4) % ALL_MUTATOR_IDS.length];
     const mutators: MutatorId[] = realm.id === 'void' ? [m1 === 'mut_wind' ? 'mut_ammo' : m1]
@@ -931,7 +938,7 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
         abyssFloor,
         name: getAbyssEncounter(abyssFloor)?.name ?? base.name,
         title: `${f}F · ${realm.icon} ${realm.name}`,
-        maxHp: getAbyssSpecialistHp(scaledHp, base.id),
+        maxHp,
       },
       mutators,
       realm,

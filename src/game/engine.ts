@@ -238,6 +238,22 @@ export function applyRoundStartEffects(
   }
 }
 
+export function resetAfterKnockout(player: FighterState, enemy: FighterState): void {
+  player.hp = Math.ceil(player.maxHp / 2);
+  player.ammo = player.maxAmmo;
+  player.pos = 1;
+  enemy.pos = Math.max(4, enemy.pos);
+}
+
+export function acceptOriginMercy(player: FighterState, enemy: FighterState): void {
+  player.originSlipCounterReady = false;
+  player.originSlipCounteredLastTurn = false;
+  player.exposed = false;
+  player.counterReady = false;
+  enemy.counterReady = false;
+  resetAfterKnockout(player, enemy);
+}
+
 export function cloneFighter(f: FighterState): FighterState {
   return {
     ...f,

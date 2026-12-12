@@ -1,6 +1,6 @@
 import { choosePlayerBotPlan, chooseTowerRunPlan, makeRng, type PlayerBotStyle } from './bot';
 import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout, revealOpeningMove } from './enemies';
-import { applyRoundStartEffects, createEnemy, createPlayer, resolveExchange } from './engine';
+import { acceptOriginMercy, applyRoundStartEffects, cloneFighter, createEnemy, createPlayer, resolveExchange } from './engine';
 import {
   calcScaledHeal,
   getCornermanRecovery,
@@ -8,7 +8,8 @@ import {
   resolveActiveRelics,
   type CornermanChoice,
 } from './meta';
-import { getAvailablePerkResearch } from './perkResearch';
+import { ORIGIN_DUEL_FLOOR } from './originDuel';
+import { getAvailablePerkResearch, getResearchBossRetryHp, isResearchBossFloor } from './perkResearch';
 import { getTowerBossRelic, getTowerFloorConfig } from './tower';
 import type { BeatEvent, GymLevels, PerkId, PerkResearchId, RelicId, ResearchRunSetup, TranscendentGymLevels } from './types';
 
@@ -30,6 +31,7 @@ export interface TowerRunOptions {
   transcendence: TranscendentGymLevels;
   playerStyle?: PlayerBotStyle;
   researchRun?: ResearchRunSetup;
+  researchBalance?: 'existing' | 'relief' | 'checkpoint';
 }
 
 interface TowerArrival {
@@ -38,6 +40,7 @@ interface TowerArrival {
   cleared: boolean;
   unassisted: boolean;
   turns: number;
+  attempts: number;
   hpLost: number;
   researchUsed: PerkResearchId[];
 }
@@ -58,52 +61,74 @@ export function simulateTowerRun(
   let opponentAnalyses = 0;
 
   for (let floor = options.startFloor; floor <= options.endFloor; floor++) {
-    const config = getTowerFloorConfig(floor);
+    const balance = options.researchBalance;
+    const config = getTowerFloorConfig(floor, undefined, balance === 'relief' || balance === 'checkpoint');
     let enemy = createEnemy(config.archetype);
     applyRoundStartEffects(player, enemy, config.mutators, relics, transcendence);
-    const arrival: TowerArrival = { hp: player.hp, maxHp: player.maxHp, cleared: false, unassisted: false, turns: 0, hpLost: 0, researchUsed: [] };
+    const arrival: TowerArrival = {
+      hp: player.hp, maxHp: player.maxHp, cleared: false, unassisted: false,
+      turns: 0, attempts: 0, hpLost: 0, researchUsed: [],
+    };
     arrivals.set(floor, arrival);
 
-    const scout = createEnemyScoutState(4);
-    let lastExchange: BeatEvent[] = [];
-    for (let turn = 1; turn <= 35; turn++) {
-      // Keep future floor/turn streams paired even when strategies change this turn's random draws.
-      const turnSeed = seed + floor * 83_011 + turn * 1_009;
-      if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
-      const enemyPlan = planEnemyBeats(
-        config.archetype, enemy, player, turn, makeRng(turnSeed), scout, config.mutators,
-      );
-      if (turn === 1 && floor !== options.startFloor && cornerChoice === 'scout' && revealOpeningMove(enemyPlan)) {
-        opponentAnalyses++;
+    // A finite sample of the unlimited in-game checkpoint. Every variant gets the same Origin mercy.
+    const attemptLimit = balance === 'checkpoint' && isResearchBossFloor(floor) ? 5 : 1;
+    const checkpointPlayer = player;
+    const checkpointEnemy = enemy;
+    for (let attempt = 0; attempt < attemptLimit && !arrival.cleared; attempt++) {
+      arrival.attempts++;
+      if (attempt > 0) {
+        player = cloneFighter(checkpointPlayer);
+        player.hp = getResearchBossRetryHp(player);
+        enemy = cloneFighter(checkpointEnemy);
       }
-      const readyResearch = getAvailablePerkResearch(options.researchRun, perks, player.usedPerkResearch);
-      const plan = options.playerStyle
-        ? choosePlayerBotPlan(options.playerStyle, player, enemy, enemyPlan, gym, perks, lastExchange, makeRng(turnSeed + 297_173), readyResearch)
-        : chooseTowerRunPlan(player, enemy, enemyPlan, gym);
-      const result = resolveExchange(
-        player, enemy, plan, enemyPlan.map((beat) => beat.move), perks,
-        enemyPlan.map((beat) => Boolean(beat.isFeint)), makeRng(turnSeed + 973_781),
-        gym, relics, config.mutators, floor, transcendence, readyResearch,
-      );
+      const scout = createEnemyScoutState(4 + attempt);
+      let lastExchange: BeatEvent[] = [];
+      let mercyUsed = false;
+      for (let turn = 1; turn <= 35; turn++) {
+        // Keep streams paired by floor, attempt and turn, even if prior fights consume different draws.
+        const turnSeed = seed + floor * 83_011 + turn * 1_009 + attempt * 1_931_281;
+        if ((player.overdrive ?? 0) >= 100) player.overdriveActive = true;
+        const enemyPlan = planEnemyBeats(
+          config.archetype, enemy, player, turn, makeRng(turnSeed), scout, config.mutators,
+        );
+        if (turn === 1 && floor !== options.startFloor && cornerChoice === 'scout' && revealOpeningMove(enemyPlan)) {
+          opponentAnalyses++;
+        }
+        const readyResearch = getAvailablePerkResearch(options.researchRun, perks, player.usedPerkResearch);
+        const plan = options.playerStyle
+          ? choosePlayerBotPlan(options.playerStyle, player, enemy, enemyPlan, gym, perks, lastExchange, makeRng(turnSeed + 297_173), readyResearch)
+          : chooseTowerRunPlan(player, enemy, enemyPlan, gym);
+        const result = resolveExchange(
+          player, enemy, plan, enemyPlan.map((beat) => beat.move), perks,
+          enemyPlan.map((beat) => Boolean(beat.isFeint)), makeRng(turnSeed + 973_781),
+          gym, relics, config.mutators, floor, transcendence, readyResearch,
+        );
 
-      recordPlayerTurnForScout(scout, plan);
-      let bonusReveals = 0;
-      for (const event of result.events) {
-        if (event.actor === 'enemy') scout.seenMoves.add(event.move);
-        if (
-          (event.actor === 'enemy' && (event.type === 'attack_dodged' || event.type === 'attack_whiff')) ||
-          (event.actor === 'player' && event.type === 'guard_break')
-        ) bonusReveals++;
-      }
-      scout.bonusReveals = Math.min(2, bonusReveals);
-      player = result.player;
-      arrival.turns = turn;
-      enemy = result.enemy;
-      lastExchange = result.events;
-      if (result.winner) {
-        arrival.cleared = result.winner === 'player';
-        arrival.unassisted = arrival.cleared && !result.player.relicChronosUsed;
-        break;
+        recordPlayerTurnForScout(scout, plan);
+        let bonusReveals = 0;
+        for (const event of result.events) {
+          if (event.actor === 'enemy') scout.seenMoves.add(event.move);
+          if (
+            (event.actor === 'enemy' && (event.type === 'attack_dodged' || event.type === 'attack_whiff')) ||
+            (event.actor === 'player' && event.type === 'guard_break')
+          ) bonusReveals++;
+        }
+        scout.bonusReveals = Math.min(2, bonusReveals);
+        player = result.player;
+        enemy = result.enemy;
+        lastExchange = result.events;
+        arrival.turns++;
+        if (balance && floor === ORIGIN_DUEL_FLOOR && result.winner === 'enemy' && !mercyUsed) {
+          acceptOriginMercy(player, enemy);
+          mercyUsed = true;
+          continue;
+        }
+        if (result.winner) {
+          arrival.cleared = result.winner === 'player';
+          arrival.unassisted = arrival.cleared && !mercyUsed && !player.relicChronosUsed;
+          break;
+        }
       }
     }
     arrival.hpLost = Math.max(0, arrival.hp - player.hp);

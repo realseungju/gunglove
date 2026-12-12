@@ -16,6 +16,7 @@ import {
 } from './game/enemies';
 import {
   applyRoundStartEffects,
+  acceptOriginMercy,
   boltTrialLabel,
   canAffordMoveAt,
   cloneFighter,
@@ -24,6 +25,7 @@ import {
   detectPlannedCombos,
   kageWeaknessLabel,
   projectAmmoTimeline,
+  resetAfterKnockout,
   resolveExchange,
 } from './game/engine';
 import {
@@ -104,7 +106,8 @@ import {
 } from './game/perks';
 import {
   DRAFT_RESERVATION_COST, FUSION_RESEARCH_IDS, getAvailablePerkResearch,
-  isPerkResearchId, PERK_RESEARCH, PERK_RESEARCH_IDS, REGULAR_RESEARCH_IDS, RESEARCH_START_FLOOR,
+  getResearchBossRetryHp, isPerkResearchId, isResearchBossFloor, PERK_RESEARCH, PERK_RESEARCH_IDS,
+  REGULAR_RESEARCH_IDS, RESEARCH_START_FLOOR,
 } from './game/perkResearch';
 import { getRelicForLeague, RELIC_ORDER, RELICS } from './game/relics';
 import {
@@ -134,6 +137,7 @@ import type {
   PerkId,
   PlannedBeat,
   RelicId,
+  ResearchBossCheckpoint,
   ResearchRunSetup,
   Side,
   TranscendentGymSkillId,
@@ -180,6 +184,7 @@ interface GameSession {
   gymPopupRelic: RelicId | null;
   gymTab: 'basic' | 'transcendent' | 'research';
   researchRun?: ResearchRunSetup;
+  researchBossCheckpoint?: ResearchBossCheckpoint;
   starterDraftRemaining: number;
   helpTab: 'basic' | 'combo' | 'tower';
   confirmWipeSave: boolean;
@@ -400,7 +405,10 @@ class GungloveApp {
 
   private persistCurrentRun(s = this.state, meta?: GymMetaState): boolean {
     const originOffer = s.towerFloor === ORIGIN_DUEL_FLOOR && s.mode === 'origin_offer';
-    if (!originOffer && (s.player.hp <= 0 || (s.mode !== 'perk' && (s.mode !== 'playing' || s.enemy.hp <= 0)))) return false;
+    const retryPending = (s.mode === 'ko' || s.mode === 'ko_replay')
+      && s.player.hp <= 0 && s.researchBossCheckpoint?.floor === s.towerFloor;
+    if (!originOffer && !retryPending
+      && (s.player.hp <= 0 || (s.mode !== 'perk' && (s.mode !== 'playing' || s.enemy.hp <= 0)))) return false;
     const snapshot: SavedRunSnapshot = {
       version: 1,
       leagueId: s.leagueId,
@@ -421,6 +429,7 @@ class GungloveApp {
       runAbsorbedRelics: [...s.runAbsorbedRelics],
       reviveUsedThisRun: s.reviveUsedThisRun,
       researchRun: s.researchRun,
+      researchBossCheckpoint: s.researchBossCheckpoint,
       originDuel: s.towerFloor === ORIGIN_DUEL_FLOOR
         ? originOffer ? 'offer' : s.originSecondChanceUsed ? 'revived' : 'active'
         : undefined,
@@ -439,7 +448,9 @@ class GungloveApp {
     if (!snap) return null;
     const reward = snap.pendingReward;
     try {
-      const towerCfg = snap.towerFloor !== null ? getTowerFloorConfig(snap.towerFloor, snap.enemy.spriteId) : null;
+      const towerCfg = snap.towerFloor !== null
+        ? getTowerFloorConfig(snap.towerFloor, snap.enemy.spriteId, Boolean(snap.researchRun))
+        : null;
       const arch = towerCfg
         ? towerCfg.archetype
         : LEAGUES[snap.leagueId]?.enemies[snap.roundIndex];
@@ -451,11 +462,24 @@ class GungloveApp {
         enemy.abyssFloor = arch.abyssFloor;
         enemy.name = arch.name;
       }
-      const relics = resolveActiveRelics(
+      const relics = snap.researchBossCheckpoint?.relics ?? resolveActiveRelics(
         this.meta.equippedRelic,
         snap.runAbsorbedRelics ?? [],
         getEffectiveMaxActiveRelics(this.meta),
       );
+      let checkpoint = snap.researchBossCheckpoint;
+      if (!checkpoint && snap.researchRun && isResearchBossFloor(snap.towerFloor) && !reward) {
+        // Older research saves can recover a clean boss start using the saved build.
+        const entry = createPlayer(snap.perks);
+        entry.maxHp = player.maxHp + (player.reaperMaxHpEroded ?? 0);
+        entry.hp = player.hp;
+        const boss = createEnemy(arch);
+        applyRoundStartEffects(entry, boss, snap.activeMutators, relics, getEffectiveTranscendentLevels(this.meta));
+        checkpoint = {
+          floor: snap.towerFloor, player: entry, enemy: boss, perks: [...snap.perks], relics: [...relics], scoutOpening: false,
+        };
+      }
+      const originOffer = snap.originDuel === 'offer' && snap.towerFloor === ORIGIN_DUEL_FLOOR;
       const scout: EnemyScoutState = {
         seenMoves: new Set(snap.enemySeenMoves ?? []),
         bonusReveals: snap.enemyBonusReveals ?? 0,
@@ -473,6 +497,7 @@ class GungloveApp {
         leagueId: snap.leagueId,
         towerFloor: snap.towerFloor,
         researchRun: snap.researchRun,
+        researchBossCheckpoint: checkpoint,
         towerArchetype: towerCfg ? towerCfg.archetype : null,
         activeMutators: snap.activeMutators ?? [],
         roundIndex: snap.roundIndex,
@@ -506,7 +531,7 @@ class GungloveApp {
         replayIndex: 0,
         replayStatusText: '',
         replayReturnTo: 'post_round',
-        mode: snap.originDuel === 'offer' && snap.towerFloor === ORIGIN_DUEL_FLOOR ? 'origin_offer' : reward ? 'perk' : 'playing',
+        mode: originOffer ? 'origin_offer' : reward ? 'perk' : player.hp <= 0 && checkpoint ? 'ko' : 'playing',
         activeBeatIndex: -1,
         playbackTimeline: [],
         activeTimelineIdx: -1,
@@ -1388,6 +1413,7 @@ class GungloveApp {
             ? `하이라이트 ${reel.length}장면 재생 중! (탭으로 장면 선택)`
             : 'K.O. 슬로모션 리플레이 재생 중!'
           : '다운 리플레이 재생 중!';
+      if (result.winner === 'enemy' && this.state.researchBossCheckpoint) this.persistCurrentRun();
       this.renderUI();
       void this.runHighlightReel(0, true);
       return;
@@ -1540,6 +1566,7 @@ class GungloveApp {
     if (winner === 'player') {
       if (this.state.towerFloor !== null) {
         const clearedFloor = this.state.towerFloor;
+        this.state.researchBossCheckpoint = undefined;
         const bossRelic = getTowerBossRelic(clearedFloor);
         const researchRun = Boolean(this.state.researchRun);
         const towerProg = recordTowerProgress(this.meta, clearedFloor, bossRelic, researchRun);
@@ -1643,8 +1670,9 @@ class GungloveApp {
         this.state.logLine = this.state.luckyJackpotText ?? '승리! 코너맨 정비 & 탄종 개조를 고르세요.';
       }
     } else {
-      clearActiveRun();
+      if (!this.state.researchBossCheckpoint) clearActiveRun();
       this.state.mode = 'ko';
+      if (this.state.researchBossCheckpoint) this.state.player.hp = 0;
       this.state.logLine = '다운! 다시 일어나거나 새 경기를 시작하세요.';
     }
     this.persistCurrentRun(this.state, this.state.researchRun ? this.meta : undefined);
@@ -1678,7 +1706,7 @@ class GungloveApp {
     if (this.state.towerFloor !== null) {
       this.state.towerFloor = Math.min(MAX_PLAYABLE_TOWER_FLOOR, this.state.towerFloor + 1);
       if (this.state.towerFloor === ORIGIN_DUEL_FLOOR) this.state.originSecondChanceUsed = false;
-      const cfg = getTowerFloorConfig(this.state.towerFloor);
+      const cfg = getTowerFloorConfig(this.state.towerFloor, undefined, Boolean(this.state.researchRun));
       arch = cfg.archetype;
       nextMutators = cfg.mutators;
       this.state.towerArchetype = arch;
@@ -1723,7 +1751,19 @@ class GungloveApp {
       this.state.enemyScout,
       nextMutators,
     );
-    const openingScouted = this.state.cornerChoice === 'scout' && revealOpeningMove(this.state.enemyPlan);
+    const scoutOpening = this.state.cornerChoice === 'scout';
+    const openingScouted = scoutOpening && revealOpeningMove(this.state.enemyPlan);
+    const floor = this.state.towerFloor;
+    if (this.state.researchRun && isResearchBossFloor(floor)) {
+      this.state.researchBossCheckpoint = {
+        floor,
+        player: cloneFighter(this.state.player),
+        enemy: cloneFighter(this.state.enemy),
+        perks: [...this.state.perks],
+        relics: [...this.state.relics],
+        scoutOpening,
+      };
+    }
     this.state.playerPlan = [];
     this.state.mode = 'playing';
     this.state.logLine = openingScouted ? '🔍 상대 분석 · 첫 턴 상대 행동 1개 공개!' : shortRoundTip(arch);
@@ -1830,6 +1870,7 @@ class GungloveApp {
     if (!ok) return;
     sfx.playClick();
     this.state.reviveUsedThisRun = true;
+    resetAfterKnockout(this.state.player, this.state.enemy);
     this.resumeAfterKnockout('기적의 재기! 탄창 풀장전 완료!');
   }
 
@@ -1837,19 +1878,58 @@ class GungloveApp {
     const s = this.state;
     if (s.mode !== 'origin_offer' || s.towerFloor !== ORIGIN_DUEL_FLOOR || s.originSecondChanceUsed) return;
     s.originSecondChanceUsed = true;
-    s.player.originSlipCounterReady = false;
-    s.player.originSlipCounteredLastTurn = false;
-    s.player.exposed = false;
-    s.player.counterReady = false;
-    s.enemy.counterReady = false;
+    acceptOriginMercy(s.player, s.enemy);
     sfx.playRoundBell();
     this.resumeAfterKnockout('마지막 기회 · HP 절반 회복, 탄창 재장전');
   }
 
   private declineOriginOffer(): void {
-    clearActiveRun();
     this.state.mode = 'ko';
     this.state.logLine = '200층 결투 종료';
+    if (this.state.researchBossCheckpoint) this.persistCurrentRun();
+    else clearActiveRun();
+    this.renderUI();
+  }
+
+  private retryResearchBoss(): void {
+    const s = this.state;
+    const checkpoint = s.researchBossCheckpoint;
+    if (s.mode !== 'ko' || !s.researchRun || !checkpoint || checkpoint.floor !== s.towerFloor) return;
+
+    const arch = this.getCurrentArchetype();
+    const player = cloneFighter(checkpoint.player);
+    player.hp = getResearchBossRetryHp(player);
+    const enemy = cloneFighter(checkpoint.enemy);
+    const meta = recordBossEncounter(this.meta, arch.id);
+    const enemyScout = createEnemyScoutState(meta.bossEncounters[arch.id] ?? 1);
+    const enemyPlan = planEnemyBeats(arch, enemy, player, 1, Math.random, enemyScout, s.activeMutators);
+    if (checkpoint.scoutOpening) revealOpeningMove(enemyPlan);
+    const next: GameSession = {
+      ...s,
+      player, enemy, enemyScout, enemyPlan,
+      perks: [...checkpoint.perks],
+      relics: [...checkpoint.relics],
+      turnNumber: 1,
+      playerPlan: [],
+      roundHighlights: [],
+      replayReel: [],
+      replayIndex: 0,
+      replayStatusText: '',
+      inspectedEnemyBeat: null,
+      inspectedPerk: null,
+      originSecondChanceUsed: false,
+      mode: 'playing',
+      logLine: checkpoint.floor + '층 재도전 · 시작 HP ' + player.hp,
+    };
+    if (!this.persistCurrentRun(next, meta)) {
+      this.showToast('재도전을 저장할 수 없습니다.');
+      return;
+    }
+    this.meta = meta;
+    this.state = next;
+    sfx.playRoundBell();
+    this.ringCanvas?.clearRoundFloor();
+    this.ringCanvas?.syncFighters(player, enemy, true);
     this.renderUI();
   }
 
@@ -1887,10 +1967,6 @@ class GungloveApp {
   }
 
   private resumeAfterKnockout(logLine: string): void {
-    this.state.player.hp = Math.ceil(this.state.player.maxHp / 2);
-    this.state.player.ammo = this.state.player.maxAmmo;
-    this.state.player.pos = 1;
-    this.state.enemy.pos = Math.max(4, this.state.enemy.pos);
     this.state.turnNumber += 1;
     const arch = this.getCurrentArchetype();
     this.state.enemyPlan = planEnemyBeats(
@@ -2003,7 +2079,7 @@ class GungloveApp {
     this.ringCanvas?.setReplayBadge(null);
 
     const floor = Math.max(31, Math.min(MAX_PLAYABLE_TOWER_FLOOR, startFloor));
-    const cfg = getTowerFloorConfig(floor);
+    const cfg = getTowerFloorConfig(floor, undefined, Boolean(researchRun));
     const tl = getEffectiveTranscendentLevels(launchMeta);
     const perks: PerkId[] = carryOverPerks ? [...this.state.perks] : [];
     const runAbsorbedRelics: RelicId[] = carryOverPerks ? [...this.state.runAbsorbedRelics] : [];
@@ -3110,7 +3186,7 @@ class GungloveApp {
           <div class="gym-list">${researchRows}</div>
           <form id="research-run-form" class="research-run-form">
             <h3>181~200층 연구 연전 · 시작 HP ${hp}</h3>
-            <p class="modal-sub">선택한 연구는 연전에서 해당 특전을 직접 획득하면 발동합니다. 「한 번의 링」은 일반 탑에서 도전할 수 있습니다.</p>
+            <p class="modal-sub">190·200층 도착 후에는 해당 보스 앞에서 재도전할 수 있습니다. 연구는 연전에서 해당 특전을 직접 획득하면 발동합니다.</p>
             <label>일반 특전 연구
               <select name="regular"><option value="">선택 안 함</option>${regularOptions}</select>
             </label>
@@ -3941,7 +4017,7 @@ class GungloveApp {
             <p class="origin-ending-line">${ORIGIN_DUEL_OFFER}</p>
             <p class="modal-sub">HP 절반과 탄창을 채우고 현재 결투를 이어갑니다. 이 기회는 1회입니다.</p>
             <button type="button" class="primary-btn" id="btn-origin-revive">다시 일어나기</button>
-            <button type="button" class="reward-btn" id="btn-origin-decline">결투 마치기</button>
+            <button type="button" class="reward-btn" id="btn-origin-decline">${s.researchBossCheckpoint ? '재도전 화면으로' : '결투 마치기'}</button>
           </div>
         </div>`;
       slot.querySelector('#btn-origin-revive')?.addEventListener('click', () => this.acceptOriginOffer());
@@ -3951,6 +4027,7 @@ class GungloveApp {
 
     if (s.mode === 'ko') {
       const curEnemy = this.getCurrentArchetype();
+      const checkpoint = s.researchBossCheckpoint;
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
@@ -3961,10 +4038,12 @@ class GungloveApp {
                 ? `<button class="reward-btn" id="btn-revive">광고 보고 HP 절반 부활 (1회)</button>`
                 : ''
             }
-            <button class="primary-btn" id="btn-restart">처음부터 다시 도전</button>
+            ${checkpoint ? `<button class="fight-btn" id="btn-research-boss-retry">${checkpoint.floor}층 보스 재도전 · HP ${getResearchBossRetryHp(checkpoint.player)}</button>` : ''}
+            <button class="${checkpoint ? 'reward-btn' : 'primary-btn'}" id="btn-restart">처음부터 다시 도전</button>
           </div>
         </div>
       `;
+      slot.querySelector('#btn-research-boss-retry')?.addEventListener('click', () => this.retryResearchBoss());
       slot.querySelector('#btn-revive')?.addEventListener('click', () => void this.handleRevive());
       slot.querySelector('#btn-restart')?.addEventListener('click', () => this.restartRun());
       return;

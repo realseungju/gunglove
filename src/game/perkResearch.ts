@@ -1,7 +1,16 @@
-import type { PerkId, PerkResearchId, ResearchRunSetup } from './types';
+import { ORIGIN_DUEL_FLOOR } from './originDuel';
+import type { FighterState, PerkId, PerkResearchId, ResearchRunSetup } from './types';
 
 export const RESEARCH_START_FLOOR = 181;
-export const DRAFT_RESERVATION_COST = 3;
+export const DRAFT_RESERVATION_COST = 1;
+
+export function isResearchBossFloor(floor: number | null | undefined): floor is 190 | 200 {
+  return floor === 190 || floor === ORIGIN_DUEL_FLOOR;
+}
+
+export function getResearchBossRetryHp(player: Pick<FighterState, 'hp' | 'maxHp'>): number {
+  return Math.min(player.maxHp, Math.max(player.hp, Math.ceil(player.maxHp * 0.75)));
+}
 
 export const PERK_RESEARCH: Record<PerkResearchId, { cost: number; desc: string }> = {
   drum_mag: { cost: 6, desc: '탄약 2발 이하에서 첫 백스텝 장전 시 탄약 +1' },

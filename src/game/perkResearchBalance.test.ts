@@ -51,7 +51,7 @@ for (const { startFloor, startHp, name } of scenarios) {
             commonNetHpLost: average(common.map((pair) => pair[variant].hpLost)),
             arrivalHp200: average(finish.map((floor) => floor.hp)),
             reached190: pairs.filter((pair) => pair[variant].has(190)).length,
-          cleared190: pairs.filter((pair) => pair[variant].get(190)?.cleared).length,
+            cleared190: pairs.filter((pair) => pair[variant].get(190)?.cleared).length,
             reached200: finish.length,
             wins200WithRelic: finish.filter((floor) => floor.cleared).length,
             unassisted200: finish.filter((floor) => floor.unassisted).length,

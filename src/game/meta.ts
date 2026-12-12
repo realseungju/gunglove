@@ -1,6 +1,6 @@
 import { getDraftableBasePerks, hasPerk } from './perks';
 import {
-  DRAFT_RESERVATION_COST, FUSION_RESEARCH_IDS, isPerkResearchId,
+  DRAFT_RESERVATION_COST, FUSION_RESEARCH_IDS, isPerkResearchId, isResearchBossFloor,
   PERK_RESEARCH, REGULAR_RESEARCH_IDS, RESEARCH_START_FLOOR,
 } from './perkResearch';
 import { ORIGIN_DUEL_FLOOR, ORIGIN_UNASSISTED_PT } from './originDuel';
@@ -18,6 +18,7 @@ import type {
   PerkResearchId,
   PlannedBeat,
   RelicId,
+  ResearchBossCheckpoint,
   ResearchRunSetup,
   TranscendentGymLevels,
   TranscendentGymSkillId,
@@ -867,6 +868,7 @@ export interface SavedRunSnapshot {
   reviveUsedThisRun: boolean;
   originDuel?: 'active' | 'revived' | 'offer';
   researchRun?: ResearchRunSetup;
+  researchBossCheckpoint?: ResearchBossCheckpoint;
   pendingReward?: {
     perkChoices: PerkId[];
     cornerChoice: CornermanChoice;
@@ -900,7 +902,11 @@ export function loadActiveRun(): SavedRunSnapshot | null {
       return null;
     }
     const originOffer = parsed.towerFloor === ORIGIN_DUEL_FLOOR && parsed.originDuel === 'offer';
-    if ((parsed.player.hp <= 0 && !originOffer) || (parsed.enemy.hp <= 0 && !parsed.pendingReward)) return null;
+    const canRetry = parsed.researchRun && isResearchBossFloor(parsed.towerFloor)
+      && parsed.researchBossCheckpoint?.floor === parsed.towerFloor;
+    const defeated = parsed.player.hp <= 0;
+    if ((defeated && !originOffer && !canRetry)
+      || (parsed.enemy.hp <= 0 && !parsed.pendingReward && !(defeated && canRetry))) return null;
     if (parsed.researchRun && (parsed.towerFloor ?? 0) < RESEARCH_START_FLOOR) return null;
     return parsed as SavedRunSnapshot;
   } catch {

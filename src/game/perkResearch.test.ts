@@ -7,8 +7,9 @@ import {
   type SavedRunSnapshot,
 } from './meta';
 import { RING_MAX } from './moves';
-import { getAvailablePerkResearch } from './perkResearch';
+import { getAvailablePerkResearch, getResearchBossRetryHp, isResearchBossFloor } from './perkResearch';
 import { pickRandomPerks } from './perks';
+import { getTowerFloorConfig } from './tower';
 import type { FighterState, MoveId, PerkId, PerkResearchId } from './types';
 
 const dummy = () => ({ ...createEnemy(LEAGUES.arena.enemies[0]), hp: 200, maxHp: 200, pos: RING_MAX });
@@ -35,8 +36,8 @@ it('buys permanent research only after 200F and accepts eligible funded reservat
   expect(prepareResearchRun(owned, { regular: 'vamp_rounds' })).toBeNull();
   expect(prepareResearchRun(owned, { reservedPerk: 'flash_breaker' })).toBeNull();
   expect(prepareResearchRun({ ...owned, pureMode: true }, {})).toBeNull();
-  expect(prepareResearchRun({ ...owned, points: 2 }, { reservedPerk: 'speed_demon' })).toBeNull();
-  expect(prepareResearchRun(owned, { regular: 'drum_mag', reservedPerk: 'speed_demon' })?.points).toBe(6);
+  expect(prepareResearchRun({ ...owned, points: 0 }, { reservedPerk: 'speed_demon' })).toBeNull();
+  expect(prepareResearchRun(owned, { regular: 'drum_mag', reservedPerk: 'speed_demon' })?.points).toBe(8);
 });
 
 it('pins one eligible offer in three slots and never pins an inherited ingredient', () => {
@@ -141,22 +142,50 @@ it('migrates legacy saves and reloads the paid draft and revival without duplica
   throwOnWrite = false;
   expect(saveGymMetaWithActiveRun(paid, start)).toBe(true);
   expect(loadActiveRun()).toEqual(start);
-  expect(loadGymMeta().points).toBe(16);
+  expect(loadGymMeta().points).toBe(18);
 
   const { pendingReward: _draft, ...inCombat } = start;
   const player = { ...createPlayer(['drum_mag']), hp: 0, usedPerkResearch: { drum_mag: true } } as const;
   saveActiveRun({ ...inCombat, towerFloor: 200, player, originDuel: 'offer' });
   expect(loadActiveRun()?.originDuel).toBe('offer');
+  const checkpoint = {
+    floor: 190 as const, player: createPlayer(['drum_mag']), enemy: dummy(),
+    perks: ['drum_mag' as const], relics: ['relic_chronos' as const], scoutOpening: true,
+  };
+  const defeated = { ...inCombat, towerFloor: 190, player, researchBossCheckpoint: checkpoint };
+  saveActiveRun(defeated);
+  expect(loadActiveRun()?.researchBossCheckpoint).toEqual(JSON.parse(JSON.stringify(checkpoint)));
+  saveActiveRun({ ...defeated, towerFloor: 189 });
+  expect(loadActiveRun()).toBeNull();
+  saveActiveRun({ ...defeated, researchRun: undefined });
+  expect(loadActiveRun()).toBeNull();
+  saveActiveRun({ ...inCombat, towerFloor: 200, player, originDuel: 'offer' });
   saveActiveRun({ ...loadActiveRun()!, player: { ...player, hp: 45 }, originDuel: 'revived' });
   expect(loadActiveRun()?.player.usedPerkResearch).toEqual({ drum_mag: true });
-  expect(loadGymMeta().points).toBe(16);
+  expect(loadGymMeta().points).toBe(18);
   const reward = recordOriginDuelClear(loadGymMeta(), false);
   expect(reward.achievementPt).toBe(0);
   expect(reward.earnedPt).toBe(3);
   expect(saveGymMetaWithActiveRun(reward.nextMeta, null)).toBe(true);
   expect(loadActiveRun()).toBeNull();
-  expect(loadGymMeta().points).toBe(19);
+  expect(loadGymMeta().points).toBe(21);
   expect(recordOriginDuelClear(loadGymMeta(), true).achievementPt).toBe(5);
   clearActiveRun();
-  expect(loadGymMeta().points).toBe(19);
+  expect(loadGymMeta().points).toBe(21);
+});
+
+it('scales only 181–199F regular enemies in the research course', () => {
+  for (let floor = 171; floor <= 200; floor++) {
+    const base = getTowerFloorConfig(floor);
+    const research = getTowerFloorConfig(floor, undefined, true);
+    const expected = floor >= 181 && !base.isSuperBoss ? Math.round(base.archetype.maxHp * 0.85) : base.archetype.maxHp;
+    expect(research).toEqual({ ...base, archetype: { ...base.archetype, maxHp: expected } });
+  }
+});
+
+it('uses at least 75 percent HP on each research boss restart while keeping a higher arrival HP', () => {
+  expect([189, 190, 191, 199, 200].filter(isResearchBossFloor)).toEqual([190, 200]);
+  expect(getResearchBossRetryHp({ hp: 20, maxHp: 104 })).toBe(78);
+  expect(getResearchBossRetryHp({ hp: 80, maxHp: 104 })).toBe(80);
+  expect(getResearchBossRetryHp({ hp: 20, maxHp: 105 })).toBe(79);
 });
