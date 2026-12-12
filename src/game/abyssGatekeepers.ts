@@ -53,13 +53,14 @@ const GIMMICKS: Partial<Record<FighterSpriteId, GatekeeperGimmick>> = {
     counter: '위빙·훅 파쇄·카운터 잽으로 간파한 다음, 세 종류의 기술을 섞어 봉인을 푸세요.',
   },
   metatron: {
-    name: '치명타 봉인',
+    name: '광륜 과부하 · 치명타 봉인',
+    revealedMove: 'judgment_ray',
     rule: '비치명타 마무리는 HP 1에서 두 번 막힙니다. 두 번 막히면 다음 적중은 확정 치명타입니다.',
-    counter: '잽·훅·어퍼컷처럼 세 기술을 섞고, 오버클럭 코어의 3-HIT 확정 치명타로 봉인을 빨리 푸세요.',
+    counter: '2칸 안에서 선공으로 최후 심판을 끊으면 다음 박자에 확정 명중. 봉인 중에는 확정 치명타입니다.',
   },
   origin: {
     name: '무한 탄창 · 전진 잽',
-    rule: '전진 잽과 관통 카운터를 쓰며, 플레이어가 위빙을 반복하면 박자를 바꿉니다. 카운터 박자는 표시됩니다. 공격을 헛치면 초대의 반격이 장전됩니다.',
+    rule: '전진 잽과 관통 카운터를 쓰며, 플레이어가 위빙을 반복하면 박자를 바꿉니다. 제자리 카운터 잽은 3칸 이상에서 빗나가며 공격 기회를 엽니다. 공격을 헛치면 초대의 반격이 장전됩니다.',
     counter: `위빙 뒤 반격으로 압박 돌파 피해 +${ORIGIN_PLAYER_COUNTER_BONUS}. 화력 돌파 Lv${ORIGIN_REPEAT_COUNTER_MIN_POWER} 이상은 같은 턴이나 바로 다음 턴에 위빙 반격을 이어가면 보너스 +${ORIGIN_REPEAT_COUNTER_BONUS}.`,
   },
 };

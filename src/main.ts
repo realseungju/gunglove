@@ -490,6 +490,9 @@ class GungloveApp {
       };
       const turnNumber = legacyFinale ? 1 : snap.turnNumber;
       const enemyPlan = snap.enemyPlan.map((beat) => ({ ...beat }));
+      if (enemy.finaleOpening === arch.id && enemyPlan.length > 0) {
+        enemyPlan[0] = { move: 'finale_recover', hidden: false, scouted: false };
+      }
       const replan = legacyFinale || (
         arch.id === 'alpha_omega' && enemy.alphaPhase === 2 && !revealAlphaChampionMove(enemyPlan)
       );
@@ -2207,9 +2210,13 @@ class GungloveApp {
       return `${shieldPrefix}👁️ 봉인 ${locked}${e.abyssInsight ? (gimmick ? ' · 서로 다른 3기술로 해제' : ' · 심연 간파') : ''}`;
     }
     if (e.spriteId === 'metatron') {
+      if (e.finaleOpening === 'metatron') return `${shieldPrefix}⚖️ 광륜 과부하 · 첫 박자 확정 명중`;
       return `${shieldPrefix}⚖️ 치명타로 마무리 · 봉인 균열 ${e.metatronSealStrikes ?? 0}/2`;
     }
     if (e.spriteId === 'origin') {
+      if (e.finaleOpening === 'origin') return `${shieldPrefix}중심 무너짐 · 첫 박자 확정 명중`;
+      const counterJabShown = this.state.enemyPlan.some(beat => !beat.hidden && beat.move === 'origin_counter_jab');
+      if (counterJabShown) return `${shieldPrefix}무한 탄창 · 제자리 카운터 잽 · 3칸 이상에서 회피`;
       const counterShown = this.state.enemyPlan.some(beat => !beat.hidden && beat.move === 'origin_counter');
       const currentTactic = e.counterReady ? '관통 카운터 장전' : counterShown ? '카운터 예고' : '전진 잽 3연타';
       return `${shieldPrefix}무한 탄창 · ${currentTactic}`;
@@ -2637,7 +2644,8 @@ class GungloveApp {
                 <span class="beat-num">B${idx + 1}</span>
                 <span class="beat-speed bolts spd-${def.speed}">${speedBolts(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
                 <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
-                <span class="beat-sub">${def.unslippable ? '위빙불가·1~2칸중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
+                <span class="beat-sub">${def.id === 'origin_counter_jab' ? '3칸 이상 회피 · 위빙 불가' : def.id === 'judgment_ray' ? '2칸 이내 선공으로 저지' : def.unslippable ? '위빙불가·1~2칸중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
+                ${s.towerFloor === 190 && s.enemyPlan[idx - 1]?.move === 'judgment_ray' ? '<span class="beat-sub">광선 저지 시 공격 기회</span>' : ''}
               </button>
             `;
           })

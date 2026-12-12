@@ -731,8 +731,10 @@ export class RingCanvas {
     if (actorIsPlayer) this.playerPose = attackPose;
     else this.enemyPose = attackPose;
 
-    const effectMove = ev.move === 'origin_jab' ? 'jab' : ev.move === 'origin_counter' ? 'hook' : ev.move;
-    const muzzleTile = ev.actorPosBefore + (effectMove === 'jab' || ev.move === 'magnum_rush' ? dir : 0);
+    const standingJab = ev.move === 'origin_counter_jab';
+    const effectMove = ev.move === 'origin_jab' || standingJab ? 'jab' : ev.move === 'origin_counter' ? 'hook' : ev.move;
+    const advances = (effectMove === 'jab' && !standingJab) || ev.move === 'magnum_rush';
+    const muzzleTile = ev.actorPosBefore + (advances ? dir : 0);
     const muzzleX = this.tileCenterX(muzzleTile) + dir * 24;
     const muzzleY = ev.move === 'upper' || ev.move === 'iaido_cleave' ? chestY - 12 : chestY;
 

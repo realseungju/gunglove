@@ -1,6 +1,6 @@
 import { getAbyssGatekeeper } from './abyssGatekeepers';
 import { getAbyssSpecialist } from './abyssSpecialists';
-import { MOVES } from './moves';
+import { MOVES, RING_MIN, RING_MAX } from './moves';
 import { ORIGIN_DUEL_PATTERNS } from './originDuel';
 import type {
   BeatHintKind,
@@ -1224,6 +1224,28 @@ export function revealAlphaChampionMove(beats: PlannedBeat[]): boolean {
   return true;
 }
 
+const ORIGIN_COUNTER_SETUPS: readonly (readonly [MoveId, MoveId])[] = [
+  ['slip', 'origin_jab'],
+  ['backstep', 'slip'],
+  ['backstep', 'backstep'],
+];
+
+function canSpaceOriginCounter(playerPos: number, enemyPos: number, setup: readonly MoveId[]): boolean {
+  // Try standing or retreating on each setup beat. The boss jab advances before a backstep.
+  for (const retreat of [[false, false], [true, false], [false, true], [true, true]]) {
+    let player = playerPos;
+    let enemy = enemyPos;
+    for (const [index, move] of setup.entries()) {
+      const def = MOVES[move];
+      enemy = Math.max(player + 1, Math.min(RING_MAX, enemy - def.advanceBefore + def.recoilAfter));
+      if (retreat[index]) player = Math.max(RING_MIN, player - 1);
+    }
+    const distance = enemy - player;
+    if (distance >= 3 && distance <= MOVES.cross.maxRange) return true;
+  }
+  return false;
+}
+
 /**
  * Generates an ammo-valid, adaptive, unpredictable 3-beat plan.
  * - Uses battlefield distance, shield state, and recent player habits (anti-slip, anti-sniper).
@@ -1240,15 +1262,28 @@ export function planEnemyBeats(
 ): PlannedBeat[] {
   if (archetype.id === 'origin') {
     const close = Math.abs(enemy.pos - player.pos) <= 3;
-    const repeatedSlip = (scoutState?.recentPlayerMoves.filter((move) => move === 'slip').length ?? 0) >= 2;
-    const adapt = close && turnNumber > 2 && repeatedSlip && rng() < 0.4;
+    const history = scoutState?.recentPlayerMoves ?? [];
+    const repeatedSlip = history.length === 6 && history.slice(0, 3).includes('slip') && history.slice(3).includes('slip');
+    const lastWasCounterJab = scoutState?.lastPatternKey?.endsWith('origin_counter_jab');
+    const ready = close && turnNumber > 1 && !lastWasCounterJab && !enemy.finaleOpening
+      && !enemy.originCounterJabCooldown && (!enemy.originCounterJabShown || repeatedSlip);
+    const setup = ready ? ORIGIN_COUNTER_SETUPS.find((candidate) => canSpaceOriginCounter(player.pos, enemy.pos, candidate)) : undefined;
+    const adapt = !setup && close && turnNumber > 2 && history.filter(move => move === 'slip').length >= 2 && rng() < 0.4;
     const counterTurn = close && (turnNumber % 3 === 2 || adapt);
-    const pattern = counterTurn ? ORIGIN_DUEL_PATTERNS[adapt && rng() < 0.5 ? 2 : 1] : ORIGIN_DUEL_PATTERNS[0];
-    if (scoutState) scoutState.lastPatternKey = pattern.join(',');
-    return pattern.map((move) => {
-      const hidden = adapt && move !== 'origin_counter';
+    const pattern: readonly MoveId[] = setup
+      ? [...setup, 'origin_counter_jab']
+      : counterTurn ? ORIGIN_DUEL_PATTERNS[adapt && rng() < 0.5 ? 2 : 1] : ORIGIN_DUEL_PATTERNS[0];
+    const moves: readonly MoveId[] = enemy.finaleOpening === 'origin' ? ['finale_recover', ...pattern.slice(1)] : pattern;
+    if (scoutState) scoutState.lastPatternKey = moves.join(',');
+    return moves.map((move) => {
+      const hidden = adapt && move !== 'origin_counter' && move !== 'finale_recover';
       return { move, hidden, hintKind: hidden ? getTempoHint(move) : undefined, scouted: false };
     });
+  }
+  if (archetype.id === 'metatron' && turnNumber === 1) {
+    const opening: MoveId[] = ['halo_advance', 'judgment_ray', 'guard'];
+    if (scoutState) scoutState.lastPatternKey = opening.join(',');
+    return opening.map((move) => ({ move, hidden: false, scouted: false }));
   }
   const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
   const specialist = getAbyssSpecialist(archetype.id);
@@ -1279,6 +1314,9 @@ export function planEnemyBeats(
     }
   }
   if (turnNumber === 1 && enemy.openingRelicReveal) revealOpeningMove(beats);
+  if (archetype.id === 'metatron' && enemy.finaleOpening === 'metatron') {
+    beats[0] = { move: 'finale_recover', hidden: false, scouted: false };
+  }
   return beats;
 }
 

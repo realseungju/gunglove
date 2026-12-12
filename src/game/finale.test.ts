@@ -7,6 +7,7 @@ import {
 } from './meta';
 import { ORIGIN_UNASSISTED_PT } from './originDuel';
 import { getTowerBossRelic, getTowerFloorConfig } from './tower';
+import type { MoveId } from './types';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -96,25 +97,108 @@ describe('Abyss Staircase 181–200F', () => {
     expect(resolveActiveRelics('relic_origin', ['relic_origin', 'relic_omega'])).toEqual(['relic_omega']);
   });
 
-  it('varies the tempo against repeated slips while always showing the incoming counter', () => {
+  it('shows the staged counter only when a range punish exists, including at the wall', () => {
     const { archetype } = getTowerFloorConfig(200);
-    const player = { ...createPlayer(), pos: 1 };
-    const enemy = { ...createEnemy(archetype), pos: 3 };
-    const scout = createEnemyScoutState(1);
-    expect(planEnemyBeats(archetype, enemy, player, 3, () => 0, scout).map(beat => beat.move))
-      .toEqual(['origin_jab', 'origin_jab', 'origin_jab']);
-    recordPlayerTurnForScout(scout, ['slip', 'jab', 'slip']);
-
-    const earlyJab = planEnemyBeats(archetype, enemy, player, 3, () => 0, scout);
-    const random = vi.fn().mockReturnValueOnce(0).mockReturnValue(0.75);
-    const earlySlip = planEnemyBeats(archetype, enemy, player, 3, random, scout);
-    expect(earlyJab.map(beat => beat.move)).toEqual(['origin_jab', 'slip', 'origin_counter']);
-    expect(earlySlip.map(beat => beat.move)).toEqual(['slip', 'origin_jab', 'origin_counter']);
-    for (const plan of [earlyJab, earlySlip]) {
-      expect(plan.map(({ hidden, hintKind }) => [hidden, hintKind])).toEqual([
-        [true, 'fast'], [true, 'fast'], [false, undefined],
-      ]);
+    const newPlayer = { ...createPlayer(), maxHp: 200, hp: 200 };
+    for (let playerPos = 0; playerPos <= 5; playerPos++) {
+      for (let enemyPos = playerPos + 1; enemyPos <= Math.min(6, playerPos + 3); enemyPos++) {
+        const player = { ...newPlayer, pos: playerPos };
+        const enemy = { ...createEnemy(archetype), pos: enemyPos };
+        const plan = planEnemyBeats(archetype, enemy, player, 2, () => 0.01, createEnemyScoutState());
+        expect(plan[2]).toMatchObject({ move: 'origin_counter_jab', hidden: false });
+        const footwork = ['backstep', 'slip'] as const;
+        const canHit = footwork.some(first => footwork.some(second =>
+          resolveExchange(player, enemy, [first, second, 'cross'], plan.map(beat => beat.move),
+            [], undefined, () => 0.01, undefined, [], [], 200
+          ).events.some(event => event.finalePunish === 'origin'),
+        ));
+        expect(canHit, 'starting positions ' + playerPos + '/' + enemyPos).toBe(true);
+      }
     }
+
+    const player = { ...newPlayer, pos: 1 };
+    const enemy = { ...createEnemy(archetype), pos: 3, originCounterJabShown: true as const };
+    const scout = createEnemyScoutState();
+    const lastMove = (turn: number) => planEnemyBeats(archetype, enemy, player, turn, () => 0.01, scout).at(-1)?.move;
+    recordPlayerTurnForScout(scout, ['slip', 'slip', 'jab']);
+    expect(lastMove(3)).not.toBe('origin_counter_jab');
+    recordPlayerTurnForScout(scout, ['slip', 'jab', 'backstep']);
+    expect(lastMove(4)).toBe('origin_counter_jab');
+    expect(lastMove(5)).not.toBe('origin_counter_jab');
+  });
+
+  it('interrupts the visible judgment within two tiles and spends overload on the next beat', () => {
+    const { archetype } = getTowerFloorConfig(190);
+    const player = { ...createPlayer(), hp: 104, maxHp: 104 };
+    const enemy = createEnemy(archetype);
+    const plan = planEnemyBeats(archetype, enemy, player, 1);
+    expect(plan.map(beat => beat.move)).toEqual(['halo_advance', 'judgment_ray', 'guard']);
+    expect(plan.every(beat => !beat.hidden)).toBe(true);
+    const setup: MoveId[] = ['step_in', 'jab', 'hook'];
+    const result = resolveExchange(player, enemy, setup, plan.map(beat => beat.move),
+      [], undefined, () => 0.05, undefined, [], [], 190);
+    expect(result.events.find(event => event.finaleOpening)).toMatchObject({ beatIndex: 1, finaleOpening: 'metatron' });
+    expect(result.events.find(event => event.finalePunish)).toMatchObject({ beatIndex: 2, move: 'hook', finalePunish: 'metatron' });
+    expect(result.events.some(event => event.move === 'guard')).toBe(false);
+    expect(result.enemy.finaleOpening).toBeUndefined();
+    const distant = resolveExchange({ ...player, pos: 0 }, { ...enemy, pos: 4 }, ['jab'], ['judgment_ray'],
+      [], undefined, () => 0.01, undefined, [], [], 190);
+    expect(distant.events.some(event => event.bonusTags.includes('시전 압박 +7!'))).toBe(true);
+    expect(distant.events.some(event => event.move === 'judgment_ray' && event.type === 'attack_hit')).toBe(true);
+    expect(distant.enemy.finaleOpening).toBeUndefined();
+  });
+
+  it('restores both boss openings after saving, with guaranteed contact and single-use reward', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('window', { localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    } });
+    for (const floor of [190, 200] as const) {
+      const { archetype } = getTowerFloorConfig(floor);
+      const player = { ...createPlayer(), hp: 104, maxHp: 104, pos: 1 };
+      const enemy = { ...createEnemy(archetype), pos: floor === 190 ? 3 : 4 };
+      const opened = resolveExchange(player, enemy, [floor === 190 ? 'jab' : 'guard'],
+        [floor === 190 ? 'judgment_ray' : 'origin_counter_jab'], [], undefined, () => 0.01, undefined, [], [], floor);
+      expect(opened.enemy.finaleOpening).toBe(archetype.id);
+      const restoredEnemy = floor === 190
+        ? { ...opened.enemy, hp: 1, metatronSealStrikes: 1 }
+        : opened.enemy;
+      const snap: SavedRunSnapshot = {
+        version: 1, leagueId: 'mythic', towerFloor: floor, activeMutators: [], roundIndex: 0,
+        turnNumber: 2, player: opened.player, enemy: restoredEnemy, enemySeenMoves: [], enemyBonusReveals: 0,
+        enemyRecentPlayerMoves: [], enemyPlan: planEnemyBeats(archetype, restoredEnemy, opened.player, 2),
+        perks: [], runAbsorbedRelics: [], reviveUsedThisRun: false, stats: { turns: 1, whiffsInduced: 0, countersLanded: 0 },
+      };
+      saveActiveRun(snap);
+      const saved = loadActiveRun()!;
+      expect(saved.enemy.finaleOpening).toBe(archetype.id);
+      expect(saved.enemyPlan[0].move).toBe('finale_recover');
+      const result = resolveExchange(
+        { ...saved.player, counterReady: true }, saved.enemy, [floor === 190 ? 'hook' : 'cross'],
+        saved.enemyPlan.map(beat => beat.move), [], undefined, () => 0.99, undefined, [], [], floor,
+      );
+      const hit = result.events.find(event => event.finalePunish === archetype.id);
+      expect(hit?.damage).toBeGreaterThan(0);
+      expect(result.enemy.finaleOpening).toBeUndefined();
+      if (floor === 190) expect(result.winner).toBe('player');
+      else {
+        expect(hit?.bonusTags).toContain('중심 무너짐 +6!');
+        expect(hit?.bonusTags.some(tag => tag.startsWith('전진 압박 돌파'))).toBe(false);
+      }
+    }
+  });
+
+  it('pierces a close slip with the standing jab and rewards a distance whiff in the same beat', () => {
+    const player = { ...createPlayer(), hp: 104, maxHp: 104, pos: 1 };
+    const enemy = { ...createEnemy(getTowerFloorConfig(200).archetype), pos: 2 };
+    const run = (at: number, attack: MoveId) => resolveExchange(player, { ...enemy, pos: at },
+      [attack], ['origin_counter_jab'], [], undefined, () => 0.99, undefined, [], [], 200);
+    expect(run(2, 'slip').events.some(event => event.move === 'origin_counter_jab' && event.type === 'attack_hit')).toBe(true);
+    const outspaced = run(4, 'cross');
+    expect(outspaced.events.find(event => event.finaleOpening)?.type).toBe('attack_whiff');
+    expect(outspaced.events.find(event => event.finalePunish)?.move).toBe('cross');
+    expect(outspaced.enemy.finaleOpening).toBeUndefined();
   });
 
   it('discounts consecutive slip counters at high power and restores the first-counter bonus after a gap', () => {

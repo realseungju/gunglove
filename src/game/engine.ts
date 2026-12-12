@@ -2,7 +2,8 @@ import { isAbyssSpecialistMove } from './abyssSpecialists';
 import { createZeroGymLevels, createZeroTranscendentLevels, getGymAttackDamageBonus, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import {
-  ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS,
+  ORIGIN_COUNTER_JAB_COOLDOWN, ORIGIN_DISTANCE_PUNISH_BONUS, ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_COUNTER_BONUS,
+  ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS,
   ORIGIN_REPEAT_COUNTER_BONUS, ORIGIN_REPEAT_COUNTER_MIN_POWER,
 } from './originDuel';
 import { hasPerk } from './perks';
@@ -251,6 +252,7 @@ export function acceptOriginMercy(player: FighterState, enemy: FighterState): vo
   player.exposed = false;
   player.counterReady = false;
   enemy.counterReady = false;
+  enemy.finaleOpening = undefined;
   resetAfterKnockout(player, enemy);
 }
 
@@ -556,6 +558,7 @@ export function resolveExchange(
   const tl = transcendentLevels ?? createZeroTranscendentLevels();
   const hasMut = (m: MutatorId) => mutators.includes(m);
   const originDuel = towerFloor === ORIGIN_DUEL_FLOOR && initialEnemy.spriteId === 'origin';
+  const metatronDuel = towerFloor === 190 && initialEnemy.spriteId === 'metatron';
   const towerAtkBonus = originDuel ? ORIGIN_DUEL_ATTACK_BONUS : getTowerAttackBonus(towerFloor);
   const activeRealm = originDuel ? null : getRealmForFloor(towerFloor)?.id ?? null;
   const giantSlayerCap = isLateAscensionRegularFloor(towerFloor) ? LATE_ASCENSION_GIANT_SLAYER_CAP : Infinity;
@@ -566,7 +569,15 @@ export function resolveExchange(
     (player.usedPerkResearch ??= {})[id] = true;
     return true;
   };
-  if (originDuel) enemy.ammo = enemy.maxAmmo;
+  if (originDuel) {
+    enemy.ammo = enemy.maxAmmo;
+    if (enemyPlan.includes('origin_counter_jab')) {
+      enemy.originCounterJabShown = true;
+      enemy.originCounterJabCooldown = ORIGIN_COUNTER_JAB_COOLDOWN;
+    } else if (enemy.originCounterJabCooldown) {
+      enemy.originCounterJabCooldown--;
+    }
+  }
   enemy.abyssInsight = false;
   player.stepGuardActive = false;
   player.backstepBonusUsed = false;
@@ -709,7 +720,11 @@ export function resolveExchange(
     enemy.iaidoStanceActive = false;
 
     const pMove = playerPlan[beatIndex];
-    const eMove = enemyPlan[beatIndex];
+    const recovery = (metatronDuel && enemy.finaleOpening === 'metatron') ||
+      (originDuel && enemy.finaleOpening === 'origin') ? enemy.finaleOpening : undefined;
+    enemy.finaleOpening = undefined;
+    let punishOpening = recovery;
+    const eMove = recovery ? 'finale_recover' : enemyPlan[beatIndex];
 
     let pSpeed = getEffectiveSpeed(player, enemy, pMove, playerPerks);
     if (beatIndex === 0 && player.sandSlowed) {
@@ -746,7 +761,7 @@ export function resolveExchange(
       if (winner) break;
       const { actor, target, move } = step;
       const isPlayer = actor.side === 'player';
-      if (originDuel && !isPlayer && events.slice(beatEventStart).some(
+      if (originDuel && !isPlayer && !recovery && events.slice(beatEventStart).some(
         (event) => event.actor === 'player' && event.type === 'attack_whiff',
       )) actor.counterReady = true;
       const actorPerks = isPlayer ? playerPerks : (actor.copiedPerks ?? []);
@@ -869,6 +884,17 @@ export function resolveExchange(
         continue;
       }
 
+      if (!isPlayer && move === 'finale_recover') {
+        events.push({
+          beatIndex, actor: 'enemy', target: 'player', move, type: 'move_step', damage: 0,
+          bonusTags: [metatronDuel ? '광륜 과부하 · 정렬 중' : '중심 무너짐 · 자세 회복'],
+          actorPosBefore, actorPosAfter: actor.pos, targetPosBefore, targetPosAfter: target.pos,
+          actorHpAfter: actor.hp, targetHpAfter: target.hp, actorAmmoAfter: actor.ammo, targetAmmoAfter: target.ammo,
+          summary: metatronDuel ? '메타트론이 한 박자 동안 광륜을 정렬합니다.' : '초대가 한 박자 동안 자세를 고칩니다.',
+        });
+        continue;
+      }
+
       // 1b. Check interruptible barrage (Magnum King Barrage OR R50 Magnum Emperor Golden Decree!)
       const emperorInterrupted = move === 'emperor_decree' && beatHeavyInterrupt[actor.side];
       const ventedCannon = !isPlayer && actor.abyssBossOpening === 'vent' && move === 'steam_cannon';
@@ -884,16 +910,19 @@ export function resolveExchange(
           actor.cylinderChamber = 1;
           chargeOverdrive(25);
         }
+        const haloOverload = !isPlayer && metatronDuel && move === 'judgment_ray' && beatHitReceived.enemy;
+        if (haloOverload) enemy.finaleOpening = 'metatron';
         events.push({
           beatIndex,
           actor: actor.side,
           target: target.side,
           move,
           type: 'barrage_broken',
+          finaleOpening: haloOverload ? 'metatron' : undefined,
           damage: emperorInterrupted ? 6 : 0,
           bonusTags: emperorInterrupted
             ? ['💥 황금 실린더 역폭발 -6!', '적 탄창 0 · 빈틈!']
-            : [gatekeeperStop ?? '난사 중단!', '빈틈'],
+            : haloOverload ? ['광륜 과부하!', '다음 박자 확정 명중'] : [gatekeeperStop ?? '난사 중단!', '빈틈'],
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -2099,12 +2128,20 @@ export function resolveExchange(
           whiffTags.push('트랩 스텝 +3!');
         }
 
+        const outspacedCounter = !isPlayer && originDuel && move === 'origin_counter_jab' && dist >= 3;
+        if (outspacedCounter) {
+          actor.counterReady = false;
+          enemy.finaleOpening = 'origin';
+          punishOpening = 'origin';
+          whiffTags.push('중심 무너짐!', '후속 공격 확정 명중');
+        }
         events.push({
           beatIndex,
           actor: actor.side,
           target: target.side,
           move,
           type: 'attack_whiff',
+          finaleOpening: outspacedCounter ? 'origin' : undefined,
           damage: 0,
           bonusTags: whiffTags,
           actorPosBefore,
@@ -2771,7 +2808,7 @@ export function resolveExchange(
       // Corsair Storm Deck (101~110F) applies -20% wave sway to 3+ tile ranged shots even with Pierce Scope!
       const stormDeckRangedPenalty =
         isPlayer && activeRealm === 'corsair' && dist >= 3 && !isOverdriveTurn && !isRelicGoldenBullet ? 0.2 : 0;
-      if (isPlayer && !isOverdriveTurn && (!ignoresEvasion || stormDeckRangedPenalty > 0) && !isRelicGoldenBullet) {
+      if (isPlayer && !punishOpening && !isOverdriveTurn && (!ignoresEvasion || stormDeckRangedPenalty > 0) && !isRelicGoldenBullet) {
         const acc = getPlayerAttackAccuracy({
           move,
           distAfterAdvance: dist,
@@ -2905,8 +2942,16 @@ export function resolveExchange(
       let damage = stats.damage;
       let knockback = stats.knockback;
       let pierceGuard = stats.guardPierce || isRelicGoldenBullet;
+      if (!isPlayer && originDuel && move === 'origin_counter_jab') actor.counterReady = true;
       const wasCounter = actor.counterReady;
+      const finalePunish = isPlayer ? punishOpening : undefined;
       const bonusTags: string[] = [];
+      if (finalePunish === 'origin') {
+        damage += ORIGIN_DISTANCE_PUNISH_BONUS;
+        bonusTags.push('중심 무너짐 +' + ORIGIN_DISTANCE_PUNISH_BONUS + '!');
+      } else if (finalePunish === 'metatron') {
+        bonusTags.push('광륜 과부하 · 확정 명중');
+      }
       const gymPower = isPlayer ? getGymAttackDamageBonus(move, effectiveGym) : 0;
       if (gymPower > 0) {
         damage += gymPower;
@@ -3510,7 +3555,8 @@ export function resolveExchange(
       // Synergy 3: Slip Counter (player OR Old Bolt with copied counter_gloves! + Transcendent Power Break!)
       if (actor.counterReady) {
         const counterBonus =
-          !isPlayer && originDuel ? 5 : (hasPerk(actorPerks, 'counter_gloves') ? 4 : 2) + (isPlayer ? tl.power_break : 0);
+          !isPlayer && originDuel ? ORIGIN_DUEL_COUNTER_BONUS
+            : (hasPerk(actorPerks, 'counter_gloves') ? 4 : 2) + (isPlayer ? tl.power_break : 0);
         damage += counterBonus;
         pierceGuard = true;
         actor.counterReady = false;
@@ -3522,8 +3568,10 @@ export function resolveExchange(
           const bonus = repeat ? ORIGIN_REPEAT_COUNTER_BONUS : ORIGIN_PLAYER_COUNTER_BONUS;
           originSlipCounteredThisTurn ||= fromSlip;
           actor.originSlipCounterReady = false;
-          damage += bonus;
-          bonusTags.push(repeat ? `전진 압박 돌파 +${bonus} · 연속 반격!` : `전진 압박 돌파 +${bonus}!`);
+          if (finalePunish !== 'origin') {
+            damage += bonus;
+            bonusTags.push(repeat ? `전진 압박 돌파 +${bonus} · 연속 반격!` : `전진 압박 돌파 +${bonus}!`);
+          }
         }
       }
 
@@ -3886,7 +3934,8 @@ export function resolveExchange(
       if (isPlayer && !goldenBodyBlocked && damage > 0) {
         const guaranteedOmega = triggeredRealFinisher && hasRelic(playerRelics, 'relic_omega');
         const guaranteedSeal = target.spriteId === 'metatron' && (target.metatronSealStrikes ?? 0) >= 2;
-        const guaranteedCrit = guaranteedOmega || guaranteedPhaseCrit || guaranteedSeal;
+        const overloadSeal = finalePunish === 'metatron' && (target.metatronSealStrikes ?? 0) > 0;
+        const guaranteedCrit = guaranteedOmega || guaranteedPhaseCrit || guaranteedSeal || overloadSeal;
         const clutchBoost =
           actor.hp <= Math.ceil(actor.maxHp * 0.35) || wasCounter || playerComboHits >= 3;
         let critProb = hasMut('mut_roulette') ? 0.35 : clutchBoost ? 0.2 : 0.12;
@@ -4080,7 +4129,8 @@ export function resolveExchange(
           if (abyssCast && beatFirstActor === 'player' && target.ammo >= MOVES[eMove].ammoCost) {
             const castPunish = 7;
             damage += castPunish;
-            bonusTags.push(`💥 시전 붕괴 +${castPunish}!`);
+            const stillCasting = eMove === 'judgment_ray' && !beatHitReceived.enemy;
+            bonusTags.push((stillCasting ? '시전 압박 +' : '💥 시전 붕괴 +') + castPunish + '!');
           }
           if (activeRealm === 'frost' && (actor.frostStacks ?? 0) > 0 &&
               (move === 'upper' || stats.advanceBefore > 0)) {
@@ -4162,12 +4212,17 @@ export function resolveExchange(
           ? 'wall_slam'
           : 'attack_hit';
 
+      if (finalePunish && damage > 0) {
+        enemy.finaleOpening = undefined;
+        punishOpening = undefined;
+      }
       events.push({
         beatIndex,
         actor: actor.side,
         target: target.side,
         move,
         type: eventType,
+        finalePunish: damage > 0 ? finalePunish : undefined,
         damage,
         bonusTags,
         actorPosBefore,
@@ -4597,7 +4652,7 @@ export function resolveExchange(
       }
     }
 
-    if (originDuel && !winner && !playerActsFirst && events.slice(beatEventStart).some(
+    if (originDuel && !recovery && !winner && !playerActsFirst && events.slice(beatEventStart).some(
       (event) => event.actor === 'player' && event.type === 'attack_whiff',
     )) enemy.counterReady = true;
 

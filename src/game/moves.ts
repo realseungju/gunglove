@@ -1,4 +1,5 @@
 import { ABYSS_SPECIALIST_MOVES } from './abyssSpecialists';
+import { ORIGIN_DUEL_COUNTER_BONUS } from './originDuel';
 import { hasPerk } from './perks';
 import type { MoveDef, MoveId, PerkId, RelicId } from './types';
 
@@ -2224,12 +2225,24 @@ export const MOVES: Record<MoveId, MoveDef> = {
     minRange: 1, maxRange: 4, damage: 6, advanceBefore: 0, recoilAfter: 0, knockback: 0,
     playerSelectable: false, accent: '#fbbf24', desc: '빠른 1~4칸 광륜 투사',
   },
+  halo_advance: {
+    id: 'halo_advance', name: '광륜 전개', gunLabel: '전진 준비', shortLabel: '광륜 전개',
+    kind: 'move', ammoCost: 0, ammoGain: 0, speed: 3,
+    minRange: 0, maxRange: 0, damage: 0, advanceBefore: 1, recoilAfter: 0, knockback: 0,
+    playerSelectable: false, accent: '#facc15', desc: '광륜을 펼치며 1칸 접근합니다.',
+  },
+  finale_recover: {
+    id: 'finale_recover', name: '자세 회복', gunLabel: '공격 기회', shortLabel: '자세 회복',
+    kind: 'move', ammoCost: 0, ammoGain: 0, speed: 1,
+    minRange: 0, maxRange: 0, damage: 0, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    playerSelectable: false, accent: '#facc15', desc: '보스가 자세를 고칩니다. 사거리와 탄약이 맞는 후속 공격은 확정 명중합니다.',
+  },
   judgment_ray: {
     id: 'judgment_ray', name: '최후 심판', gunLabel: '최후 심판', shortLabel: '최후 심판',
     kind: 'attack', ammoCost: 2, ammoGain: 0, speed: 1,
     minRange: 2, maxRange: 5, damage: 7, advanceBefore: 0, recoilAfter: 0, knockback: 1,
     interruptible: true, cutInText: 'FINAL JUDGMENT', cutInColor: '#fde68a',
-    playerSelectable: false, accent: '#fde68a', desc: '느린 2~5칸 심판 광선 · 선공으로 저지',
+    playerSelectable: false, accent: '#fde68a', desc: '느린 2~5칸 심판 광선 · 2칸 이내 선공 적중으로 저지',
   },
   star_shard: {
     id: 'star_shard', name: '성좌 파편', gunLabel: '성좌 파편', shortLabel: '성좌 파편',
@@ -2250,6 +2263,13 @@ export const MOVES: Record<MoveId, MoveDef> = {
     minRange: 1, maxRange: 2, damage: 4, advanceBefore: 1, recoilAfter: 0, knockback: 0,
     playerSelectable: false, accent: '#38bdf8',
     desc: '최우선 · 1칸 접근 후 1~2칸 · 무한 탄창 · 3연속 적중 시 마지막 타격 +2',
+  },
+  origin_counter_jab: {
+    id: 'origin_counter_jab', name: '제자리 카운터 잽', gunLabel: '권총', shortLabel: '카운터 잽',
+    kind: 'attack', ammoCost: 1, ammoGain: 0, speed: 3,
+    minRange: 1, maxRange: 2, damage: 4, advanceBefore: 0, recoilAfter: 0, knockback: 0,
+    guardPierce: true, unslippable: true, playerSelectable: false, accent: '#fb923c',
+    desc: '제자리 1~2칸 · 위빙 불가 · 관통 카운터 +' + ORIGIN_DUEL_COUNTER_BONUS + ' · 3칸 이상에서 회피',
   },
   origin_counter: {
     id: 'origin_counter', name: '초대의 카운터', gunLabel: '카운터 건틀릿', shortLabel: '카운터',

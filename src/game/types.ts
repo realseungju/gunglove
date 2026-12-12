@@ -263,6 +263,9 @@ export type MoveId =
   | 'origin_pulse'
   | 'origin_jab'
   | 'origin_counter'
+  | 'origin_counter_jab'
+  | 'halo_advance'
+  | 'finale_recover'
   | AbyssSpecialistMoveId;
 
 export type PerkId =
@@ -413,7 +416,12 @@ export interface PerkDef {
   ingredients?: [PerkId, PerkId];
 }
 
+export type FinaleOpening = 'metatron' | 'origin';
+
 export interface FighterState {
+  finaleOpening?: FinaleOpening;
+  originCounterJabShown?: true;
+  originCounterJabCooldown?: number;
   abyssFloor?: number;
   abyssBossOpening?: 'vent' | 'silver' | 'core';
   side: Side;
@@ -554,6 +562,8 @@ export type BeatEventType =
   | 'ko';
 
 export interface BeatEvent {
+  finaleOpening?: FinaleOpening;
+  finalePunish?: FinaleOpening;
   beatIndex: number;
   actor: Side;
   target: Side;
