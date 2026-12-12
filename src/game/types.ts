@@ -627,6 +627,7 @@ export interface EnemyArchetype {
   styleTip: string;
   passiveDesc: string;
   hideOneBeat: boolean;
+  alwaysRevealMove?: MoveId;
   feintChance?: number; // 0..0.4 probability a turn includes 1 feint slot
   patterns: MoveId[][];
   phase2Patterns?: MoveId[][];

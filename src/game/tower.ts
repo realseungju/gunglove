@@ -858,12 +858,23 @@ for (const id of Object.keys(REALM_NORMAL_ENEMIES) as RealmId[]) {
 
 const REALM_FLOOR_LINEUP = [0, 1, 2, 1, 2, 0, 2, 0, 1];
 
-const ARK_ENTRY_FIGHTS: Partial<Record<number, { hpScale: number; mutator: MutatorId }>> = {
-  181: { hpScale: 0.92, mutator: 'mut_mirror' },
+const ARK_ENTRY_FIGHTS: Partial<Record<number, { hpScale: number; mutator: MutatorId | null }>> = {
+  181: { hpScale: 0.92, mutator: null },
   182: { hpScale: 0.92, mutator: 'mut_wind' },
   183: { hpScale: 0.92, mutator: 'mut_shield' },
   184: { hpScale: 0.88, mutator: 'mut_ammo' },
 };
+
+const ARK_SENTINEL_INTRO = {
+  alwaysRevealMove: 'judgment_ray',
+  styleTip: '한 턴에 서로 다른 기술 3개를 섞으세요. 공개된 최후 심판은 1~2칸에서 먼저 맞혀 끊으세요.',
+  patterns: [
+    ['arc_blade', 'guard', 'backstep'],
+    ['step_in', 'arc_blade', 'guard'],
+    ['guard', 'judgment_ray', 'step_in'],
+    ['arc_blade', 'backstep', 'arc_blade'],
+  ],
+} satisfies Pick<EnemyArchetype, 'alwaysRevealMove' | 'styleTip' | 'patterns'>;
 
 export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 50) return 'relic_emperor';
@@ -938,13 +949,14 @@ export function getTowerFloorConfig(
     const maxHp = researchRun && f >= RESEARCH_START_FLOOR ? Math.round(regularHp * 0.85) : regularHp;
     const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
     const m2 = ALL_MUTATOR_IDS[(f * 11 + 4) % ALL_MUTATOR_IDS.length];
-    const mutators: MutatorId[] = arkEntry ? [arkEntry.mutator]
+    const mutators: MutatorId[] = arkEntry ? (arkEntry.mutator ? [arkEntry.mutator] : [])
       : realm.id === 'void' ? [m1 === 'mut_wind' ? 'mut_ammo' : m1]
       : m2 !== m1 ? [m1, m2] : [m1];
     return {
       floor: f,
       archetype: {
         ...base,
+        ...(f === 181 && base.id === 'ark_sentinel' ? ARK_SENTINEL_INTRO : {}),
         abyssFloor,
         name: getAbyssEncounter(abyssFloor)?.name ?? base.name,
         title: `${f}F · ${realm.icon} ${realm.name}`,
