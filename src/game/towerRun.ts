@@ -34,6 +34,8 @@ interface TowerArrival {
   hp: number;
   maxHp: number;
   cleared: boolean;
+  turns: number;
+  hpLost: number;
 }
 
 /** Models an established five-perk build that declines every new perk and rests at altars. */
@@ -55,7 +57,7 @@ export function simulateTowerRun(
     const config = getTowerFloorConfig(floor);
     let enemy = createEnemy(config.archetype);
     applyRoundStartEffects(player, enemy, config.mutators, relics, transcendence);
-    const arrival = { hp: player.hp, maxHp: player.maxHp, cleared: false };
+    const arrival: TowerArrival = { hp: player.hp, maxHp: player.maxHp, cleared: false, turns: 0, hpLost: 0 };
     arrivals.set(floor, arrival);
 
     const scout = createEnemyScoutState(4);
@@ -90,6 +92,7 @@ export function simulateTowerRun(
       }
       scout.bonusReveals = Math.min(2, bonusReveals);
       player = result.player;
+      arrival.turns = turn;
       enemy = result.enemy;
       lastExchange = result.events;
       if (result.winner) {
@@ -97,6 +100,7 @@ export function simulateTowerRun(
         break;
       }
     }
+    arrival.hpLost = Math.max(0, arrival.hp - player.hp);
     if (!arrival.cleared || floor === options.endFloor) break;
 
     const bossRelic = getTowerBossRelic(floor);

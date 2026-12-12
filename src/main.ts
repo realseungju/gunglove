@@ -55,7 +55,9 @@ import {
   getTotalSpentTranscendentPoints,
   getTranscendentUpgradeCost,
   getUpgradeCost,
-  GYM_MAX_LEVEL,
+  ATTACK_GYM_LV4_UNLOCK_FLOOR,
+  getGymAttackDamageBonus,
+  getGymSkillMaxLevel,
   GYM_SKILL_DEFS,
   isTranscendentGymUnlocked,
   isTrueEndingUnlocked,
@@ -104,6 +106,8 @@ import {
   getTowerAttackBonus,
   getTowerBossRelic,
   getTowerFloorConfig,
+  isLateAscensionRegularFloor,
+  LATE_ASCENSION_GIANT_SLAYER_CAP,
   MAX_PLAYABLE_TOWER_FLOOR,
   MUTATORS,
 } from './game/tower';
@@ -2304,7 +2308,10 @@ class GungloveApp {
 
     if (s.inspectedMutator) {
       const m = MUTATORS[s.inspectedMutator];
-      return `<span class="inspect-tag perk" style="border-color:${m.accent};color:${m.accent}">${m.icon} 링 변이 · ${m.name}</span><span class="inspect-text">${m.shortDesc}</span>`;
+      const desc = s.inspectedMutator === 'mut_giant_slayer' && isLateAscensionRegularFloor(s.towerFloor)
+        ? `강타의 현재 HP 비례 피해 · 한 타의 거인학살 합산 보너스 최대 +${LATE_ASCENSION_GIANT_SLAYER_CAP}`
+        : m.shortDesc;
+      return `<span class="inspect-tag perk" style="border-color:${m.accent};color:${m.accent}">${m.icon} 링 변이 · ${m.name}</span><span class="inspect-text">${desc}</span>`;
     }
 
     if (s.inspectedRealm && s.towerFloor !== ORIGIN_DUEL_FLOOR) {
@@ -2847,7 +2854,7 @@ class GungloveApp {
             </div>
             <div class="move-chips">
               ${!isEmpLocked && ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : ''}
-              <span class="stat-chip dmg">${st.damage}뎀</span>
+              <span class="stat-chip dmg">${st.damage + getGymAttackDamageBonus(moveId, effGym)}뎀</span>
               <span class="stat-chip acc ${accCls}">${accPct}%</span>
               <span class="stat-chip ${comboHint || isKageWeak || isValkyrieAntiAir || isZeroDayScan ? 'combo-hot-chip' : isEmpLocked ? 'emp-chip' : ''}" style="${adaptLv > 0 && !comboHint && !isEmpLocked ? 'color:#f87171;border-color:#991b1b' : ''}">${trait}</span>
             </div>
@@ -3237,15 +3244,19 @@ class GungloveApp {
       const basicRowsHtml = ALL_GYM_SKILLS.map((id) => {
         const def = GYM_SKILL_DEFS[id];
         const lv = this.meta.upgrades[id] ?? 0;
-        const cost = getUpgradeCost(lv);
+        const maxLevel = getGymSkillMaxLevel(id, this.meta.highestTowerFloor);
+        const cost = getUpgradeCost(lv, maxLevel);
         const canBuy = canUpgradeSkill(this.meta, id);
-        const pips = [0, 1, 2]
+        const pips = Array.from({ length: maxLevel }, (_, i) => i)
           .map((i) => `<span class="gym-pip ${i < lv ? 'filled' : ''}" style="${i < lv ? `background:${def.accent}` : ''}"></span>`)
           .join('');
+        const locked = lv >= maxLevel && Boolean(def.levelDescs[maxLevel]);
         const nextDesc =
-          lv < GYM_MAX_LEVEL
+          lv < maxLevel
             ? `다음 Lv${lv + 1}: ${def.levelDescs[lv]}`
-            : `MAX 마스터리: ${def.levelDescs[2]}`;
+            : locked
+              ? `${ATTACK_GYM_LV4_UNLOCK_FLOOR - 1}층 격파 시 Lv4 해금 · ${def.levelDescs[maxLevel]}`
+              : `MAX 마스터리: ${def.levelDescs[maxLevel - 1]}`;
         return `
           <div class="gym-row">
             <div class="gym-row-left">
@@ -3254,13 +3265,13 @@ class GungloveApp {
                 <div class="gym-row-head">
                   <span class="gym-skill-name" style="color:${def.accent}">${def.name}</span>
                   <span class="gym-pips">${pips}</span>
-                  <span class="gym-lv-tag">Lv${lv}/${GYM_MAX_LEVEL}</span>
+                  <span class="gym-lv-tag">Lv${lv}/${maxLevel}</span>
                 </div>
                 <div class="gym-row-desc">${nextDesc}</div>
               </div>
             </div>
             <button type="button" class="gym-buy-btn" data-gym-buy="${id}" ${canBuy ? '' : 'disabled'}>
-              ${cost === null ? 'MAX' : `${cost} PT`}
+              ${locked ? '잠김' : cost === null ? 'MAX' : `${cost} PT`}
             </button>
           </div>
         `;

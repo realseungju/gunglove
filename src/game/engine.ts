@@ -1,5 +1,5 @@
 import { isAbyssSpecialistMove } from './abyssSpecialists';
-import { createZeroGymLevels, createZeroTranscendentLevels, getPlayerAttackAccuracy } from './meta';
+import { createZeroGymLevels, createZeroTranscendentLevels, getGymAttackDamageBonus, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import {
   ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS,
@@ -7,7 +7,7 @@ import {
 } from './originDuel';
 import { hasPerk } from './perks';
 import { hasRelic } from './relics';
-import { getRealmForFloor, getTowerAttackBonus, RAMSES_DESERT_AIM_BONUS } from './tower';
+import { getRealmForFloor, getTowerAttackBonus, isLateAscensionRegularFloor, LATE_ASCENSION_GIANT_SLAYER_CAP, RAMSES_DESERT_AIM_BONUS } from './tower';
 import type {
   BeatEvent,
   EnemyArchetype,
@@ -527,6 +527,7 @@ export function resolveExchange(
   const originDuel = towerFloor === ORIGIN_DUEL_FLOOR && initialEnemy.spriteId === 'origin';
   const towerAtkBonus = originDuel ? ORIGIN_DUEL_ATTACK_BONUS : getTowerAttackBonus(towerFloor);
   const activeRealm = originDuel ? null : getRealmForFloor(towerFloor)?.id ?? null;
+  const giantSlayerCap = isLateAscensionRegularFloor(towerFloor) ? LATE_ASCENSION_GIANT_SLAYER_CAP : Infinity;
   const player = cloneFighter(initialPlayer);
   const enemy = cloneFighter(initialEnemy);
   if (originDuel) enemy.ammo = enemy.maxAmmo;
@@ -2865,6 +2866,11 @@ export function resolveExchange(
       let pierceGuard = stats.guardPierce || isRelicGoldenBullet;
       const wasCounter = actor.counterReady;
       const bonusTags: string[] = [];
+      const gymPower = isPlayer ? getGymAttackDamageBonus(move, effectiveGym) : 0;
+      if (gymPower > 0) {
+        damage += gymPower;
+        bonusTags.push(`Lv4 훈련 +${gymPower}`);
+      }
       if (isPlayer && activeRealm === 'ark' && beatIndex === lastPlayerAttackBeat && distinctArkPlan) {
         damage += 3;
         pierceGuard = true;
@@ -2964,23 +2970,22 @@ export function resolveExchange(
         damage += towerAtkBonus;
         bonusTags.push(`⚔️ 초월 위력 +${towerAtkBonus}`);
       }
-      if (!isPlayer && GIANT_SLAYER_MOVES.has(move)) {
-        const gsBonus = calcGiantSlayerBonus(target.hp, true);
-        if (gsBonus > 0) {
-          damage += gsBonus;
-          bonusTags.push(`🩸 거인 학살 +${gsBonus}`);
+      if (!isPlayer) {
+        const signature = GIANT_SLAYER_MOVES.has(move);
+        const giantSlayer = signature || towerAtkBonus > 0
+          ? Math.min(giantSlayerCap, calcGiantSlayerBonus(target.hp, signature))
+          : 0;
+        if (giantSlayer > 0) {
+          damage += giantSlayer;
+          bonusTags.push(signature ? `🩸 거인 학살 +${giantSlayer}` : `🩸 초월 거인학살 +${giantSlayer}`);
         }
-      } else if (!isPlayer && towerAtkBonus > 0) {
-        const towerGs = calcGiantSlayerBonus(target.hp, false);
-        if (towerGs > 0) {
-          damage += towerGs;
-          bonusTags.push(`🩸 초월 거인학살 +${towerGs}`);
+        if (hasMut('mut_giant_slayer') && stats.damage >= 4) {
+          const bonus = Math.min(giantSlayerCap - giantSlayer, Math.max(1, Math.round(target.hp * 0.15)));
+          if (bonus > 0) {
+            damage += bonus;
+            bonusTags.push(`🩸 변이 거인학살 +${bonus}`);
+          }
         }
-      }
-      if (!isPlayer && hasMut('mut_giant_slayer') && stats.damage >= 4) {
-        const mutGs = Math.max(1, Math.round(target.hp * 0.15));
-        damage += mutGs;
-        bonusTags.push(`🩸 변이 거인학살 +${mutGs}`);
       }
       // === MUTATORS: Blood Arena (+1), Sniper Ring (dist>=3 +2), Melee Thorns (dist<=2 -1 reflect) ===
       if (hasMut('mut_blood')) {

@@ -20,7 +20,10 @@ import type {
 export const GYM_STORAGE_KEY = 'gunglove_meta_v1';
 export const RUN_STORAGE_KEY = 'gunglove_active_run_v1';
 export const GYM_MAX_LEVEL = 3;
-export const GYM_LEVEL_COSTS = [1, 2, 3] as const;
+export const GYM_LEVEL_COSTS = [1, 2, 3, 4] as const;
+export const ATTACK_GYM_LV4_UNLOCK_FLOOR = 81;
+const ATTACK_GYM_LV4_DAMAGE = 2;
+const ATTACK_GYM_LV4_DESC = `기본 피해 +${ATTACK_GYM_LV4_DAMAGE}`;
 
 export const ALL_GYM_SKILLS: GymSkillId[] = [
   'jab',
@@ -37,7 +40,7 @@ export interface GymSkillDef {
   name: string;
   gunLabel: string;
   accent: string;
-  levelDescs: [string, string, string];
+  levelDescs: [string, string, string, string?];
 }
 
 export const GYM_SKILL_DEFS: Record<GymSkillId, GymSkillDef> = {
@@ -50,6 +53,7 @@ export const GYM_SKILL_DEFS: Record<GymSkillId, GymSkillDef> = {
       '잽 기본 명중 +7% (80% → 87%)',
       '잽 기본 명중 +14% (94%)',
       '잽 명중 100% · 표식 적 연잽 피해 +1',
+      ATTACK_GYM_LV4_DESC,
     ],
   },
   cross: {
@@ -61,6 +65,7 @@ export const GYM_SKILL_DEFS: Record<GymSkillId, GymSkillDef> = {
       '라이트 기본 명중 +8% (75% → 83%)',
       '라이트 기본 명중 +16% (91%)',
       '라이트 명중 100% · 코너 반동 빈틈 면제',
+      ATTACK_GYM_LV4_DESC,
     ],
   },
   upper: {
@@ -72,6 +77,7 @@ export const GYM_SKILL_DEFS: Record<GymSkillId, GymSkillDef> = {
       '어퍼컷 기본 명중 +8% (75% → 83%)',
       '어퍼컷 기본 명중 +16% (91%)',
       '어퍼컷 명중 100% · 벽꿍 +1 · 2칸 감쇠 70%→85% 완화',
+      ATTACK_GYM_LV4_DESC,
     ],
   },
   hook: {
@@ -83,6 +89,7 @@ export const GYM_SKILL_DEFS: Record<GymSkillId, GymSkillDef> = {
       '훅 기본 명중 +7% (80% → 87%)',
       '훅 명중 +14% · 실드 파쇄 피해 +1',
       '훅 명중 100% · 실드 파쇄 시 탄창 +1 회수',
+      ATTACK_GYM_LV4_DESC,
     ],
   },
   step_in: {
@@ -412,15 +419,24 @@ export function getEffectiveGymLevels(meta?: GymMetaState | null): GymLevels {
   return { ...meta.upgrades };
 }
 
-export function getUpgradeCost(currentLevel: number): number | null {
-  if (currentLevel < 0 || currentLevel >= GYM_MAX_LEVEL) return null;
-  return GYM_LEVEL_COSTS[currentLevel];
+export function getGymSkillMaxLevel(skill: GymSkillId, highestFloor = 31): number {
+  return highestFloor >= ATTACK_GYM_LV4_UNLOCK_FLOOR ? GYM_SKILL_DEFS[skill].levelDescs.length : GYM_MAX_LEVEL;
+}
+
+export function getGymAttackDamageBonus(move: MoveId, levels: GymLevels): number {
+  if (move !== 'jab' && move !== 'cross' && move !== 'upper' && move !== 'hook') return 0;
+  return levels[move] >= 4 ? ATTACK_GYM_LV4_DAMAGE : 0;
+}
+
+export function getUpgradeCost(currentLevel: number, maxLevel = GYM_MAX_LEVEL): number | null {
+  if (currentLevel < 0 || currentLevel >= maxLevel) return null;
+  return GYM_LEVEL_COSTS[currentLevel] ?? null;
 }
 
 export function getTotalSpentPoints(upgrades: GymLevels): number {
   let spent = 0;
   for (const id of ALL_GYM_SKILLS) {
-    const lv = Math.max(0, Math.min(GYM_MAX_LEVEL, upgrades[id] ?? 0));
+    const lv = Math.max(0, Math.min(GYM_SKILL_DEFS[id].levelDescs.length, upgrades[id] ?? 0));
     for (let i = 0; i < lv; i++) {
       spent += GYM_LEVEL_COSTS[i];
     }
@@ -429,13 +445,13 @@ export function getTotalSpentPoints(upgrades: GymLevels): number {
 }
 
 export function canUpgradeSkill(meta: GymMetaState, skill: GymSkillId): boolean {
-  const cost = getUpgradeCost(meta.upgrades[skill] ?? 0);
+  const cost = getUpgradeCost(meta.upgrades[skill] ?? 0, getGymSkillMaxLevel(skill, meta.highestTowerFloor));
   return cost !== null && meta.points >= cost;
 }
 
 export function purchaseGymUpgrade(meta: GymMetaState, skill: GymSkillId): GymMetaState {
   const cur = meta.upgrades[skill] ?? 0;
-  const cost = getUpgradeCost(cur);
+  const cost = getUpgradeCost(cur, getGymSkillMaxLevel(skill, meta.highestTowerFloor));
   if (cost === null || meta.points < cost) return meta;
   return {
     ...meta,
@@ -650,10 +666,14 @@ export function loadGymMeta(): GymMetaState {
     if (!raw) return createDefaultGymMeta();
     const parsed = JSON.parse(raw) as Partial<GymMetaState>;
     const defaults = createDefaultGymMeta();
+    const highestTowerFloor = typeof parsed.highestTowerFloor === 'number'
+      ? Math.max(31, Math.min(200, Math.floor(parsed.highestTowerFloor)))
+      : 31;
     const upgrades = createZeroGymLevels();
     for (const id of ALL_GYM_SKILLS) {
       const val = parsed.upgrades?.[id];
-      upgrades[id] = typeof val === 'number' ? Math.max(0, Math.min(GYM_MAX_LEVEL, Math.floor(val))) : 0;
+      const maxLevel = getGymSkillMaxLevel(id, highestTowerFloor);
+      upgrades[id] = typeof val === 'number' ? Math.max(0, Math.min(maxLevel, Math.floor(val))) : 0;
     }
     const transcendentUpgrades = createZeroTranscendentLevels();
     for (const id of ALL_TRANSCENDENT_SKILLS) {
@@ -708,10 +728,7 @@ export function loadGymMeta(): GymMetaState {
               ),
             )
           : {},
-      highestTowerFloor:
-        typeof parsed.highestTowerFloor === 'number'
-          ? Math.max(31, Math.min(200, Math.floor(parsed.highestTowerFloor)))
-          : 31,
+      highestTowerFloor,
       clearedTowerBossFloors: Array.isArray(parsed.clearedTowerBossFloors)
         ? parsed.clearedTowerBossFloors.filter((n): n is number => typeof n === 'number' && n >= 100)
         : [],

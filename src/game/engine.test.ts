@@ -1903,7 +1903,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(getTowerAttackBonus(70)).toBe(4);
     expect(getTowerAttackBonus(100)).toBe(5);
     expect([87, 88, 89, 90, 91].map(getTowerAttackBonus)).toEqual([5, 4, 4, 4, 5]);
-    expect([88, 89, 90].map(floor => getTowerFloorConfig(floor).archetype.maxHp)).toEqual([67, 70, 90]);
+    expect([88, 89, 90].map(floor => getTowerFloorConfig(floor).archetype.maxHp)).toEqual([50, 53, 90]);
     expect(calcScaledHeal(20, 0.35, 8)).toBe(8);
     expect(calcScaledHeal(60, 0.35, 8)).toBe(21);
     expect(calcGiantSlayerBonus(22, true)).toBe(0);
@@ -2099,14 +2099,14 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(cross3?.type).toBe('attack_whiff');
   });
 
-  it('Balance Overhaul v2.5: Uncapped Tower HP scaling, HP tune curve/heal brake, Marked Cross guard check, Godslayer Rail speed 2 & Pierce Scope falloff', () => {
-    // 1. Tower HP scaling uncapped beyond 40 & bosses scale up to 90 HP
+  it('Balance Overhaul v2.5: Tower HP scaling, HP tune curve/heal brake, Marked Cross guard check, Godslayer Rail speed 2 & Pierce Scope falloff', () => {
+    // 1. Tower HP scaling, late regular floor relief, and separate boss stats
     const f31 = getTowerFloorConfig(31);
     const f52 = getTowerFloorConfig(52);
     const f95 = getTowerFloorConfig(95);
     expect(f31.archetype.maxHp).toBeGreaterThanOrEqual(26);
     expect(f52.archetype.maxHp).toBeGreaterThanOrEqual(41);
-    expect(f95.archetype.maxHp).toBeGreaterThanOrEqual(72);
+    expect(f95.archetype.maxHp).toBe(60);
     expect(TOWER_BOSSES[50].maxHp).toBe(52);
     expect(TOWER_BOSSES[70].maxHp).toBe(78);
     expect(TOWER_BOSSES[100].maxHp).toBe(108);
@@ -2458,5 +2458,45 @@ describe('Ramses 140F distance counterplay', () => {
       expect(guard.enemy.hp).toBe(guard.enemy.maxHp - 12 + heal);
       expect(guard.enemy.shield).toBe(2);
     }
+  });
+});
+
+
+describe('late Ascension regular fights and attack Lv4', () => {
+  it('caps the combined proportional bonus on a regular floor and retains the boss damage rule', () => {
+    const player = { ...createPlayer(), pos: 1, hp: 100, maxHp: 100 };
+    const enemy = { ...createEnemy(getTowerFloorConfig(89).archetype), pos: 3 };
+    const hitAt = (floor: number) => resolveExchange(player, enemy, ['step_in'], ['flame_lance'],
+      [], undefined, () => 0.05, undefined, [], ['mut_giant_slayer'], floor).events
+      .find(event => event.actor === 'enemy' && event.move === 'flame_lance' && event.type === 'attack_hit');
+    const capped = hitAt(89);
+    const bossRule = hitAt(90);
+    expect(capped?.bonusTags).toContain('🩸 거인 학살 +4');
+    expect(capped?.bonusTags.some(tag => tag.includes('변이 거인학살'))).toBe(false);
+    expect(bossRule?.bonusTags).toContain('🩸 거인 학살 +19');
+    expect(bossRule?.bonusTags).toContain('🩸 변이 거인학살 +15');
+  });
+
+  it('unlocks one attack upgrade for four points after 80F and refunds its cost', () => {
+    const defaults = createDefaultGymMeta();
+    const meta = { ...defaults, points: 10, highestTowerFloor: 80,
+      upgrades: { ...defaults.upgrades, jab: 3, slip: 3 } };
+    expect(purchaseGymUpgrade(meta, 'jab')).toBe(meta);
+    const unlocked = recordTowerProgress(meta, 80).nextMeta;
+    expect(purchaseGymUpgrade(unlocked, 'slip')).toBe(unlocked);
+    const trained = purchaseGymUpgrade(unlocked, 'jab');
+    expect(trained.upgrades.jab).toBe(4);
+    expect(trained.points).toBe(unlocked.points - 4);
+    expect(purchaseGymUpgrade(trained, 'jab')).toBe(trained);
+    expect(resetGymUpgrades(trained).points).toBe(unlocked.points + 12);
+    expect(getEffectiveGymLevels({ ...trained, pureMode: true }).jab).toBe(0);
+
+    const player = { ...createPlayer(), pos: 1 };
+    const enemy = { ...createEnemy(getTowerFloorConfig(81).archetype), pos: 2 };
+    const hit = (base: typeof trained) => resolveExchange(player, enemy, ['jab'], ['step_in'],
+      [], undefined, () => 0.05, getEffectiveGymLevels(base), [], [], 81)
+      .events.find(event => event.actor === 'player' && event.type === 'attack_hit');
+    expect(hit(trained)?.bonusTags).toContain('Lv4 훈련 +2');
+    expect(hit(trained)?.damage).toBe((hit(unlocked)?.damage ?? 0) + 2);
   });
 });

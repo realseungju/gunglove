@@ -284,6 +284,12 @@ export const MUTATORS: Record<MutatorId, MutatorDef> = {
   },
 };
 
+export const LATE_ASCENSION_GIANT_SLAYER_CAP = 4;
+
+export function isLateAscensionRegularFloor(floor: number | null | undefined): boolean {
+  return floor !== null && floor !== undefined && floor >= 81 && floor <= 99 && floor !== 90;
+}
+
 export function getTowerAttackBonus(floor: number | null | undefined): number {
   if (floor === null || floor === undefined || floor < 31) return 0;
   if (floor <= 45) return 1;
@@ -941,6 +947,7 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
   const archetypeOffset = Math.round((base.maxHp - 24) * 0.5);
   const hpRelief = f === 88 || f === 89 ? 8 : 0;
   const scaledHp = Math.max(26, Math.round(30 + (f - 31) * 0.78 + archetypeOffset) - hpRelief);
+  const maxHp = isLateAscensionRegularFloor(f) ? Math.round(scaledHp * 0.75) : scaledHp;
 
   // Assign 1 mutator on 31..50, 2 distinct mutators on 51..99!
   const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
@@ -952,7 +959,7 @@ export function getTowerFloorConfig(floor: number, savedEnemyId?: FighterSpriteI
     archetype: {
       ...base,
       title: `${f}F · 초월 ${base.title.replace(/^R\d+\s*·\s*/, '')}`,
-      maxHp: scaledHp,
+      maxHp,
       feintChance: Math.min(0.55, (base.feintChance ?? 0.2) + 0.1),
     },
     mutators,
