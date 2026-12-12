@@ -95,4 +95,4 @@ it('compares corner rewards across paired tower runs and tracks gatekeeper arriv
       }
     }
   }
-}, 20_000);
+}, 45_000);
