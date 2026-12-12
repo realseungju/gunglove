@@ -858,6 +858,13 @@ for (const id of Object.keys(REALM_NORMAL_ENEMIES) as RealmId[]) {
 
 const REALM_FLOOR_LINEUP = [0, 1, 2, 1, 2, 0, 2, 0, 1];
 
+const ARK_ENTRY_FIGHTS: Partial<Record<number, { hpScale: number; mutator: MutatorId }>> = {
+  181: { hpScale: 0.92, mutator: 'mut_mirror' },
+  182: { hpScale: 0.92, mutator: 'mut_wind' },
+  183: { hpScale: 0.92, mutator: 'mut_shield' },
+  184: { hpScale: 0.88, mutator: 'mut_ammo' },
+};
+
 export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 50) return 'relic_emperor';
   if (floor === 70) return 'relic_asura';
@@ -925,11 +932,14 @@ export function getTowerFloorConfig(
     const abyssFloor = slot === normalSlot ? f : realm.floorStart + slot;
     const scaledHp = f >= 191 ? Math.round(196 + (f - 191) * 1.05)
       : f >= 151 ? Math.round(170 + (f - 151) * 0.86) : Math.round(92 + (f - 101) * 1.6);
+    const arkEntry = ARK_ENTRY_FIGHTS[f];
     const specialistHp = getAbyssSpecialistHp(scaledHp, base.id);
-    const maxHp = researchRun && f >= RESEARCH_START_FLOOR ? Math.round(specialistHp * 0.85) : specialistHp;
+    const regularHp = arkEntry ? Math.round(specialistHp * arkEntry.hpScale) : specialistHp;
+    const maxHp = researchRun && f >= RESEARCH_START_FLOOR ? Math.round(regularHp * 0.85) : regularHp;
     const m1 = ALL_MUTATOR_IDS[(f * 5 + 1) % ALL_MUTATOR_IDS.length];
     const m2 = ALL_MUTATOR_IDS[(f * 11 + 4) % ALL_MUTATOR_IDS.length];
-    const mutators: MutatorId[] = realm.id === 'void' ? [m1 === 'mut_wind' ? 'mut_ammo' : m1]
+    const mutators: MutatorId[] = arkEntry ? [arkEntry.mutator]
+      : realm.id === 'void' ? [m1 === 'mut_wind' ? 'mut_ammo' : m1]
       : m2 !== m1 ? [m1, m2] : [m1];
     return {
       floor: f,

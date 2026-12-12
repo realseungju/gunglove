@@ -65,6 +65,28 @@ describe('Abyss Staircase regular encounters', () => {
     }
   });
 
+  it('eases only the first four Ark floors and stacks their HP relief with research', () => {
+    const entries = [
+      [181, 180, 153, 'mut_mirror'],
+      [182, 178, 151, 'mut_wind'],
+      [183, 167, 142, 'mut_shield'],
+      [184, 171, 145, 'mut_ammo'],
+    ] as const;
+    for (const [floor, hp, researchHp, mutator] of entries) {
+      const standard = getTowerFloorConfig(floor);
+      const research = getTowerFloorConfig(floor, undefined, true);
+      expect(standard.archetype.maxHp).toBe(hp);
+      expect(research.archetype.maxHp).toBe(researchHp);
+      expect(standard.mutators).toEqual([mutator]);
+      expect(research.mutators).toEqual(standard.mutators);
+      expect(standard.realm?.id).toBe('ark');
+    }
+    expect(getTowerFloorConfig(185).archetype.maxHp).toBe(183);
+    expect(getTowerFloorConfig(185).mutators).toEqual(['mut_giant_slayer', 'mut_blood']);
+    expect(getTowerFloorConfig(190).archetype.maxHp).toBe(235);
+    expect(getTowerFloorConfig(190, undefined, true)).toEqual(getTowerFloorConfig(190));
+  });
+
   it('allows the pressure cannon to be interrupted by an earlier hit from three tiles', () => {
     const player = { ...createPlayer(), pos: 1 };
     const enemy = { ...createEnemy(getTowerFloorConfig(113).archetype), pos: 5 };
