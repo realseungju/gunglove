@@ -15,7 +15,9 @@ const loadouts: { perks: PerkId[]; researchRun: ResearchRunSetup }[] = [
   { perks: ['drum_mag', 'flash_breaker', ...shared], researchRun: { regular: 'drum_mag', fusion: 'flash_breaker' } },
   { perks: ['vamp_rounds', 'inferno_hammer', ...shared], researchRun: { regular: 'vamp_rounds', fusion: 'inferno_hammer' } },
 ];
-const seeds = Array.from({ length: 120 }, (_, index) => 26_122_550 + index * 7_919);
+// Keep the full comparison reproducible without running it on every Pages build.
+const seedCount = process.env.GUNGLOVE_FULL_RESEARCH_BENCH === '1' ? 120 : 12;
+const seeds = Array.from({ length: seedCount }, (_, index) => 26_122_550 + index * 7_919);
 const budget = 200;
 
 type Course = ReturnType<typeof simulateTowerRun>['arrivals'];

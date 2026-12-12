@@ -82,3 +82,11 @@ HP 160으로 출발한 성장 빌드 대조군은 200층 무부활 격파가 20/
 | 200층 첫 격파 평균 턴 · 세 조건 공통 성공 3쌍 | 170.67 | 163.67 | 163.67 |
 
 같은 보스부터 재도전하는 경우의 HP는 입장 당시 최대 HP의 75% 이상이다. 도착 HP가 그보다 높으면 해당 HP를 사용한다. 브라우저에서 1 PT 예약 저장, 181층 일반 적 HP, 190층 KO 직후 재접속, 200층 부활 포기 전후 재접속, 해당 보스부터 재시작과 보상 1회 지급을 확인했다. 봇은 준비된 두 빌드를 사용했으며, 표에 적은 완주율은 플레이어 승률 추정치로 사용하지 않는다.
+
+전체 비교를 재현하는 PowerShell 명령이다. 기본 테스트는 같은 비교를 전략·조합별 12개 시드로 실행한다.
+
+```powershell
+$env:GUNGLOVE_FULL_RESEARCH_BENCH = '1'
+npm test -- src/game/researchCourseBalance.test.ts
+Remove-Item Env:GUNGLOVE_FULL_RESEARCH_BENCH
+```
