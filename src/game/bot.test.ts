@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { choosePlayerBotPlan, makeRng, PLAYER_BOT_STYLES, simulateStrategy, simulateTowerBosses, type BotStrategy } from './bot';
+import { choosePlayerBotPlan, makeRng, PLAYER_BOT_KNOWLEDGE, PLAYER_BOT_STYLES, simulateStrategy, simulateTowerBosses, type BotStrategy } from './bot';
 import { canAffordMoveAt, createEnemy, createPlayer } from './engine';
 import { createZeroGymLevels } from './meta';
 import { MOVES } from './moves';
@@ -196,10 +196,26 @@ describe('player-style tower bots', () => {
     ];
     for (const style of PLAYER_BOT_STYLES) {
       for (const seed of [261211, 398132, 582932]) {
-        const plan = (beats: PlannedBeat[]) => choosePlayerBotPlan(style, player, enemy, beats, gym, [], [], makeRng(seed));
-        expect(plan(display)).toEqual(plan(alternative));
+        for (const knowledge of [undefined, 'unfamiliar', 'adaptive'] as const) {
+          const plan = (beats: PlannedBeat[]) =>
+            choosePlayerBotPlan(style, player, enemy, beats, gym, [], [], makeRng(seed), [], knowledge);
+          expect(plan(display)).toEqual(plan(alternative));
+        }
       }
     }
+  });
+
+  it('only reveals the actual masked action to the oracle without changing the enemy plan', () => {
+    const enemyPlan: PlannedBeat[] = [
+      { move: 'origin_counter_jab', displayMove: 'guard', isFeint: true, hidden: true },
+    ];
+    const atTwoSpaces = { ...enemy, pos: player.pos + 2 };
+    const plans = PLAYER_BOT_KNOWLEDGE.map(knowledge => choosePlayerBotPlan(
+      'reader', player, atTwoSpaces, enemyPlan, gym, [], [], makeRng(261_211), [], knowledge,
+    ));
+    expect(plans[0]).toEqual(plans[1]);
+    expect(plans[2]).toEqual(['backstep']);
+    expect(enemyPlan[0]).toEqual({ move: 'origin_counter_jab', displayMove: 'guard', isFeint: true, hidden: true });
   });
 
   it('uses selectable moves that are affordable and unlocked on each planning beat', () => {

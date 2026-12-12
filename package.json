@@ -10,6 +10,7 @@
     "test": "vitest run",
     "bot": "vitest run src/game/bot.test.ts",
     "bot:check": "vite-node --script tools/check-bots.ts",
+    "bot:loadouts": "vite-node --script tools/benchmark-bot-loadouts.ts",
     "cap:sync": "npm run build && npx cap sync android",
     "cap:open": "npx cap open android"
   },

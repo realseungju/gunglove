@@ -99,6 +99,8 @@ function getVisibleMove(beat: PlannedBeat): MoveId | null {
 
 export const PLAYER_BOT_STYLES = ['pressure', 'outbox', 'counter', 'rookie', 'careful', 'combo', 'reader'] as const;
 export type PlayerBotStyle = typeof PLAYER_BOT_STYLES[number];
+export const PLAYER_BOT_KNOWLEDGE = ['unfamiliar', 'adaptive', 'oracle'] as const;
+export type PlayerBotKnowledge = typeof PLAYER_BOT_KNOWLEDGE[number];
 
 const PLAYER_STYLE_WEIGHTS: Record<PlayerBotStyle, Partial<Record<MoveId, number>>> = {
   pressure: { jab: 2.2, cross: 0, upper: 1.6, hook: 2, step_in: 1.5, backstep: 0, slip: 0.2 },
@@ -123,6 +125,7 @@ export function choosePlayerBotPlan(
   lastExchange: readonly BeatEvent[],
   rng: () => number,
   research: readonly PerkResearchId[] = [],
+  knowledge?: PlayerBotKnowledge,
 ): MoveId[] {
   const plan: MoveId[] = [];
   let playerPos = player.pos;
@@ -134,28 +137,35 @@ export function choosePlayerBotPlan(
   const rookie = style === 'rookie';
   const careful = style === 'careful';
   const combo = style === 'combo';
-  const reader = style === 'reader';
-  const isArk = getRealmForFloor(enemy.abyssFloor)?.id === 'ark';
-  const avoidRepeats = isArk && (!rookie || lastExchange.some(event =>
+  const readsWeakness = knowledge === undefined ? style === 'reader' : knowledge !== 'unfamiliar';
+  const readsTells = !rookie || knowledge !== undefined;
+  const observations = knowledge === 'unfamiliar' ? [] : lastExchange;
+  const isArk = knowledge !== 'unfamiliar' && getRealmForFloor(enemy.abyssFloor)?.id === 'ark';
+  const avoidRepeats = isArk && (readsWeakness || !rookie || observations.some(event =>
     event.bonusTags.includes('⚖️ 신벌 · 반복 행동 무효')));
-  const observedMoves = reader ? enemyPlan.map(getVisibleMove) : [];
+  // Only the chooser receives revealed beats. The exchange still resolves the original feints.
+  const planningBeats = knowledge === 'oracle'
+    ? enemyPlan.map(beat => ({ ...beat, hidden: false, feintRevealed: true }))
+    : enemyPlan;
+  const observedMoves = readsWeakness ? planningBeats.map(getVisibleMove) : [];
+  const tracksDragon = Boolean(knowledge && readsWeakness && enemy.spriteId === 'bahamut');
   const counterBeat = observedMoves.indexOf('origin_counter_jab');
   const haloOpening = enemy.finaleOpening === 'metatron' ? 2 : enemy.metatronAftershock ? 1 : 0;
   const lowHp = player.hp / player.maxHp < 0.35;
-  const stalled = lastExchange.length > 0 && !lastExchange.some(event =>
+  const stalled = observations.length > 0 && !observations.some(event =>
     event.actor === 'player' && event.type === 'attack_hit' && event.damage > 0);
-  const recentPressure = lastExchange.filter(event => event.actor === 'enemy' &&
+  const recentPressure = observations.filter(event => event.actor === 'enemy' &&
     (event.type === 'attack_hit' || event.type === 'attack_whiff' || event.type === 'attack_dodged')).length >= 2;
 
-  for (const [beatIndex, beat] of enemyPlan.entries()) {
-    const visibleMove = rookie ? null : getVisibleMove(beat);
+  for (const [beatIndex, beat] of planningBeats.entries()) {
+    const visibleMove = readsTells ? getVisibleMove(beat) : null;
     const visible = visibleMove ? MOVES[visibleMove] : null;
     const distance = enemyPos - playerPos;
     const closeOnTell = Math.max(1, distance - (visible?.advanceBefore ?? 0));
     const threatened = visible?.kind === 'attack' &&
       closeOnTell >= visible.minRange && closeOnTell <= visible.maxRange;
-    const guessedThreat = !rookie && !visible && recentPressure && distance <= 3;
-    const projectedAmmo = projectAmmoTimeline(player.ammo, player.maxAmmo, plan, enemyPlan, gym, overdrive, research)
+    const guessedThreat = readsTells && !visible && recentPressure && distance <= 3;
+    const projectedAmmo = projectAmmoTimeline(player.ammo, player.maxAmmo, plan, planningBeats, gym, overdrive, research)
       .at(-1) ?? player.ammo;
     const reversed = enemy.tempoReversedBeat === beatIndex;
     const movesUntilCounter = counterBeat > beatIndex ? observedMoves.slice(beatIndex, counterBeat) : [];
@@ -179,13 +189,13 @@ export function choosePlayerBotPlan(
       if (stats.kind === 'attack') {
         const actsFirst = visible
           ? (reversed ? stats.speed <= visible.speed : stats.speed >= visible.speed)
-          : !rookie && beat.hintKind === 'heavy' && !reversed && stats.speed > 2;
+          : readsTells && beat.hintKind === 'heavy' && !reversed && stats.speed > 2;
         const approach = actsFirst ? distance : closeOnTell;
         const advance = Math.min(stats.advanceBefore, enemyPos - playerPos - 1);
         const stepsToShot = Math.max(1, approach - advance);
         const min = move === 'cross' && previousMove === 'jab' ? 1 : stats.minRange;
         const max = move === 'cross' && marked && !enemy.rangeInverted ? 5 : stats.maxRange;
-        const extraReach = reader && openForFollowUp && beatIndex < haloOpening && move === 'hook'
+        const extraReach = readsWeakness && openForFollowUp && beatIndex < haloOpening && move === 'hook'
           ? METATRON_OVERLOAD_HOOK_REACH : 0;
         const gap = Math.max(0, min - stepsToShot, stepsToShot - max - extraReach);
         score += gap === 0 ? 3 + stats.damage * 0.4 : -3 * gap;
@@ -201,9 +211,15 @@ export function choosePlayerBotPlan(
           if (previousMove === 'hook' && move === 'upper') score += 4.5;
           if (move === 'jab' && beatIndex < 2 && !overdrive && projectedAmmo >= 3) score += 1.6;
         }
-        if (reader && gap === 0) {
+        if (readsWeakness && gap === 0) {
           if (visible?.interruptible && actsFirst && stepsToShot <= 2) score += 5;
           if (openForFollowUp || (visibleMove === 'origin_counter_jab' && distance >= 3 && advance === 0)) score += 5.5;
+          if (knowledge && visibleMove === 'mummy_bind' && actsFirst && stepsToShot >= 3) score += 7;
+          if (tracksDragon) {
+            if (move === 'hook' && (visibleMove === 'dragon_scales' || shielded) && !enemy.dragonScaleLockTurns) score += 7;
+            if (move === 'upper' && (enemy.abyssBossOpening === 'core' || previousMove === 'hook')) score += 6;
+            if (shielded && (move === 'jab' || move === 'cross')) score -= 3;
+          }
         }
         if (gap === 0 && move === 'cross' && marked) score += 0.7;
         if (lowHp && threatened && !actsFirst) score -= 1.7;
@@ -226,11 +242,16 @@ export function choosePlayerBotPlan(
 
       if (careful && move === 'backstep' && playerPos > RING_MIN && projectedAmmo <= 2 && !overdrive) score += 4;
       if (careful && move === 'slip' && (!threatened || visible?.unslippable)) score -= 5;
-      if (reader && move === 'slip' && visible?.unslippable) score -= 8;
-      if (reader && move === 'backstep' && playerPos > RING_MIN &&
+      if (readsWeakness && move === 'slip' && visible?.unslippable) score -= 8;
+      if (readsWeakness && move === 'backstep' && playerPos > RING_MIN &&
           ((movesUntilCounter.length > 0 && distanceBeforeCounter < 3) ||
             (visibleMove === 'origin_counter_jab' && distance === 2))) score += 8;
-      if (reader && move === 'step_in' && observedMoves[beatIndex + 1] === 'judgment_ray' && distance >= 3) score += 5;
+      if (readsWeakness && move === 'step_in' && observedMoves[beatIndex + 1] === 'judgment_ray' && distance >= 3) score += 5;
+
+      if (tracksDragon && move === 'step_in' && ((distance >= 3 && shielded) ||
+          (distance === 2 && visibleMove === 'dragon_breath'))) score += 5;
+      if (knowledge && readsWeakness && visibleMove === 'origin_counter_jab' && distance >= 3 &&
+          distance - stats.advanceBefore < 3) score -= 8;
 
       if (score > bestScore) {
         bestScore = score;
@@ -245,6 +266,7 @@ export function choosePlayerBotPlan(
     playerPos = Math.max(RING_MIN, playerPos - picked.recoilAfter);
     if (visible) enemyPos = Math.min(RING_MAX, enemyPos + visible.recoilAfter);
     const inCloseRange = enemyPos - playerPos <= 2;
+    if (tracksDragon && visibleMove === 'dragon_scales' && !enemy.dragonScaleLockTurns) shielded = true;
     if (bestMove === 'hook' && inCloseRange) shielded = false;
     if (bestMove === 'jab' && distance <= 4) marked = true;
     if (bestMove === 'cross') marked = false;

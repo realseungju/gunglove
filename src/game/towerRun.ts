@@ -1,4 +1,4 @@
-import { choosePlayerBotPlan, chooseTowerRunPlan, makeRng, type PlayerBotStyle } from './bot';
+import { choosePlayerBotPlan, chooseTowerRunPlan, makeRng, type PlayerBotKnowledge, type PlayerBotStyle } from './bot';
 import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout, revealOpeningMove } from './enemies';
 import { acceptOriginMercy, applyRoundStartEffects, cloneFighter, createEnemy, createPlayer, resolveExchange } from './engine';
 import {
@@ -30,6 +30,7 @@ export interface TowerRunOptions {
   gym: GymLevels;
   transcendence: TranscendentGymLevels;
   playerStyle?: PlayerBotStyle;
+  knowledge?: PlayerBotKnowledge;
   researchRun?: ResearchRunSetup;
   researchBalance?: 'existing' | 'relief' | 'checkpoint';
   allowOriginMercy?: boolean;
@@ -100,7 +101,10 @@ export function simulateTowerRun(
         }
         const readyResearch = getAvailablePerkResearch(options.researchRun, perks, player.usedPerkResearch);
         const plan = options.playerStyle
-          ? choosePlayerBotPlan(options.playerStyle, player, enemy, enemyPlan, gym, perks, lastExchange, makeRng(turnSeed + 297_173), readyResearch)
+          ? choosePlayerBotPlan(
+            options.playerStyle, player, enemy, enemyPlan, gym, perks, lastExchange,
+            makeRng(turnSeed + 297_173), readyResearch, options.knowledge,
+          )
           : chooseTowerRunPlan(player, enemy, enemyPlan, gym);
         const result = resolveExchange(
           player, enemy, plan, enemyPlan.map((beat) => beat.move), perks,
