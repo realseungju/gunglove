@@ -420,6 +420,8 @@ export type FinaleOpening = 'metatron' | 'origin';
 
 export interface FighterState {
   finaleOpening?: FinaleOpening;
+  metatronAftershock?: true;
+  originMercyUsed?: true;
   originCounterJabShown?: true;
   originCounterJabCooldown?: number;
   abyssFloor?: number;

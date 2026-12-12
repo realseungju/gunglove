@@ -1,8 +1,9 @@
+import { METATRON_OVERLOAD_HOOK_REACH } from './abyssGatekeepers';
 import { isAbyssSpecialistMove } from './abyssSpecialists';
 import { createZeroGymLevels, createZeroTranscendentLevels, getGymAttackDamageBonus, getPlayerAttackAccuracy } from './meta';
 import { getEffectiveMoveStats, MOVES, RING_MAX, RING_MIN } from './moves';
 import {
-  ORIGIN_COUNTER_JAB_COOLDOWN, ORIGIN_DISTANCE_PUNISH_BONUS, ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_COUNTER_BONUS,
+  getOriginClosingPressure, ORIGIN_COUNTER_JAB_COOLDOWN, ORIGIN_DISTANCE_PUNISH_BONUS, ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_COUNTER_BONUS,
   ORIGIN_DUEL_FLOOR, ORIGIN_PLAYER_COUNTER_BONUS,
   ORIGIN_REPEAT_COUNTER_BONUS, ORIGIN_REPEAT_COUNTER_MIN_POWER,
 } from './originDuel';
@@ -253,6 +254,7 @@ export function acceptOriginMercy(player: FighterState, enemy: FighterState): vo
   player.counterReady = false;
   enemy.counterReady = false;
   enemy.finaleOpening = undefined;
+  player.originMercyUsed = true;
   resetAfterKnockout(player, enemy);
 }
 
@@ -723,7 +725,8 @@ export function resolveExchange(
     const recovery = (metatronDuel && enemy.finaleOpening === 'metatron') ||
       (originDuel && enemy.finaleOpening === 'origin') ? enemy.finaleOpening : undefined;
     enemy.finaleOpening = undefined;
-    let punishOpening = recovery;
+    let punishOpening = recovery ?? (metatronDuel && enemy.metatronAftershock ? 'metatron' : undefined);
+    if (metatronDuel) enemy.metatronAftershock = recovery === 'metatron' ? true : undefined;
     const eMove = recovery ? 'finale_recover' : enemyPlan[beatIndex];
 
     let pSpeed = getEffectiveSpeed(player, enemy, pMove, playerPerks);
@@ -922,7 +925,7 @@ export function resolveExchange(
           damage: emperorInterrupted ? 6 : 0,
           bonusTags: emperorInterrupted
             ? ['💥 황금 실린더 역폭발 -6!', '적 탄창 0 · 빈틈!']
-            : haloOverload ? ['광륜 과부하!', '다음 박자 확정 명중'] : [gatekeeperStop ?? '난사 중단!', '빈틈'],
+            : haloOverload ? ['광륜 과부하!', '두 박자 내 첫 후속타 확정 명중'] : [gatekeeperStop ?? '난사 중단!', '빈틈'],
           actorPosBefore,
           actorPosAfter: actor.pos,
           targetPosBefore,
@@ -2054,7 +2057,8 @@ export function resolveExchange(
       const effectiveMinRange = pointBlankCrossFalloff ? 1 : stats.minRange;
       const effectiveMaxRange =
         (move === 'cross' && target.markStacks > 0 ? stats.maxRange + 1 : stats.maxRange) +
-        omegaSniperExt;
+        omegaSniperExt +
+        (isPlayer && punishOpening === 'metatron' && move === 'hook' ? METATRON_OVERLOAD_HOOK_REACH : 0);
       // Valkyrie splash_missile: when bombTiles are locked, hits ONLY targets standing on a red bombing tile!
       const isBombLocked = move === 'splash_missile' && (actor.bombTiles?.length ?? 0) > 0;
       const inRange = isBombLocked
@@ -3052,6 +3056,13 @@ export function resolveExchange(
         bonusTags.push(`🔥 봉인된 팔 -${sealed}`);
       }
       // === TOWER FLOOR ATTACK SCALING & GIANT-SLAYER ANTI-TANK ===
+      if (!isPlayer && originDuel && move !== 'origin_counter_jab') {
+        const closingPressure = getOriginClosingPressure(initialEnemy, target);
+        if (closingPressure > 0) {
+          damage += closingPressure;
+          bonusTags.push('마무리 압박 +' + closingPressure);
+        }
+      }
       if (!isPlayer && towerAtkBonus > 0) {
         damage += towerAtkBonus;
         bonusTags.push(`⚔️ 초월 위력 +${towerAtkBonus}`);
@@ -4214,6 +4225,7 @@ export function resolveExchange(
 
       if (finalePunish && damage > 0) {
         enemy.finaleOpening = undefined;
+        if (finalePunish === 'metatron') enemy.metatronAftershock = undefined;
         punishOpening = undefined;
       }
       events.push({

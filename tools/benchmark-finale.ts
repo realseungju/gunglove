@@ -5,6 +5,7 @@ import { getTowerFloorConfig } from '../src/game/tower';
 import type { BeatEvent, PerkId, RelicId } from '../src/game/types';
 
 const count = 240;
+const seedBase = Number(process.argv[2] ?? 26_125_311);
 const styles: PlayerBotStyle[] = ['pressure', 'outbox', 'counter'];
 const perks: PerkId[] = ['phase_step', 'gunboxing_sonata', 'shield_eater', 'phantom_counter', 'inferno_hammer'];
 const gym = { jab: 4, cross: 4, upper: 4, hook: 4, step_in: 3, backstep: 3, slip: 3 };
@@ -23,18 +24,20 @@ for (const { floor, hp, kit, relics } of scenarios) {
     let unassisted = 0;
     let openings = 0;
     let followups = 0;
+    let immediateFollowups = 0;
     let fightsWithOpening = 0;
     let signalledOpenings = 0;
     let signalledHits = 0;
     let turns = 0;
     for (let index = 0; index < count; index++) {
-      const seed = 26_125_311 + index * 7_919;
+      const seed = seedBase + index * 7_919;
       let player = { ...createPlayer(perks), hp, maxHp: hp };
       let enemy = createEnemy(config.archetype);
       let lastExchange: BeatEvent[] = [];
       const scout = createEnemyScoutState();
       let mercy = false;
       let expiry = -1;
+      let openingBeat = -1;
       let opens = 0;
       applyRoundStartEffects(player, enemy, config.mutators, relics, transcendence);
       for (let turn = 1; turn <= 45; turn++) {
@@ -63,10 +66,12 @@ for (const { floor, hp, kit, relics } of scenarios) {
           if (event.finalePunish) signalledHits++;
           if (broken) {
             opens++;
-            expiry = beat + 1;
+            openingBeat = beat;
+            expiry = beat + (floor === 190 ? 2 : 1);
           } else if (event.actor === 'player' && event.damage > 0 && beat <= expiry &&
             ['attack_hit', 'guard_break', 'wall_slam'].includes(event.type)) {
             followups++;
+            if (beat <= openingBeat + 1) immediateFollowups++;
             expiry = -1;
           }
         }
@@ -88,6 +93,9 @@ for (const { floor, hp, kit, relics } of scenarios) {
       openings += opens;
       if (opens > 0) fightsWithOpening++;
     }
-    console.log(JSON.stringify({ floor, hp, kit, style, count, wins, unassisted, openings, followups, fightsWithOpening, signalledOpenings, signalledHits, turns }));
+    console.log(JSON.stringify({
+      floor, hp, kit, style, count, seedBase, wins, unassisted, openings, followups, immediateFollowups,
+      fightsWithOpening, signalledOpenings, signalledHits, turns,
+    }));
   }
 }

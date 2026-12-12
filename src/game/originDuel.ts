@@ -1,4 +1,4 @@
-import type { MoveId } from './types';
+import type { FighterState, MoveId } from './types';
 
 export const ORIGIN_DUEL_FLOOR = 200;
 export const ORIGIN_DUEL_NAME = '초대의 플레이어';
@@ -7,6 +7,15 @@ export const ORIGIN_DUEL_OFFER = '기회 한 번 줄까?';
 export const ORIGIN_UNASSISTED_TITLE = '한 번의 링';
 export const ORIGIN_UNASSISTED_PT = 5;
 export const ORIGIN_DUEL_ATTACK_BONUS = 8;
+
+export function getOriginClosingPressure(
+  openingHp: Pick<FighterState, 'hp' | 'maxHp'>,
+  player: Pick<FighterState, 'originMercyUsed' | 'relicChronosUsed'>,
+): number {
+  return openingHp.hp <= Math.ceil(openingHp.maxHp / 2) && !player.originMercyUsed && !player.relicChronosUsed
+    ? 5
+    : 0;
+}
 export const ORIGIN_DUEL_COUNTER_BONUS = 5;
 export const ORIGIN_DISTANCE_PUNISH_BONUS = 6;
 export const ORIGIN_COUNTER_JAB_COOLDOWN = 6;

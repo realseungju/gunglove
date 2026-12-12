@@ -1,6 +1,8 @@
 import type { FighterSpriteId, MoveId } from './types';
 import { ORIGIN_PLAYER_COUNTER_BONUS, ORIGIN_REPEAT_COUNTER_BONUS, ORIGIN_REPEAT_COUNTER_MIN_POWER } from './originDuel';
 
+export const METATRON_OVERLOAD_HOOK_REACH = 1;
+
 interface GatekeeperGimmick {
   name: string;
   rule: string;
@@ -56,7 +58,7 @@ const GIMMICKS: Partial<Record<FighterSpriteId, GatekeeperGimmick>> = {
     name: '광륜 과부하 · 치명타 봉인',
     revealedMove: 'judgment_ray',
     rule: '비치명타 마무리는 HP 1에서 두 번 막힙니다. 두 번 막히면 다음 적중은 확정 치명타입니다.',
-    counter: '2칸 안에서 선공으로 최후 심판을 끊으면 다음 박자에 확정 명중. 봉인 중에는 확정 치명타입니다.',
+    counter: '2칸 안에서 선공으로 최후 심판을 끊으세요. 다음 두 박자의 첫 후속타는 확정 명중하고 훅은 3칸까지 닿습니다. 봉인 중에는 확정 치명타입니다.',
   },
   origin: {
     name: '무한 탄창 · 전진 잽',

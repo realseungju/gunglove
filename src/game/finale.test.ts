@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEnemyScoutState, planEnemyBeats, recordPlayerTurnForScout } from './enemies';
-import { createEnemy, createPlayer, resolveExchange } from './engine';
+import { acceptOriginMercy, createEnemy, createPlayer, resolveExchange } from './engine';
 import {
   clearActiveRun, createDefaultGymMeta, createZeroTranscendentLevels, isTrueEndingUnlocked, loadActiveRun, loadGymMeta,
   recordOriginDuelClear, recordTowerProgress, resolveActiveRelics, saveActiveRun, saveGymMeta, TOWER_CHECKPOINTS, type SavedRunSnapshot,
@@ -225,6 +225,47 @@ describe('Abyss Staircase 181–200F', () => {
     expect(tagged(otherSource, 6)).toBe(true);
     expect(otherSource.player.originSlipCounteredLastTurn).toBe(false);
     expect(tagged(slipCounter(otherSource.player), 6)).toBe(true);
+  });
+
+  it('keeps Metatron open for one more beat after footwork and lets a hook reach three tiles', () => {
+    const arch = getTowerFloorConfig(190).archetype;
+    const player = { ...createPlayer(), pos: 1, hp: 124, maxHp: 124 };
+    const enemy = { ...createEnemy(arch), pos: 5, finaleOpening: 'metatron' as const };
+    const approach = resolveExchange(player, enemy, ['step_in'], ['guard'],
+      [], undefined, () => 0.99, undefined, [], [], 190);
+    expect(approach.enemy.finaleOpening).toBeUndefined();
+    expect(approach.enemy.metatronAftershock).toBe(true);
+    expect(approach.events.some(event => event.move === 'finale_recover')).toBe(true);
+
+    const hit = resolveExchange(approach.player, approach.enemy, ['hook'], ['guard'],
+      [], undefined, () => 0.99, undefined, [], [], 190);
+    expect(hit.events.find(event => event.finalePunish === 'metatron')?.damage).toBeGreaterThan(0);
+    expect(hit.events.some(event => event.move === 'guard')).toBe(true);
+    expect(hit.enemy.metatronAftershock).toBeUndefined();
+
+    const expired = resolveExchange(approach.player, approach.enemy, ['slip', 'hook'], ['guard', 'guard'],
+      [], undefined, () => 0.99, undefined, [], [], 190);
+    expect(expired.events.find(event => event.move === 'hook')?.type).toBe('attack_whiff');
+    expect(expired.enemy.metatronAftershock).toBeUndefined();
+  });
+
+  it('applies late Origin pressure only on first-life regular attacks', () => {
+    const player = { ...createPlayer(), pos: 1, hp: 145, maxHp: 145 };
+    const origin = { ...createEnemy(getTowerFloorConfig(200).archetype), pos: 3, hp: 90, maxHp: 180 };
+    const attack = (move: MoveId, startingEnemy = origin, startingPlayer = player) =>
+      resolveExchange(startingPlayer, startingEnemy, ['backstep'], [move],
+        [], undefined, () => 0.99, undefined, [], [], 200);
+    const pressure = (result: ReturnType<typeof attack>) => result.events.some(event => event.bonusTags.includes('마무리 압박 +5'));
+    expect(pressure(attack('origin_jab'))).toBe(true);
+    expect(pressure(attack('origin_jab', { ...origin, hp: 91 }))).toBe(false);
+    expect(pressure(attack('origin_jab', origin, { ...player, relicChronosUsed: true }))).toBe(false);
+    expect(pressure(attack('origin_counter_jab', { ...origin, pos: 2 }))).toBe(false);
+
+    const restoredPlayer = { ...player };
+    const restoredOrigin = { ...origin };
+    acceptOriginMercy(restoredPlayer, restoredOrigin);
+    expect(restoredPlayer).toMatchObject({ hp: 73, originMercyUsed: true });
+    expect(pressure(attack('origin_jab', { ...restoredOrigin, pos: 3 }, restoredPlayer))).toBe(false);
   });
 
   it('awards the unassisted trophy once, including after an assisted or old ending', () => {

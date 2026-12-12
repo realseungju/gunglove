@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { sfx } from './audio/sfx';
 import { BGM_TRACKS, bgm, resolveBgmTrack } from './audio/bgm';
-import { getAbyssGatekeeper } from './game/abyssGatekeepers';
+import { getAbyssGatekeeper, METATRON_OVERLOAD_HOOK_REACH } from './game/abyssGatekeepers';
 import {
   createEnemyScoutState,
   LEAGUE_ORDER,
@@ -111,7 +111,7 @@ import {
 } from './game/perkResearch';
 import { getRelicForLeague, RELIC_ORDER, RELICS } from './game/relics';
 import {
-  getOriginDuelDialogue, ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_DUEL_NAME,
+  getOriginClosingPressure, getOriginDuelDialogue, ORIGIN_DUEL_ATTACK_BONUS, ORIGIN_DUEL_FLOOR, ORIGIN_DUEL_NAME,
   ORIGIN_DUEL_OFFER, ORIGIN_ENDING, ORIGIN_UNASSISTED_TITLE,
 } from './game/originDuel';
 import {
@@ -457,6 +457,7 @@ class GungloveApp {
       if (!arch) return null;
       const legacyFinale = snap.towerFloor === ORIGIN_DUEL_FLOOR && !snap.originDuel;
       const player = cloneFighter(snap.player);
+      if (snap.towerFloor === ORIGIN_DUEL_FLOOR && snap.originDuel === 'revived') player.originMercyUsed = true;
       const enemy = legacyFinale ? createEnemy(arch) : cloneFighter(snap.enemy);
       if (arch.abyssFloor !== undefined) {
         enemy.abyssFloor = arch.abyssFloor;
@@ -2210,7 +2211,8 @@ class GungloveApp {
       return `${shieldPrefix}👁️ 봉인 ${locked}${e.abyssInsight ? (gimmick ? ' · 서로 다른 3기술로 해제' : ' · 심연 간파') : ''}`;
     }
     if (e.spriteId === 'metatron') {
-      if (e.finaleOpening === 'metatron') return `${shieldPrefix}⚖️ 광륜 과부하 · 첫 박자 확정 명중`;
+      if (e.finaleOpening === 'metatron') return `${shieldPrefix}⚖️ 광륜 과부하 · 두 박자 내 첫 후속타 · 훅 3칸`;
+      if (e.metatronAftershock) return `${shieldPrefix}⚖️ 광륜 과부하 · 첫 박자까지 · 훅 3칸`;
       return `${shieldPrefix}⚖️ 치명타로 마무리 · 봉인 균열 ${e.metatronSealStrikes ?? 0}/2`;
     }
     if (e.spriteId === 'origin') {
@@ -2219,7 +2221,8 @@ class GungloveApp {
       if (counterJabShown) return `${shieldPrefix}무한 탄창 · 제자리 카운터 잽 · 3칸 이상에서 회피`;
       const counterShown = this.state.enemyPlan.some(beat => !beat.hidden && beat.move === 'origin_counter');
       const currentTactic = e.counterReady ? '관통 카운터 장전' : counterShown ? '카운터 예고' : '전진 잽 3연타';
-      return `${shieldPrefix}무한 탄창 · ${currentTactic}`;
+      const closing = getOriginClosingPressure(e, this.state.player);
+      return `${shieldPrefix}무한 탄창 · ${currentTactic}${closing ? ' · 마무리 압박 +' + closing : ''}`;
     }
     if (gimmick) return `${shieldPrefix}${gimmick.name}`;
     if (e.spriteId === 'samurai') {
@@ -2645,12 +2648,16 @@ class GungloveApp {
                 <span class="beat-speed bolts spd-${def.speed}">${speedBolts(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
                 <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
                 <span class="beat-sub">${def.id === 'origin_counter_jab' ? '3칸 이상 회피 · 위빙 불가' : def.id === 'judgment_ray' ? '2칸 이내 선공으로 저지' : def.unslippable ? '위빙불가·1~2칸중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
-                ${s.towerFloor === 190 && s.enemyPlan[idx - 1]?.move === 'judgment_ray' ? '<span class="beat-sub">광선 저지 시 공격 기회</span>' : ''}
+                ${s.towerFloor === 190 && s.enemyPlan[idx - 1]?.move === 'judgment_ray' ? '<span class="beat-sub">저지 시 두 박자 · 훅 3칸</span>' : ''}
               </button>
             `;
           })
           .join('');
 
+        const closingPressure = originDuel ? getOriginClosingPressure(s.enemy, s.player) : 0;
+        const closingBadge = closingPressure
+          ? `<span class="mutator-pill" title="첫 목숨에서 초대의 HP가 절반 이하로 시작한 턴의 일반 공격 강화">마무리 압박 +${closingPressure}</span>`
+          : '';
         const towerAtk = originDuel ? ORIGIN_DUEL_ATTACK_BONUS : getTowerAttackBonus(s.towerFloor);
         const towerAtkBadge =
           towerAtk > 0
@@ -2661,7 +2668,7 @@ class GungloveApp {
           : '';
         const mutRowHtml =
           s.activeMutators.length > 0 || towerAtk > 0 || activeRealm
-            ? `<div class="mutator-pills-row">${realmPillBadge}${towerAtkBadge}${s.activeMutators
+            ? `<div class="mutator-pills-row">${realmPillBadge}${towerAtkBadge}${closingBadge}${s.activeMutators
                 .map((mid) => {
                   const m = MUTATORS[mid];
                   const activeCls = s.inspectedMutator === mid ? 'is-active' : '';
@@ -2884,6 +2891,10 @@ class GungloveApp {
         (s.enemy.spriteId === 'chronos' || s.activeMutators.includes('mut_tempo')) &&
         s.enemy.tempoReversedBeat === nextSlotIdx;
 
+      const overloadBeats = s.enemy.finaleOpening === 'metatron' ? 2 : s.enemy.metatronAftershock ? 1 : 0;
+      const readyOverload = s.towerFloor === 190 && nextSlotIdx < overloadBeats
+        && !s.playerPlan.some((move) => MOVES[move].kind === 'attack');
+      const hookReach = readyOverload ? METATRON_OVERLOAD_HOOK_REACH : 0;
       const renderAttackBtn = (moveId: MoveId) => {
         const st = getEffectiveMoveStats(moveId, s.perks, true, s.relics, Boolean(s.enemy.rangeInverted));
         const isEmpLocked = s.enemy.hackedMove === moveId || s.enemy.abyssLockedMove === moveId;
@@ -2892,11 +2903,12 @@ class GungloveApp {
           s.mode === 'playing' &&
           s.playerPlan.length < 3 &&
           canAffordMoveAt(s.player.ammo, s.player.maxAmmo, s.playerPlan, moveId, s.enemyPlan, effGym, odActive, readyResearch);
-        const rangeText = `${st.advanceBefore ? '전진+' : ''}${st.minRange}~${st.maxRange}칸${s.enemy.rangeInverted ? '🔄' : ''}`;
+        const maxRange = st.maxRange + (moveId === 'hook' ? hookReach : 0);
+        const rangeText = `${st.advanceBefore ? '전진+' : ''}${st.minRange}~${maxRange}칸${s.enemy.rangeInverted ? '🔄' : ''}`;
         const adaptLv = s.enemy.spriteId === 'philosopher' ? (s.enemy.adaptedMoves[moveId] ?? 0) : 0;
         const distAfterAdv = Math.max(1, simPlanDist - st.advanceBefore);
         const accPreview =
-          odActive || ((moveId === 'jab' || moveId === 'cross') && hasPerk(s.perks, 'pierce_scope'))
+          readyOverload || odActive || ((moveId === 'jab' || moveId === 'cross') && hasPerk(s.perks, 'pierce_scope'))
             ? { chance: 1, isFarUpper: false }
             : getPlayerAttackAccuracy({
                 move: moveId,
@@ -2941,22 +2953,24 @@ class GungloveApp {
                     : null;
         const trait = isEmpLocked
           ? '🔒기술 봉인'
-          : isZeroDayScan
-            ? '🔍스캔+3!'
-            : isKageWeak
-              ? '🎯분신약점!'
-              : isValkyrieAntiAir
-                ? '🚀격추+2!'
-                : isMusashiBreak
-                  ? s.enemy.musashiStance === 'heaven'
-                    ? '☀️천파훼+2!'
-                    : '🌙지파훼+2!'
-                  : comboHint ??
-                    (adaptLv > 0
-                      ? `학습Lv${adaptLv}`
-                      : moveId === 'hook' && s.enemy.shield > 0
-                        ? `실드x${s.enemy.shield}파쇄!`
-                        : rangeText);
+          : moveId === 'hook' && hookReach > 0
+            ? rangeText
+            : isZeroDayScan
+              ? '🔍스캔+3!'
+              : isKageWeak
+                ? '🎯분신약점!'
+                : isValkyrieAntiAir
+                  ? '🚀격추+2!'
+                  : isMusashiBreak
+                    ? s.enemy.musashiStance === 'heaven'
+                      ? '☀️천파훼+2!'
+                      : '🌙지파훼+2!'
+                    : comboHint ??
+                      (adaptLv > 0
+                        ? `학습Lv${adaptLv}`
+                        : moveId === 'hook' && s.enemy.shield > 0
+                          ? `실드x${s.enemy.shield}파쇄!`
+                          : rangeText);
         const hookHotCls = isEmpLocked
           ? 'emp-locked'
           : (moveId === 'hook' && s.enemy.shield > 0) ||
@@ -3130,7 +3144,7 @@ class GungloveApp {
             this.ringCanvas?.setRangePreview({
               side: 'player',
               minRange: st.minRange,
-              maxRange: st.maxRange,
+              maxRange: st.maxRange + (moveId === 'hook' ? hookReach : 0),
               advanceBefore: st.advanceBefore,
               accent: st.accent,
               label: st.name,
