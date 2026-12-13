@@ -1288,14 +1288,18 @@ export function planEnemyBeats(
   const beats = planEnemyMoves(archetype, enemy, player, turnNumber, rng, scoutState, mutators);
   const specialist = getAbyssSpecialist(archetype.id);
   if (archetype.id === 'alpha_omega' && enemy.alphaPhase === 2) revealAlphaChampionMove(beats);
-  const revealedMove = getAbyssGatekeeper(archetype.id)?.revealedMove ??
+  const revealedMove = archetype.alwaysRevealMove ?? getAbyssGatekeeper(archetype.id)?.revealedMove ??
     (mutators?.includes('mut_fog') ? undefined : specialist?.strike);
   const telegraph = revealedMove ? beats.findIndex((beat) => beat.move === revealedMove) : -1;
   if (telegraph >= 0) {
-    const beat = beats[telegraph];
-    beat.hidden = false;
-    beat.hintKind = undefined;
-    if (beat.isFeint) beat.feintRevealed = true;
+    const revealed = archetype.alwaysRevealMove
+      ? beats.filter(beat => beat.move === revealedMove)
+      : [beats[telegraph]];
+    for (const beat of revealed) {
+      beat.hidden = false;
+      beat.hintKind = undefined;
+      if (beat.isFeint) beat.feintRevealed = true;
+    }
   }
   if (archetype.id === 'dagon' || archetype.id === 'deep_acolyte' || specialist?.realm === 'abyss') {
     if (enemy.abyssInsight) {

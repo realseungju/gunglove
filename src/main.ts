@@ -2862,12 +2862,14 @@ class GungloveApp {
             (s.enemy.spriteId === 'chronos' || s.activeMutators.includes('mut_tempo')) &&
             s.enemy.tempoReversedBeat === idx;
           const ord = getTurnOrderBadge(sp.speed, s.enemyPlan[idx], isRevSlot);
+          const arkRepeat = s.towerFloor === 181 && s.playerPlan.indexOf(moveId) < idx;
+          const ammoOrWarning = arkRepeat ? '⚖️ 신벌 · 기술 무효 · HP -5' : '잔탄 ' + ammoAfter;
           return `
             <div class="beat-slot clickable ${active}" data-slot="${idx}">
               <span class="beat-num">B${idx + 1} <span class="ord-inline ${ord.cls}">${ord.shortText}</span></span>
               <span class="beat-speed bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span>
               <span class="beat-label" style="color:${def.accent}">${moveIconSvg(moveId, def.accent)} ${def.name}</span>
-              <span class="beat-sub">잔탄 ${ammoAfter}</span>
+              <span class="beat-sub">${ammoOrWarning}</span>
             </div>
           `;
         })
