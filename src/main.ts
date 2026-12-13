@@ -1,7 +1,12 @@
 import './style.css';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Device } from '@capacitor/device';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import {
+  ENGLISH_LEAGUES, ENGLISH_MOVES, ENGLISH_REALMS, LANGUAGE_LABELS, UI_TEXT,
+  loadLanguage, recommendLanguage, saveLanguage, type GameLanguage,
+} from './ui/language';
 import { sfx } from './audio/sfx';
 import { BGM_TRACKS, bgm, resolveBgmTrack } from './audio/bgm';
 import { getAbyssGatekeeper, METATRON_OVERLOAD_HOOK_REACH } from './game/abyssGatekeepers';
@@ -372,6 +377,18 @@ class GungloveApp {
   private originEndingStep = 0;
   private lastBackPressMs = 0;
   private toastTimer: number | null = null;
+  private language: GameLanguage | null = loadLanguage();
+  private recommendedLanguage = recommendLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  private languageDialog: HTMLDialogElement | null = null;
+  private pendingResumeNotice = false;
+
+  private get ui() {
+    return UI_TEXT[this.language ?? 'ko'];
+  }
+
+  private moveLabel(id: MoveId): string {
+    return (this.language === 'en' ? ENGLISH_MOVES[id] : undefined) ?? MOVES[id].name;
+  }
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -394,13 +411,62 @@ class GungloveApp {
     this.syncStageBgm(false);
     this.renderUI();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
-    if (restored) {
-      const label =
-        restored.towerFloor !== null
-          ? `초월의 탑 ${restored.towerFloor}F`
-          : `${LEAGUES[restored.leagueId].shortLabel} R${restored.roundIndex + 1}`;
-      this.showToast(`💾 저장된 진행 이어하기 (${label})`);
+    this.pendingResumeNotice = Boolean(restored);
+    if (this.language) {
+      this.showResumeNotice();
+    } else {
+      this.openLanguageDialog();
+      if (Capacitor.isNativePlatform()) void this.recommendDeviceLanguage();
     }
+  }
+
+  private showResumeNotice(): void {
+    if (!this.pendingResumeNotice) return;
+    this.pendingResumeNotice = false;
+    const { towerFloor, leagueId, roundIndex } = this.state;
+    const league = this.language === 'en' ? ENGLISH_LEAGUES[leagueId] : LEAGUES[leagueId].shortLabel;
+    const label = towerFloor !== null ? `${this.ui.tower} ${towerFloor}F` : `${league} R${roundIndex + 1}`;
+    this.showToast(`💾 ${this.ui.restored} (${label})`);
+  }
+
+  private async recommendDeviceLanguage(): Promise<void> {
+    try {
+      const { value } = await Device.getLanguageTag();
+      if (this.language || !this.languageDialog?.open || !value) return;
+      this.recommendedLanguage = recommendLanguage([value]);
+      this.updateLanguageRecommendation();
+    } catch {
+      // The browser recommendation is already available in the picker.
+    }
+  }
+
+  private updateLanguageRecommendation(): void {
+    const notice = this.languageDialog?.querySelector<HTMLElement>('#language-recommendation');
+    if (!notice) return;
+    notice.textContent = this.recommendedLanguage === 'ko' ? '기기 언어 추천 · 한국어' : 'Recommended for your device · English';
+    notice.lang = this.recommendedLanguage;
+    this.languageDialog?.querySelectorAll<HTMLButtonElement>('[data-app-language]').forEach(button => {
+      button.classList.toggle('is-recommended', button.dataset.appLanguage === this.recommendedLanguage);
+    });
+  }
+
+  private openLanguageDialog(): void {
+    const dialog = this.languageDialog;
+    if (!dialog || dialog.open) return;
+    const first = this.language === null;
+    const title = first ? '언어 선택 / Choose language' : `${this.ui.settings} · ${this.ui.language}`;
+    dialog.innerHTML = `
+      <h2 class="modal-title" id="language-title">${title}</h2>
+      ${first ? '<p class="modal-sub" id="language-recommendation" aria-live="polite"></p>' : ''}
+      <div class="language-choices">
+        ${(['ko', 'en'] as const).map(language => `
+          <button type="button" class="reward-btn" data-app-language="${language}" lang="${language}"${first ? '' : ` aria-pressed="${this.language === language}"`}>${LANGUAGE_LABELS[language]}</button>
+        `).join('')}
+      </div>
+      ${first ? '' : `<button type="button" class="icon-btn" id="btn-close-language">${this.ui.close}</button>`}
+    `;
+    if (first) this.updateLanguageRecommendation();
+    dialog.showModal();
   }
 
   private persistCurrentRun(s = this.state, meta?: GymMetaState): boolean {
@@ -604,6 +670,10 @@ class GungloveApp {
     }
     try {
       await CapApp.addListener('backButton', () => {
+        if (this.languageDialog?.open) {
+          if (this.language) this.languageDialog.close();
+          return;
+        }
         const s = this.state;
         if (s.showOnboarding) {
           this.dismissOnboarding();
@@ -645,7 +715,7 @@ class GungloveApp {
           void CapApp.exitApp();
         } else {
           this.lastBackPressMs = now;
-          this.showToast('한 번 더 누르면 게임이 종료됩니다');
+          this.showToast(this.ui.backExit);
         }
       });
     } catch {
@@ -779,6 +849,7 @@ class GungloveApp {
             <button class="icon-btn" id="btn-bgm" title="배경음악">${bgm.isEnabled() ? '🎵' : '🔇'}</button>
             <button class="icon-btn" id="btn-mute" title="소리">소리 ON</button>
             <button class="icon-btn" id="btn-help" title="규칙">규칙</button>
+            <button type="button" class="icon-btn" id="btn-settings" aria-haspopup="dialog">⚙</button>
           </div>
         </header>
 
@@ -819,9 +890,30 @@ class GungloveApp {
         <section class="planner" id="planner"></section>
 
         <div id="modal-slot"></div>
+        <dialog class="modal-card language-dialog" id="language-dialog" aria-labelledby="language-title"></dialog>
         <div class="native-toast" id="native-toast"></div>
       </div>
     `;
+
+    this.languageDialog = this.root.querySelector<HTMLDialogElement>('#language-dialog');
+    this.root.querySelector('#btn-settings')?.addEventListener('click', () => this.openLanguageDialog());
+    this.languageDialog?.addEventListener('cancel', (event) => {
+      if (!this.language) event.preventDefault();
+    });
+    this.languageDialog?.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest('#btn-close-language')) {
+        this.languageDialog?.close();
+        return;
+      }
+      const choice = event.target.closest<HTMLButtonElement>('[data-app-language]')?.dataset.appLanguage;
+      if (choice !== 'ko' && choice !== 'en') return;
+      this.language = choice;
+      saveLanguage(choice);
+      this.languageDialog?.close();
+      this.renderUI();
+      this.showResumeNotice();
+    });
 
     const canvas = this.root.querySelector<HTMLCanvasElement>('#ring-canvas');
     if (canvas) {
@@ -862,19 +954,15 @@ class GungloveApp {
       bgm.setEnabled(nextOn);
       const btn = this.root.querySelector('#btn-bgm');
       if (btn) btn.textContent = nextOn ? '🎵' : '🔇';
-      const cur = bgm.getCurrentTrack();
-      this.showToast(
-        nextOn
-          ? `🎵 BGM ON${cur ? ` · ${cur.title}` : ''}`
-          : '🔇 BGM OFF (효과음 유지)',
-      );
+      const track = bgm.getCurrentTrack();
+      this.showToast(nextOn ? `🎵 ${this.ui.musicOn}${track ? ` · ${track.title}` : ''}` : `🔇 ${this.ui.musicOff}`);
     });
 
     this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
       sfx.muted = !sfx.muted;
       bgm.setMasterMuted(sfx.muted);
       const btn = this.root.querySelector('#btn-mute');
-      if (btn) btn.textContent = sfx.muted ? '소리 OFF' : '소리 ON';
+      if (btn) btn.textContent = `${this.ui.sound} ${sfx.muted ? 'OFF' : 'ON'}`;
     });
 
     this.root.querySelector('#btn-help')?.addEventListener('click', () => {
@@ -900,6 +988,7 @@ class GungloveApp {
     };
 
     window.addEventListener('keydown', (e) => {
+      if (this.languageDialog?.open) return;
       if (
         this.state.showHelp ||
         this.state.showGym ||
@@ -2456,6 +2545,26 @@ class GungloveApp {
 
   private renderUI(): void {
     const s = this.state;
+    const ui = this.ui;
+    const english = this.language === 'en';
+    const orderLabel = ({ shortText, cls }: ReturnType<typeof getTurnOrderBadge>) => {
+      if (!english || cls === 'ord-unk') return shortText;
+      const label = cls === 'ord-first' ? ui.first : cls === 'ord-second' ? ui.second : ui.uncertain;
+      return shortText.startsWith('⏳') ? '⏳' + label : label;
+    };
+    document.documentElement.lang = this.language ?? 'ko';
+    const titles = { gym: ui.gym, league: ui.leagues, bgm: ui.music, mute: ui.sound, help: ui.rules, settings: ui.settings };
+    for (const [button, title] of Object.entries(titles)) {
+      const el = this.root.querySelector<HTMLButtonElement>(`#btn-${button}`);
+      if (!el) continue;
+      el.title = title;
+      if (button === 'settings') {
+        el.setAttribute('aria-label', title);
+        el.disabled = s.mode === 'resolving' || s.mode === 'ko_replay';
+      }
+      if (button === 'help') el.textContent = title;
+      if (button === 'mute') el.textContent = `${title} ${sfx.muted ? 'OFF' : 'ON'}`;
+    }
     this.ringCanvas?.setPlayerPerks(s.perks);
 
     const currentEnemies = this.getCurrentEnemies();
@@ -2464,7 +2573,7 @@ class GungloveApp {
     const roundPill = this.root.querySelector('#round-pill');
     if (roundPill) {
       if (s.towerFloor !== null) {
-        roundPill.textContent = `${s.researchRun ? '연구 · ' : ''}${s.towerFloor}F/${MAX_PLAYABLE_TOWER_FLOOR}F`;
+        roundPill.textContent = `${s.researchRun ? ui.research + ' · ' : ''}${s.towerFloor}F/${MAX_PLAYABLE_TOWER_FLOOR}F`;
       } else {
         const leagueIdx = LEAGUE_ORDER.indexOf(s.leagueId);
         const absRound = leagueIdx * 5 + s.roundIndex + 1;
@@ -2474,15 +2583,15 @@ class GungloveApp {
     const leagueBtn = this.root.querySelector('#btn-league');
     if (leagueBtn) {
       leagueBtn.textContent =
-        originDuel ? '200F 마지막 결투 ▾' : s.towerFloor !== null
+        originDuel ? `200F ${ui.lastDuel} ▾` : s.towerFloor !== null
           ? activeRealm
-            ? `${activeRealm.icon} ${activeRealm.name} ▾`
-            : '🗼 초월의 탑 ▾'
-          : `${LEAGUES[s.leagueId].shortLabel} ▾`;
+            ? `${activeRealm.icon} ${english ? ENGLISH_REALMS[activeRealm.id] : activeRealm.name} ▾`
+            : `🗼 ${ui.tower} ▾`
+          : `${english ? ENGLISH_LEAGUES[s.leagueId] : LEAGUES[s.leagueId].shortLabel} ▾`;
     }
     const gymBtn = this.root.querySelector('#btn-gym');
     if (gymBtn) {
-      const pureMark = this.meta.pureMode ? '·순정' : '';
+      const pureMark = this.meta.pureMode ? '·' + ui.pure : '';
       gymBtn.textContent = `🏆${this.meta.points}${pureMark}`;
     }
 
@@ -2514,7 +2623,7 @@ class GungloveApp {
       if (el) el.style.width = `${pct}%`;
     };
 
-    setText('#p-name', s.player.name);
+    setText('#p-name', english ? 'Kid Volt' : s.player.name);
     setText('#p-hp-num', `${s.player.hp}/${s.player.maxHp}`);
     setWidth('#p-hp-fill', pPct);
     setWidth('#p-hp-trail', pPct);
@@ -2534,7 +2643,7 @@ class GungloveApp {
     }
     const eAmmoEl = this.root.querySelector('#e-ammo');
     if (eAmmoEl) {
-      if (originDuel) eAmmoEl.textContent = '∞ 무한 탄창';
+      if (originDuel) eAmmoEl.textContent = `∞ ${ui.unlimitedAmmo}`;
       else eAmmoEl.innerHTML = this.renderAmmoIcons(s.enemy.ammo, s.enemy.maxAmmo);
     }
 
@@ -2612,8 +2721,8 @@ class GungloveApp {
                   <button type="button" class="beat-slot hint-beat hint-${beat.hintKind} clickable ${active} ${inspected}" data-enemy-beat="${idx}">
                     <span class="beat-num">B${idx + 1}</span>
                     <span class="beat-speed ${isFast ? 'spd-3' : 'spd-1'}">${isFast ? '⚡⚡⚡+' : '⚡~⚡⚡'}</span>
-                    <span class="beat-label" style="color:${isFast ? '#38bdf8' : '#fb923c'}">${isFast ? '고속?' : '묵직?'}</span>
-                    <span class="beat-sub">${isFast ? '공격·자세 혼재' : '중·강타 계열'}</span>
+                    <span class="beat-label" style="color:${isFast ? '#38bdf8' : '#fb923c'}">${isFast ? ui.fast : ui.heavy}</span>
+                    <span class="beat-sub">${isFast ? ui.fastHint : ui.heavyHint}</span>
                   </button>
                 `;
               }
@@ -2622,7 +2731,7 @@ class GungloveApp {
                   <span class="beat-num">B${idx + 1}</span>
                   <span class="beat-speed">?</span>
                   <span class="beat-label" style="color:var(--purple)">???</span>
-                  <span class="beat-sub">미공개</span>
+                  <span class="beat-sub">${ui.hidden}</span>
                 </button>
               `;
             }
@@ -2646,8 +2755,8 @@ class GungloveApp {
               <button type="button" class="beat-slot clickable ${active} ${inspected} ${feintCls} ${barrageCls}" data-enemy-beat="${idx}">
                 <span class="beat-num">B${idx + 1}</span>
                 <span class="beat-speed bolts spd-${def.speed}">${speedBolts(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
-                <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
-                <span class="beat-sub">${def.id === 'origin_counter_jab' ? '3칸 이상 회피 · 위빙 불가' : def.id === 'judgment_ray' ? '2칸 이내 선공으로 저지' : def.unslippable ? '위빙불가·1~2칸중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
+                <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${this.moveLabel(shownMove)}</span>
+                <span class="beat-sub">${def.id === 'origin_counter_jab' ? '3칸 이상 회피 · 위빙 불가' : def.id === 'judgment_ray' ? '2칸 이내 선공으로 저지' : def.unslippable ? '위빙불가·1~2칸중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}${ui.tiles} · ${def.damage}${ui.damage}` : def.gunLabel}${scoutTag}</span>
                 ${s.towerFloor === 190 && s.enemyPlan[idx - 1]?.move === 'judgment_ray' ? '<span class="beat-sub">저지 시 두 박자 · 훅 3칸</span>' : ''}
               </button>
             `;
@@ -2848,8 +2957,8 @@ class GungloveApp {
             return `
               <div class="beat-slot ${active} ${isNextSlot ? 'next-slot' : ''}">
                 <span class="beat-num">B${idx + 1}</span>
-                <span class="beat-label" style="color:${isNextSlot ? '#fde047' : '#5c4d62'}">${isNextSlot ? '선택 중' : '빈 슬롯'}</span>
-                <span class="beat-sub">기술 선택</span>
+                <span class="beat-label" style="color:${isNextSlot ? '#fde047' : '#5c4d62'}">${isNextSlot ? ui.choosing : ui.emptySlot}</span>
+                <span class="beat-sub">${ui.chooseMove}</span>
               </div>
             `;
           }
@@ -2863,12 +2972,12 @@ class GungloveApp {
             s.enemy.tempoReversedBeat === idx;
           const ord = getTurnOrderBadge(sp.speed, s.enemyPlan[idx], isRevSlot);
           const arkRepeat = s.towerFloor === 181 && s.playerPlan.indexOf(moveId) < idx;
-          const ammoOrWarning = arkRepeat ? '⚖️ 신벌 · 기술 무효 · HP -5' : '잔탄 ' + ammoAfter;
+          const ammoOrWarning = arkRepeat ? '⚖️ ' + ui.repeatWarning : `${ui.ammoLeft} ${ammoAfter}`;
           return `
             <div class="beat-slot clickable ${active}" data-slot="${idx}">
-              <span class="beat-num">B${idx + 1} <span class="ord-inline ${ord.cls}">${ord.shortText}</span></span>
+              <span class="beat-num">B${idx + 1} <span class="ord-inline ${ord.cls}">${orderLabel(ord)}</span></span>
               <span class="beat-speed bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span>
-              <span class="beat-label" style="color:${def.accent}">${moveIconSvg(moveId, def.accent)} ${def.name}</span>
+              <span class="beat-label" style="color:${def.accent}">${moveIconSvg(moveId, def.accent)} ${this.moveLabel(moveId)}</span>
               <span class="beat-sub">${ammoOrWarning}</span>
             </div>
           `;
@@ -2906,7 +3015,7 @@ class GungloveApp {
           s.playerPlan.length < 3 &&
           canAffordMoveAt(s.player.ammo, s.player.maxAmmo, s.playerPlan, moveId, s.enemyPlan, effGym, odActive, readyResearch);
         const maxRange = st.maxRange + (moveId === 'hook' ? hookReach : 0);
-        const rangeText = `${st.advanceBefore ? '전진+' : ''}${st.minRange}~${maxRange}칸${s.enemy.rangeInverted ? '🔄' : ''}`;
+        const rangeText = `${st.advanceBefore ? (english ? 'Step+' : '전진+') : ''}${st.minRange}~${maxRange}${ui.tiles}${s.enemy.rangeInverted ? '🔄' : ''}`;
         const adaptLv = s.enemy.spriteId === 'philosopher' ? (s.enemy.adaptedMoves[moveId] ?? 0) : 0;
         const distAfterAdv = Math.max(1, simPlanDist - st.advanceBefore);
         const accPreview =
@@ -2992,15 +3101,15 @@ class GungloveApp {
             <div class="move-top">
               <div class="move-title-wrap">
                 ${moveIconSvg(moveId, st.accent)}
-                <div class="move-name" style="color:${st.accent}">${st.name}</div>
+                <div class="move-name" style="color:${st.accent}">${this.moveLabel(moveId)}</div>
               </div>
               <div class="move-badges">
                 ${isEmpLocked ? `<span class="move-cost emp-badge">🔒봉인</span>` : `<span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span><span class="move-cost">${odActive ? '0탄!' : `-${st.ammoCost}탄`}</span>`}
               </div>
             </div>
             <div class="move-chips">
-              ${!isEmpLocked && ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : ''}
-              <span class="stat-chip dmg">${st.damage + getGymAttackDamageBonus(moveId, effGym)}뎀</span>
+              ${!isEmpLocked && ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${orderLabel(ord)}</span>` : ''}
+              <span class="stat-chip dmg">${st.damage + getGymAttackDamageBonus(moveId, effGym)}${ui.damage}</span>
               <span class="stat-chip acc ${accCls}">${accPct}%</span>
               <span class="stat-chip ${comboHint || isKageWeak || isValkyrieAntiAir || isZeroDayScan ? 'combo-hot-chip' : isEmpLocked ? 'emp-chip' : ''}" style="${adaptLv > 0 && !comboHint && !isEmpLocked ? 'color:#f87171;border-color:#991b1b' : ''}">${trait}</span>
             </div>
@@ -3014,12 +3123,12 @@ class GungloveApp {
         const affordable = !locked && s.mode === 'playing' && s.playerPlan.length < 3;
         const sub =
           moveId === 'slip'
-            ? '회피'
+            ? ui.dodge
             : moveId === 'step_in'
-              ? '앞1칸'
+              ? ui.advance
               : hasPerk(s.perks, 'phantom_backstep')
-                ? '뒤1·잔상'
-                : '뒤1칸';
+                ? ui.phantomRetreat
+                : ui.retreat;
         const backstepBonusNow =
           moveId === 'backstep' && effGym.backstep >= 3 && !s.playerPlan.includes('backstep');
         const gainBadge = moveId === 'slip' ? '+2탄' : `+${st.ammoGain + (backstepBonusNow ? 1 : 0)}`;
@@ -3030,13 +3139,13 @@ class GungloveApp {
             <div class="move-top">
               <div class="move-title-wrap">
                 ${moveIconSvg(moveId, st.accent)}
-                <span class="move-name" style="color:${st.accent}">${st.name}</span>
+                <span class="move-name" style="color:${st.accent}">${this.moveLabel(moveId)}</span>
               </div>
-              <span class="move-cost gain">${locked ? '🔒봉인' : gainBadge}</span>
+              <span class="move-cost gain">${locked ? '🔒 ' + ui.locked : gainBadge}</span>
             </div>
             <div class="move-chips">
               <span class="bolts spd-${st.speed}">${speedBolts(st.speed)}</span>
-              ${ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : `<span class="stat-chip">${sub}</span>`}
+              ${ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${orderLabel(ord)}</span>` : `<span class="stat-chip">${sub}</span>`}
             </div>
           </button>
         `;
@@ -3075,9 +3184,9 @@ class GungloveApp {
 
       plannerEl.innerHTML = `
         <div class="planner-head">
-          <span>내 3박자 · <strong style="color:#fde047">⚡선공</strong></span>
+          <span>${ui.playerPlan} · <strong style="color:#fde047">⚡${ui.priority}</strong></span>
           ${odBtnHtml}
-          <span>탄 ${s.player.ammo}→<strong style="color:var(--brass)">${projectedEndAmmo}</strong></span>
+          <span>${ui.ammo} ${s.player.ammo}→<strong style="color:var(--brass)">${projectedEndAmmo}</strong></span>
         </div>
         <div class="beat-row">${playerSlotsHtml}</div>
         ${ownedHtml}
@@ -3088,9 +3197,9 @@ class GungloveApp {
           ${PLAYER_FOOTWORK_MOVES.map((m) => renderFootworkBtn(m)).join('')}
         </div>
         <div class="action-bar">
-          <button class="clear-btn" id="btn-clear" ${s.mode === 'playing' && s.playerPlan.length > 0 ? '' : 'disabled'}>비우기</button>
+          <button class="clear-btn" id="btn-clear" ${s.mode === 'playing' && s.playerPlan.length > 0 ? '' : 'disabled'}>${ui.clear}</button>
           <button class="fight-btn" id="btn-fight" ${s.mode === 'playing' && s.playerPlan.length === 3 ? '' : 'disabled'}>
-            ${s.mode === 'resolving' ? '교전 중...' : s.playerPlan.length === 3 ? '격발! (FIGHT)' : `3박자 선택 (${s.playerPlan.length}/3)`}
+            ${s.mode === 'resolving' ? ui.resolving : s.playerPlan.length === 3 ? ui.fight : `${ui.selectMoves} (${s.playerPlan.length}/3)`}
           </button>
         </div>
       `;
@@ -3308,17 +3417,18 @@ class GungloveApp {
     }
 
     if (s.showOnboarding) {
+      const ui = this.ui;
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title" style="color:var(--brass)">🥊 GUNGLOVE · 링 입장!</h2>
-            <p class="modal-sub">7칸 픽셀 링 위에서 펼치는 3박자 총기 복싱 로그라이트</p>
+            <h2 class="modal-title" style="color:var(--brass)">🥊 GUNGLOVE · ${ui.onboardingTitle}</h2>
+            <p class="modal-sub">${ui.onboardingSubtitle}</p>
             <ul class="help-list onboarding-list">
-              <li><strong>1. 3박자 선택 → FIGHT:</strong> 턴마다 공격·이동·위빙 3개 기술을 순서대로 골라 격발합니다.</li>
-              <li><strong>2. ⚡ 많을수록 선공:</strong> <strong>⚡⚡⚡⚡ 위빙</strong> → <strong>⚡⚡⚡ 잽·스텝</strong> → <strong>⚡⚡ 훅</strong> → <strong>⚡ 라이트·어퍼</strong> (동속은 내 선공!)</li>
-              <li><strong>3. 핵심 공략:</strong> 적 방패는 <strong>훅으로 일괄 파쇄</strong>, 적 강타는 <strong>위빙(+2탄·카운터)</strong>, 연속 타격 시 <strong>3연타 피니셔</strong>!</li>
+              <li>${ui.onboardingPlan}</li>
+              <li>${ui.onboardingSpeed}</li>
+              <li>${ui.onboardingCounter}</li>
             </ul>
-            <button class="fight-btn" id="btn-start-ring" style="width:100%;padding:12px">🔔 링 입장! (START)</button>
+            <button class="fight-btn" id="btn-start-ring" style="width:100%;padding:12px">🔔 ${ui.start}</button>
           </div>
         </div>
       `;
