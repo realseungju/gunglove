@@ -860,7 +860,7 @@ const REALM_FLOOR_LINEUP = [0, 1, 2, 1, 2, 0, 2, 0, 1];
 
 const ARK_ENTRY_FIGHTS: Partial<Record<number, { hpScale: number; mutator: MutatorId | null }>> = {
   181: { hpScale: 0.92, mutator: null },
-  182: { hpScale: 0.92, mutator: 'mut_wind' },
+  182: { hpScale: 0.92, mutator: null },
   183: { hpScale: 0.92, mutator: 'mut_shield' },
   184: { hpScale: 0.88, mutator: 'mut_ammo' },
 };
@@ -875,6 +875,12 @@ const ARK_SENTINEL_INTRO = {
     ['arc_blade', 'backstep', 'arc_blade'],
   ],
 } satisfies Pick<EnemyArchetype, 'alwaysRevealMove' | 'styleTip' | 'patterns'>;
+
+const ARK_LANCER_INTRO_PATTERNS: EnemyArchetype['patterns'] = [
+  ['ark_vanguard_strike', 'hook', 'guard'],
+  ['step_in', 'ark_vanguard_strike', 'backstep'],
+  ['guard', 'backstep', 'ark_vanguard_strike'],
+];
 
 export function getTowerBossRelic(floor: number): RelicId | null {
   if (floor === 50) return 'relic_emperor';
@@ -957,6 +963,7 @@ export function getTowerFloorConfig(
       archetype: {
         ...base,
         ...(f === 181 && base.id === 'ark_sentinel' ? ARK_SENTINEL_INTRO : {}),
+        ...(f === 182 && base.id === 'ark_vanguard' ? { patterns: ARK_LANCER_INTRO_PATTERNS } : {}),
         abyssFloor,
         name: getAbyssEncounter(abyssFloor)?.name ?? base.name,
         title: `${f}F · ${realm.icon} ${realm.name}`,

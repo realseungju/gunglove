@@ -68,7 +68,7 @@ describe('Abyss Staircase regular encounters', () => {
   it('eases only the first four Ark floors and stacks their HP relief with research', () => {
     const entries = [
       [181, 180, 153, null],
-      [182, 178, 151, 'mut_wind'],
+      [182, 178, 151, null],
       [183, 167, 142, 'mut_shield'],
       [184, 171, 145, 'mut_ammo'],
     ] as const;
@@ -101,6 +101,18 @@ describe('Abyss Staircase regular encounters', () => {
     const rays = beats.filter(beat => beat.move === 'judgment_ray');
     expect(rays).toHaveLength(2);
     expect(rays.every(beat => !beat.hidden && (!beat.isFeint || beat.feintRevealed))).toBe(true);
+  });
+
+  it('gives the 182F lancer a short-range kit without changing later Ark lancers', () => {
+    const intro = getTowerFloorConfig(182);
+    expect(intro.archetype.id).toBe('ark_vanguard');
+    expect(intro.archetype.patterns.every(pattern => pattern.includes('ark_vanguard_strike'))).toBe(true);
+    expect(intro.archetype.patterns.flat()).not.toContain('arc_blade');
+    expect(getTowerFloorConfig(184).archetype.patterns.flat()).toContain('arc_blade');
+
+    const enemy = createEnemy(intro.archetype);
+    const plan = planEnemyBeats(intro.archetype, enemy, createPlayer(), 1, makeRng(108), createEnemyScoutState(1), intro.mutators);
+    expect(plan.some(beat => beat.move === 'ark_vanguard_strike' && !beat.hidden)).toBe(true);
   });
 
   it('allows the pressure cannon to be interrupted by an earlier hit from three tiles', () => {
