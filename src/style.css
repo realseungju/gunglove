@@ -1371,6 +1371,14 @@ html[lang="en"] .league-toggle-btn {
   background: rgba(10, 6, 12, 0.88);
 }
 
+.privacy-policy-frame {
+  width: 100%;
+  height: min(58dvh, 34rem);
+  border: 1px solid var(--brass);
+  border-radius: 6px;
+  background: #120c14;
+}
+
 .language-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

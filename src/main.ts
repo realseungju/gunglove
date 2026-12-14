@@ -523,10 +523,24 @@ class GungloveApp {
         `).join('')}
       </div>
       <p class="modal-sub" id="language-save-status" role="status" hidden></p>
-      ${first ? '' : `<button type="button" class="icon-btn" id="btn-close-language">${this.ui.close}</button>`}
+      ${first ? '' : `
+        <button type="button" class="icon-btn" id="btn-privacy-policy">${this.t('개인정보처리방침', 'Privacy Policy')}</button>
+        <button type="button" class="icon-btn" id="btn-close-language">${this.ui.close}</button>
+      `}
     `;
     if (first) this.updateLanguageRecommendation();
     dialog.showModal();
+  }
+
+  private showPrivacyPolicy(dialog: HTMLDialogElement): void {
+    const title = this.t('개인정보처리방침', 'Privacy Policy');
+    dialog.innerHTML = `
+      <h2 class="modal-title" id="language-title">${title}</h2>
+      <iframe class="privacy-policy-frame" title="${title}" src="./privacy.html${this.language === 'en' ? '#en' : ''}"
+        sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+      <button type="button" class="icon-btn" id="btn-privacy-back">${this.t('설정으로 돌아가기', 'Back to Settings')}</button>
+    `;
+    dialog.querySelector<HTMLButtonElement>('#btn-privacy-back')?.focus();
   }
 
   private async chooseLanguage(language: GameLanguage): Promise<void> {
@@ -992,6 +1006,16 @@ class GungloveApp {
     });
     this.languageDialog?.addEventListener('click', (event) => {
       if (!(event.target instanceof Element) || this.savingLanguage) return;
+      const dialog = this.languageDialog;
+      if (dialog && event.target.closest('#btn-privacy-policy')) {
+        this.showPrivacyPolicy(dialog);
+        return;
+      }
+      if (dialog && event.target.closest('#btn-privacy-back')) {
+        dialog.close();
+        this.openLanguageDialog();
+        return;
+      }
       if (event.target.closest('#btn-close-language')) {
         this.languageDialog?.close();
         return;
