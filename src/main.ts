@@ -9,6 +9,7 @@ import {
 } from './ui/language';
 import { ENGLISH_MOVE_NAMES, englishBattleLog, englishEffect, englishFighterName, englishMoveHint } from './ui/englishCombat';
 import { ENGLISH_PERKS, ENGLISH_RELICS, ENGLISH_RESEARCH } from './ui/englishEquipment';
+import { ENGLISH_BASIC_TRAINING, ENGLISH_COMBAT_GUIDE, ENGLISH_LIMIT_BREAKS } from './ui/englishTraining';
 import {
   ENGLISH_ENEMIES, ENGLISH_GATEKEEPERS, ENGLISH_MUTATORS, ENGLISH_ORIGIN_ACHIEVEMENT, ENGLISH_ORIGIN_DIALOGUE,
   ENGLISH_ORIGIN_ENDING, ENGLISH_ORIGIN_OFFER, ENGLISH_REALM_RULES,
@@ -3735,20 +3736,21 @@ class GungloveApp {
         const pips = Array.from({ length: maxLevel }, (_, i) => i)
           .map((i) => `<span class="gym-pip ${i < lv ? 'filled' : ''}" style="${i < lv ? `background:${def.accent}` : ''}"></span>`)
           .join('');
+        const levelDescs = this.language === 'en' ? ENGLISH_BASIC_TRAINING[id] : def.levelDescs;
         const locked = lv >= maxLevel && Boolean(def.levelDescs[maxLevel]);
         const nextDesc =
           lv < maxLevel
-            ? `다음 Lv${lv + 1}: ${def.levelDescs[lv]}`
+            ? `${this.t('다음', 'Next')} Lv${lv + 1}: ${levelDescs[lv]}`
             : locked
-              ? `${ATTACK_GYM_LV4_UNLOCK_FLOOR - 1}층 격파 시 Lv4 해금 · ${def.levelDescs[maxLevel]}`
-              : `MAX 마스터리: ${def.levelDescs[maxLevel - 1]}`;
+              ? `${this.t(`${ATTACK_GYM_LV4_UNLOCK_FLOOR - 1}층 격파 시 Lv4 해금`, `Clear floor ${ATTACK_GYM_LV4_UNLOCK_FLOOR - 1} to unlock Lv4`)} · ${levelDescs[maxLevel]}`
+              : `${this.t('MAX 마스터리', 'Mastered')}: ${levelDescs[maxLevel - 1]}`;
         return `
           <div class="gym-row">
             <div class="gym-row-left">
               ${moveIconSvg(id, def.accent)}
               <div class="gym-row-info">
                 <div class="gym-row-head">
-                  <span class="gym-skill-name" style="color:${def.accent}">${def.name}</span>
+                  <span class="gym-skill-name" style="color:${def.accent}">${this.t(def.name, `${this.moveLabel(id)} Training`)}</span>
                   <span class="gym-pips">${pips}</span>
                   <span class="gym-lv-tag">Lv${lv}/${maxLevel}</span>
                 </div>
@@ -3756,7 +3758,7 @@ class GungloveApp {
               </div>
             </div>
             <button type="button" class="gym-buy-btn" data-gym-buy="${id}" ${canBuy ? '' : 'disabled'}>
-              ${locked ? '잠김' : cost === null ? 'MAX' : `${cost} PT`}
+              ${locked ? this.t('잠김', 'Locked') : cost === null ? 'MAX' : `${cost} PT`}
             </button>
           </div>
         `;
@@ -3764,6 +3766,7 @@ class GungloveApp {
 
       const transRowsHtml = ALL_TRANSCENDENT_SKILLS.map((id) => {
         const def = TRANSCENDENT_GYM_DEFS[id];
+        const copy = this.language === 'en' ? ENGLISH_LIMIT_BREAKS[id] : def;
         const lv = this.meta.transcendentUpgrades?.[id] ?? 0;
         const cost = getTranscendentUpgradeCost(id, lv);
         const lockedByFloor = (this.meta.highestTowerFloor ?? 31) < def.unlockFloor;
@@ -3772,17 +3775,17 @@ class GungloveApp {
           .map((i) => `<span class="gym-pip ${i < lv ? 'filled' : ''}" style="${i < lv ? `background:${def.accent}` : ''}"></span>`)
           .join('');
         const descLine = lockedByFloor
-          ? `🔒 ${def.unlockFloor}F 돌파 시 해금 · ${def.summary}`
+          ? `🔒 ${this.t(`${def.unlockFloor}F 돌파 시 해금`, `Reach floor ${def.unlockFloor} to unlock`)} · ${copy.summary}`
           : lv > 0
-            ? `현재: ${def.levelDesc(lv)}${lv < def.maxLevel ? ` · (${def.summary})` : ''}`
-            : def.summary;
+            ? `${this.t('현재', 'Current')}: ${copy.levelDesc(lv)}${lv < def.maxLevel ? ` · (${copy.summary})` : ''}`
+            : copy.summary;
         return `
           <div class="gym-row">
             <div class="gym-row-left">
               <span style="font-size:20px;line-height:1">${def.icon}</span>
               <div class="gym-row-info">
                 <div class="gym-row-head">
-                  <span class="gym-skill-name" style="color:${def.accent}">${def.name}</span>
+                  <span class="gym-skill-name" style="color:${def.accent}">${copy.name}</span>
                   <span class="gym-pips">${pips}</span>
                   <span class="gym-lv-tag">Lv${lv}/${def.maxLevel}</span>
                 </div>
@@ -3801,38 +3804,38 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card gym-modal">
-            <h2 class="modal-title">${gymTab === 'transcendent' ? '⚡ 초월 체육관 (한계돌파)' : '트레이닝 체육관 (GYM)'}</h2>
+            <h2 class="modal-title">${gymTab === 'transcendent' ? this.t('⚡ 초월 체육관 (한계돌파)', '⚡ Limit Break Gym') : this.t('트레이닝 체육관 (GYM)', 'Training Gym')}</h2>
             <div class="help-tabs" style="margin-bottom:6px">
               <button type="button" class="help-tab-btn ${gymTab === 'basic' ? 'active' : ''}" data-gym-tab="basic">🏋️ ${this.t('기본 기술', 'Basic Training')}</button>
-              <button type="button" class="help-tab-btn ${gymTab === 'transcendent' ? 'active' : ''}" data-gym-tab="transcendent" ${transUnlocked ? '' : 'disabled'}>${transUnlocked ? '⚡ 초월 한계돌파' : '🔒 초월 (100F 클리어)'}</button>
+              <button type="button" class="help-tab-btn ${gymTab === 'transcendent' ? 'active' : ''}" data-gym-tab="transcendent" ${transUnlocked ? '' : 'disabled'}>${transUnlocked ? this.t('⚡ 초월 한계돌파', '⚡ Limit Break') : this.t('🔒 초월 (100F 클리어)', '🔒 Limit Break (Clear Floor 100)')}</button>
               ${isTrueEndingUnlocked(this.meta) ? `<button type="button" class="help-tab-btn" data-gym-tab="research">${this.t('특전 연구', 'Perk Research')}</button>` : ''}
             </div>
             <div class="gym-header-bar">
-              <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
-              <span class="gym-clear-meta">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, this.meta.highestTowerFloor ?? 31)}F · 유물 ${this.meta.unlockedRelics.length}/${RELIC_ORDER.length}</span>
+              <span class="gym-pt-pill">🏆 ${this.t(`보유 ${this.meta.points} PT`, `${this.meta.points} PT available`)}</span>
+              <span class="gym-clear-meta">${this.t('최고', 'Highest')} ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, this.meta.highestTowerFloor ?? 31)}F · ${this.t('유물', 'Relics')} ${this.meta.unlockedRelics.length}/${RELIC_ORDER.length}</span>
             </div>
-            <p class="modal-sub">${gymTab === 'transcendent' ? '100F 정복 특전! 🏆 PT를 투자해 101F+ 심연 계단을 돌파하세요 (순정 모드 시 자동 비활성화)' : '각 리그 5R 보스·탑 수문장 격파 시 포인트 & 유물 해금! 유물을 눌러 효과 확인 및 1종 장착'}</p>
+            <p class="modal-sub">${gymTab === 'transcendent' ? this.t('100F 정복 특전! 🏆 PT를 투자해 101F+ 심연 계단을 돌파하세요 (순정 모드 시 자동 비활성화)', 'Spend PT on upgrades for the Abyss Staircase (101F+). Pure Mode disables these bonuses.') : this.t('각 리그 5R 보스·탑 수문장 격파 시 포인트 & 유물 해금! 유물을 눌러 효과 확인 및 1종 장착', 'Defeat league bosses and tower gatekeepers to earn PT and unlock relics. Select a relic to inspect it or equip it in the gym.')}</p>
             <div class="relic-selector-row">
               ${RELIC_ORDER.map((rid) => {
                 const r = this.relicCopy(rid);
                 const unlocked = this.meta.unlockedRelics.includes(rid);
                 const eq = this.meta.equippedRelic === rid;
-                return `<button type="button" class="relic-pick-btn ${eq ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-inspect-gym-relic="${rid}" style="${eq ? `border-color:${r.accent}` : ''}">${r.icon} ${unlocked ? r.name.slice(0, 5) : '🔒잠김'}${eq ? '✓' : ''}</button>`;
+                return `<button type="button" class="relic-pick-btn ${eq ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-inspect-gym-relic="${rid}" title="${r.name}" style="${eq ? `border-color:${r.accent}` : ''}">${r.icon} ${unlocked ? this.t(r.name.slice(0, 5), r.name) : this.t('🔒잠김', '🔒 Locked')}${eq ? '✓' : ''}</button>`;
               }).join('')}
             </div>
             <div class="gym-tools-row">
               <button type="button" class="icon-btn ${this.meta.pureMode ? 'pure-on' : ''}" id="btn-gym-pure">
-                순정 모드(Lv0): ${this.meta.pureMode ? 'ON' : 'OFF'}
+                ${this.t('순정 모드(Lv0)', 'Pure Mode (Lv0)')}: ${this.meta.pureMode ? 'ON' : 'OFF'}
               </button>
               <button type="button" class="icon-btn" id="btn-gym-reset" ${spent > 0 ? '' : 'disabled'}>
-                ${gymTab === 'transcendent' ? '초월 초기화' : '스킬 초기화'} (+${spent} PT)
+                ${gymTab === 'transcendent' ? this.t('초월 초기화', 'Reset Limit Breaks') : this.t('스킬 초기화', 'Reset Training')} (+${spent} PT)
               </button>
               <button type="button" class="icon-btn wipe-btn ${s.confirmWipeSave ? 'armed' : ''}" id="btn-gym-wipe">
-                ${s.confirmWipeSave ? '⚠ 정말 초기화?' : '🗑 세이브 초기화'}
+                ${s.confirmWipeSave ? this.t('⚠ 정말 초기화?', '⚠ Erase all progress?') : this.t('🗑 세이브 초기화', '🗑 Erase Save')}
               </button>
             </div>
             <div class="gym-list">${rowsHtml}</div>
-            <button class="primary-btn" id="btn-close-gym">링으로 돌아가기</button>
+            <button class="primary-btn" id="btn-close-gym">${this.t('링으로 돌아가기', 'Return to the Ring')}</button>
           </div>
           ${
             s.gymPopupRelic
@@ -3992,8 +3995,9 @@ class GungloveApp {
 
     if (s.showHelp) {
       const tab = s.helpTab;
-      const bodyHtml =
-        tab === 'basic'
+      const bodyHtml = this.language === 'en'
+        ? `<ul class="help-list">${ENGLISH_COMBAT_GUIDE[tab].entries.map(([heading, body]) => `<li><strong>${heading}</strong> ${body}</li>`).join('')}</ul>`
+        : tab === 'basic'
           ? `
             <ul class="help-list">
               <li><strong>우선순위(⚡):</strong> <strong>⚡가 많을수록 선공</strong>(⚡⚡⚡⚡ 위빙·가드 → ⚡⚡⚡ 잽·스텝 → ⚡⚡ 훅 → ⚡ 라이트·어퍼 · 동속=나 선공). 내 슬롯·버튼에 <strong>🟢선공 / 🔴후공</strong>이 실시간 표시됩니다!</li>
@@ -4022,14 +4026,14 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title">🥊 GUNGLOVE 전투 가이드</h2>
+            <h2 class="modal-title">🥊 ${this.t('GUNGLOVE 전투 가이드', 'GUNGLOVE Combat Guide')}</h2>
             <div class="help-tabs">
-              <button type="button" class="help-tab-btn ${tab === 'basic' ? 'active' : ''}" data-help-tab="basic">기본·선공</button>
-              <button type="button" class="help-tab-btn ${tab === 'combo' ? 'active' : ''}" data-help-tab="combo">아웃복싱·OD</button>
-              <button type="button" class="help-tab-btn ${tab === 'tower' ? 'active' : ''}" data-help-tab="tower">결합·초월탑</button>
+              <button type="button" class="help-tab-btn ${tab === 'basic' ? 'active' : ''}" data-help-tab="basic">${this.t('기본·선공', ENGLISH_COMBAT_GUIDE.basic.name)}</button>
+              <button type="button" class="help-tab-btn ${tab === 'combo' ? 'active' : ''}" data-help-tab="combo">${this.t('아웃복싱·OD', ENGLISH_COMBAT_GUIDE.combo.name)}</button>
+              <button type="button" class="help-tab-btn ${tab === 'tower' ? 'active' : ''}" data-help-tab="tower">${this.t('결합·초월탑', ENGLISH_COMBAT_GUIDE.tower.name)}</button>
             </div>
             ${bodyHtml}
-            <button class="primary-btn" id="btn-close-help">링으로 돌아가기</button>
+            <button class="primary-btn" id="btn-close-help">${this.t('링으로 돌아가기', 'Return to the Ring')}</button>
           </div>
         </div>
       `;
