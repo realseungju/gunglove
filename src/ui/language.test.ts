@@ -1,9 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_BOT_STYLES } from '../game/bot';
+import { MOVES } from '../game/moves';
+import { PERKS } from '../game/perks';
+import { RELICS } from '../game/relics';
+import { getTowerFloorConfig } from '../game/tower';
+import { ENGLISH_MOVE_NAMES, englishBattleLog, englishMoveHint } from './englishCombat';
+import { ENGLISH_PERKS, ENGLISH_RELICS } from './englishEquipment';
 import { simulateTowerRun, type TowerRunOptions } from '../game/towerRun';
 import { loadLanguage, recommendLanguage, saveLanguage } from './language';
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('English combat copy', () => {
+  it('covers every move, perk and relic with an English name and usable description', () => {
+    for (const move of Object.values(MOVES)) {
+      expect(ENGLISH_MOVE_NAMES[move.id]).toMatch(/^[^가-힣]+$/);
+      expect(englishMoveHint(move)).toMatch(/^[^가-힣]+$/);
+    }
+    for (const perk of Object.values(PERKS)) {
+      expect(ENGLISH_PERKS[perk.id].name).toMatch(/^[^가-힣]+$/);
+      expect(ENGLISH_PERKS[perk.id].desc).toMatch(/^[^가-힣]+$/);
+    }
+    for (const relic of Object.values(RELICS)) {
+      expect(ENGLISH_RELICS[relic.id].name).toMatch(/^[^가-힣]+$/);
+      expect(ENGLISH_RELICS[relic.id].desc).toMatch(/^[^가-힣]+$/);
+    }
+  });
+});
 
 describe('game language preferences', () => {
   it.each([
@@ -61,10 +84,23 @@ describe('game language preferences', () => {
         for (let index = 0; index < 8; index++) {
           const seed = 391_213 + 7_919 * index;
           saveLanguage('ko');
-          const korean = simulateTowerRun(options, seed, 'situational-analysis');
+          const koreanTurns: unknown[] = [];
+          const korean = simulateTowerRun({
+            ...options,
+            observeTurn: (_, plan, events) => koreanTurns.push(structuredClone({ plan, events })),
+          }, seed, 'situational-analysis');
           saveLanguage('en');
-          const english = simulateTowerRun(options, seed, 'situational-analysis');
+          const englishTurns: unknown[] = [];
+          const sprite = getTowerFloorConfig(floor).archetype.id;
+          const english = simulateTowerRun({
+            ...options,
+            observeTurn: (_, plan, events) => {
+              for (const event of events) expect(englishBattleLog(event, sprite)).not.toMatch(/[가-힣]/);
+              englishTurns.push({ plan, events });
+            },
+          }, seed, 'situational-analysis');
           expect(english).toEqual(korean);
+          expect(englishTurns).toEqual(koreanTurns);
         }
       }
     }

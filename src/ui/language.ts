@@ -1,4 +1,4 @@
-import type { LeagueId, MoveId, RealmId } from '../game/types';
+import type { LeagueId, RealmId } from '../game/types';
 
 const LANGUAGE_KEY = 'gunglove_language_v1';
 export type GameLanguage = 'ko' | 'en';
@@ -69,13 +69,6 @@ export const UI_TEXT = {
     onboardingCounter: 'Break shields with Hook. Slip past an attack for 2 ammo and a counter. Land three hits in a row for a finisher.',
     start: 'Enter the Ring',
   },
-};
-
-export const ENGLISH_MOVES: Partial<Record<MoveId, string>> = {
-  jab: 'Jab', cross: 'Cross', hook: 'Hook', upper: 'Uppercut', slip: 'Slip',
-  step_in: 'Step In', backstep: 'Backstep', guard: 'Guard',
-  judgment_ray: 'Final Judgment', arc_blade: 'Halo Slash',
-  ark_vanguard_strike: 'Sanctuary Charge', origin_counter_jab: 'Standing Counter Jab',
 };
 
 export const ENGLISH_LEAGUES: Record<LeagueId, string> = {
