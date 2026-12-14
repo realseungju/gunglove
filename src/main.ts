@@ -5,7 +5,7 @@ import { Device } from '@capacitor/device';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
   ENGLISH_LEAGUES, ENGLISH_REALMS, LANGUAGE_LABELS, UI_TEXT,
-  loadLanguage, recommendLanguage, saveLanguage, type GameLanguage,
+  loadAppLanguage, recommendLanguage, saveAppLanguage, type GameLanguage,
 } from './ui/language';
 import { ENGLISH_MOVE_NAMES, englishBattleLog, englishEffect, englishFighterName, englishMoveHint } from './ui/englishCombat';
 import { ENGLISH_PERKS, ENGLISH_RELICS, ENGLISH_RESEARCH } from './ui/englishEquipment';
@@ -384,7 +384,8 @@ class GungloveApp {
   private originEndingStep = 0;
   private lastBackPressMs = 0;
   private toastTimer: number | null = null;
-  private language: GameLanguage | null = loadLanguage();
+  private language: GameLanguage | null;
+  private savingLanguage = false;
   private recommendedLanguage = recommendLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
   private languageDialog: HTMLDialogElement | null = null;
   private pendingResumeNotice = false;
@@ -447,8 +448,9 @@ class GungloveApp {
     return `Turn ${s.turnNumber} · ${this.bossHint(this.getCurrentArchetype())}`;
   }
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, language: GameLanguage | null) {
     this.root = root;
+    this.language = language;
     this.meta = loadGymMeta();
     const restored = this.restoreSavedRun();
     this.state = restored ?? this.createFreshRun(0);
@@ -520,10 +522,41 @@ class GungloveApp {
           <button type="button" class="reward-btn" data-app-language="${language}" lang="${language}"${first ? '' : ` aria-pressed="${this.language === language}"`}>${LANGUAGE_LABELS[language]}</button>
         `).join('')}
       </div>
+      <p class="modal-sub" id="language-save-status" role="status" hidden></p>
       ${first ? '' : `<button type="button" class="icon-btn" id="btn-close-language">${this.ui.close}</button>`}
     `;
     if (first) this.updateLanguageRecommendation();
     dialog.showModal();
+  }
+
+  private async chooseLanguage(language: GameLanguage): Promise<void> {
+    const dialog = this.languageDialog;
+    if (!dialog || this.savingLanguage) return;
+
+    this.savingLanguage = true;
+    const buttons = dialog.querySelectorAll<HTMLButtonElement>('button');
+    buttons.forEach(button => { button.disabled = true; });
+    const status = dialog.querySelector<HTMLElement>('#language-save-status');
+    if (status) status.hidden = true;
+
+    const saved = await saveAppLanguage(language);
+    this.savingLanguage = false;
+    buttons.forEach(button => { button.disabled = false; });
+
+    if (!saved) {
+      if (status) {
+        status.textContent = this.language === null
+          ? '언어를 저장하지 못했습니다. 다시 시도하세요. / Could not save language. Try again.'
+          : this.t('언어를 저장하지 못했습니다. 다시 시도하세요.', 'Could not save language. Try again.');
+        status.hidden = false;
+      }
+      return;
+    }
+
+    this.language = language;
+    dialog.close();
+    this.renderUI();
+    this.showResumeNotice();
   }
 
   private persistCurrentRun(s = this.state, meta?: GymMetaState): boolean {
@@ -728,7 +761,7 @@ class GungloveApp {
     try {
       await CapApp.addListener('backButton', () => {
         if (this.languageDialog?.open) {
-          if (this.language) this.languageDialog.close();
+          if (this.language && !this.savingLanguage) this.languageDialog.close();
           return;
         }
         const s = this.state;
@@ -955,21 +988,17 @@ class GungloveApp {
     this.languageDialog = this.root.querySelector<HTMLDialogElement>('#language-dialog');
     this.root.querySelector('#btn-settings')?.addEventListener('click', () => this.openLanguageDialog());
     this.languageDialog?.addEventListener('cancel', (event) => {
-      if (!this.language) event.preventDefault();
+      if (!this.language || this.savingLanguage) event.preventDefault();
     });
     this.languageDialog?.addEventListener('click', (event) => {
-      if (!(event.target instanceof Element)) return;
+      if (!(event.target instanceof Element) || this.savingLanguage) return;
       if (event.target.closest('#btn-close-language')) {
         this.languageDialog?.close();
         return;
       }
       const choice = event.target.closest<HTMLButtonElement>('[data-app-language]')?.dataset.appLanguage;
       if (choice !== 'ko' && choice !== 'en') return;
-      this.language = choice;
-      saveLanguage(choice);
-      this.languageDialog?.close();
-      this.renderUI();
-      this.showResumeNotice();
+      void this.chooseLanguage(choice);
     });
 
     const canvas = this.root.querySelector<HTMLCanvasElement>('#ring-canvas');
@@ -4409,5 +4438,5 @@ class GungloveApp {
 
 const appRoot = document.querySelector<HTMLElement>('#app');
 if (appRoot) {
-  new GungloveApp(appRoot);
+  void loadAppLanguage().then(language => new GungloveApp(appRoot, language));
 }

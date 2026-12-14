@@ -7,9 +7,25 @@ import { getTowerFloorConfig } from '../game/tower';
 import { ENGLISH_MOVE_NAMES, englishBattleLog, englishMoveHint } from './englishCombat';
 import { ENGLISH_PERKS, ENGLISH_RELICS } from './englishEquipment';
 import { simulateTowerRun, type TowerRunOptions } from '../game/towerRun';
-import { loadLanguage, recommendLanguage, saveLanguage } from './language';
+import { loadAppLanguage, loadLanguage, recommendLanguage, saveAppLanguage, saveLanguage } from './language';
 
-afterEach(() => vi.unstubAllGlobals());
+const native = vi.hoisted(() => ({
+  getPlatform: vi.fn(() => 'web'),
+  getLanguage: vi.fn(),
+  setLanguage: vi.fn(),
+}));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { getPlatform: native.getPlatform },
+  registerPlugin: () => ({ getLanguage: native.getLanguage, setLanguage: native.setLanguage }),
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  native.getPlatform.mockReset().mockReturnValue('web');
+  native.getLanguage.mockReset();
+  native.setLanguage.mockReset();
+});
 
 describe('English combat copy', () => {
   it('covers every move, perk and relic with an English name and usable description', () => {
@@ -60,6 +76,36 @@ describe('game language preferences', () => {
     expect(loadLanguage()).toBe('ko');
     expect(stored.get('gunglove_meta_v1')).toBe(meta);
     expect(stored.get('gunglove_active_run_v1')).toBe(run);
+  });
+
+  it('migrates an existing Android choice and prefers native settings on subsequent starts', async () => {
+    native.getPlatform.mockReturnValue('android');
+    vi.stubGlobal('window', { localStorage: { getItem: () => 'ko' } });
+    native.getLanguage.mockResolvedValueOnce({}).mockResolvedValueOnce({ language: 'en' });
+    native.setLanguage.mockResolvedValue(undefined);
+
+    await expect(loadAppLanguage()).resolves.toBe('ko');
+    expect(native.setLanguage).toHaveBeenCalledExactlyOnceWith({ language: 'ko' });
+    await expect(loadAppLanguage()).resolves.toBe('en');
+    expect(native.setLanguage).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for Android to confirm the write and reports a rejected write', async () => {
+    native.getPlatform.mockReturnValue('android');
+    let commit!: () => void;
+    native.setLanguage.mockImplementationOnce(() => new Promise<void>(resolve => { commit = resolve; }));
+
+    const completed = vi.fn();
+    const saved = saveAppLanguage('en').then(completed);
+    expect(native.setLanguage).toHaveBeenCalledWith({ language: 'en' });
+    await Promise.resolve();
+    expect(completed).not.toHaveBeenCalled();
+    commit();
+    await saved;
+    expect(completed).toHaveBeenCalledWith(true);
+
+    native.setLanguage.mockRejectedValueOnce(new Error('Could not save language'));
+    await expect(saveAppLanguage('ko')).resolves.toBe(false);
   });
 
   it('preserves the outcomes of seeded fights after switching languages', () => {

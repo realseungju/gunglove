@@ -1,7 +1,13 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { LeagueId, RealmId } from '../game/types';
 
 const LANGUAGE_KEY = 'gunglove_language_v1';
 export type GameLanguage = 'ko' | 'en';
+
+const nativeLanguage = registerPlugin<{
+  getLanguage(): Promise<{ language?: GameLanguage }>;
+  setLanguage(options: { language: GameLanguage }): Promise<void>;
+}>('LanguageSettings');
 
 export function recommendLanguage(locales: readonly string[]): GameLanguage {
   for (const locale of locales) {
@@ -25,6 +31,33 @@ export function saveLanguage(language: GameLanguage): void {
     window.localStorage.setItem(LANGUAGE_KEY, language);
   } catch {
     // The selection still applies for this session when storage is unavailable.
+  }
+}
+
+export async function loadAppLanguage(): Promise<GameLanguage | null> {
+  if (Capacitor.getPlatform() !== 'android') return loadLanguage();
+
+  const legacyLanguage = loadLanguage();
+  try {
+    const { language } = await nativeLanguage.getLanguage();
+    if (language === 'ko' || language === 'en') return language;
+    if (legacyLanguage) await nativeLanguage.setLanguage({ language: legacyLanguage });
+  } catch {
+    // Use the existing choice if reading or migrating the native preference fails.
+  }
+  return legacyLanguage;
+}
+
+export async function saveAppLanguage(language: GameLanguage): Promise<boolean> {
+  if (Capacitor.getPlatform() !== 'android') {
+    saveLanguage(language);
+    return true;
+  }
+  try {
+    await nativeLanguage.setLanguage({ language });
+    return true;
+  } catch {
+    return false;
   }
 }
 
