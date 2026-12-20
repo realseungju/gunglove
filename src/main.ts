@@ -1,7 +1,19 @@
 import './style.css';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Device } from '@capacitor/device';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import {
+  ENGLISH_LEAGUES, ENGLISH_REALMS, LANGUAGE_LABELS, UI_TEXT,
+  loadAppLanguage, recommendLanguage, saveAppLanguage, type GameLanguage,
+} from './ui/language';
+import { ENGLISH_MOVE_NAMES, englishBattleLog, englishEffect, englishFighterName, englishMoveHint } from './ui/englishCombat';
+import { ENGLISH_PERKS, ENGLISH_RELICS, ENGLISH_RESEARCH } from './ui/englishEquipment';
+import { ENGLISH_BASIC_TRAINING, ENGLISH_COMBAT_GUIDE, ENGLISH_LIMIT_BREAKS } from './ui/englishTraining';
+import {
+  ENGLISH_ENEMIES, ENGLISH_GATEKEEPERS, ENGLISH_MUTATORS, ENGLISH_ORIGIN_ACHIEVEMENT, ENGLISH_ORIGIN_DIALOGUE,
+  ENGLISH_ORIGIN_ENDING, ENGLISH_ORIGIN_OFFER, ENGLISH_REALM_RULES,
+} from './ui/englishEnemies';
 import { sfx } from './audio/sfx';
 import { BGM_TRACKS, bgm, resolveBgmTrack } from './audio/bgm';
 import { getAbyssGatekeeper, METATRON_OVERLOAD_HOOK_REACH } from './game/abyssGatekeepers';
@@ -372,9 +384,73 @@ class GungloveApp {
   private originEndingStep = 0;
   private lastBackPressMs = 0;
   private toastTimer: number | null = null;
+  private language: GameLanguage | null;
+  private savingLanguage = false;
+  private recommendedLanguage = recommendLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  private languageDialog: HTMLDialogElement | null = null;
+  private pendingResumeNotice = false;
+  private lastCombatEvent: BeatEvent | null = null;
 
-  constructor(root: HTMLElement) {
+  private get ui() {
+    return UI_TEXT[this.language ?? 'ko'];
+  }
+
+  private moveLabel(id: MoveId): string {
+    return this.language === 'en' ? ENGLISH_MOVE_NAMES[id] : MOVES[id].name;
+  }
+
+  private t(korean: string, english: string): string {
+    return this.language === 'en' ? english : korean;
+  }
+
+  private perkCopy(id: PerkId) {
+    const perk = PERKS[id];
+    if (this.language !== 'en') return perk;
+    const tags = { sniper: 'Sniper', brawler: 'Brawler', tech: 'Technician', combo: 'Combo', wildcard: 'Wildcard', mythic: 'Mythic Fusion' };
+    const copy = ENGLISH_PERKS[id];
+    const ingredients = perk.ingredients?.map(ingredient => ENGLISH_PERKS[ingredient].name).join(' and ');
+    return { ...perk, ...copy, tag: tags[perk.build], desc: ingredients ? `Inherits ${ingredients}. ${copy.desc}` : copy.desc };
+  }
+
+  private relicCopy(id: RelicId) {
+    const relic = RELICS[id];
+    return this.language === 'en' ? { ...relic, ...ENGLISH_RELICS[id] } : relic;
+  }
+
+  private fighterLabel(fighter: FighterState): string {
+    return this.language === 'en' ? englishFighterName(fighter.spriteId) : fighter.name;
+  }
+
+  private bossHint(arch: EnemyArchetype): string {
+    if (this.language !== 'en') return shortRoundTip(arch);
+    const enemy = ENGLISH_ENEMIES[arch.id];
+    const gimmick = ENGLISH_GATEKEEPERS[arch.id];
+    return gimmick ? `${gimmick.name} · ${enemy.hint}` : `${enemy.name} · ${enemy.hint}`;
+  }
+
+  private displayLog(): string {
+    const s = this.state;
+    if (this.language !== 'en') return s.logLine;
+    if (this.lastCombatEvent?.summary === s.logLine) return englishBattleLog(this.lastCombatEvent, s.enemy.spriteId);
+    if (!/[가-힣]/.test(s.logLine)) return s.logLine;
+    if (s.mode === 'origin_offer') return `${englishFighterName('origin')} · ${ENGLISH_ORIGIN_OFFER}`;
+    if (s.mode === 'ko') return `Knocked out · ${this.bossHint(this.getCurrentArchetype())}`;
+    if (s.mode === 'victory') return s.towerFloor !== null ? `Cleared floor ${s.towerFloor}.` : 'League champion!';
+    if (s.mode === 'perk') return s.starterDraftRemaining > 0 ? 'Choose your starter perks.' : 'Round cleared. Choose your recovery and next perk.';
+    if (s.mode === 'ko_replay') return 'Fight replay';
+    if (s.logLine.includes('오버드라이브 발동 취소')) return 'Overdrive held for a later turn.';
+    if (s.logLine.includes('OVERDRIVE 발동')) return 'Overdrive active: free ammo, guaranteed hits and +3 finisher damage.';
+    if (s.logLine.includes('사용 불가')) return 'That move is locked this turn. Choose another move.';
+    const scouted = s.logLine.match(/적 정보 (\d+)칸 추가 공개/);
+    if (scouted) return `Turn ${s.turnNumber} · Scouted enemy beats: ${scouted[1]}`;
+    if (s.logLine.includes('상대 분석')) return 'Opponent Analysis · One enemy move revealed on turn one.';
+    if (s.logLine.includes('이어하기 복원')) return `Run restored · ${this.bossHint(this.getCurrentArchetype())}`;
+    return `Turn ${s.turnNumber} · ${this.bossHint(this.getCurrentArchetype())}`;
+  }
+
+  constructor(root: HTMLElement, language: GameLanguage | null) {
     this.root = root;
+    this.language = language;
     this.meta = loadGymMeta();
     const restored = this.restoreSavedRun();
     this.state = restored ?? this.createFreshRun(0);
@@ -394,13 +470,107 @@ class GungloveApp {
     this.syncStageBgm(false);
     this.renderUI();
     this.ringCanvas?.syncFighters(this.state.player, this.state.enemy, true);
-    if (restored) {
-      const label =
-        restored.towerFloor !== null
-          ? `초월의 탑 ${restored.towerFloor}F`
-          : `${LEAGUES[restored.leagueId].shortLabel} R${restored.roundIndex + 1}`;
-      this.showToast(`💾 저장된 진행 이어하기 (${label})`);
+    this.pendingResumeNotice = Boolean(restored);
+    if (this.language) {
+      this.showResumeNotice();
+    } else {
+      this.openLanguageDialog();
+      if (Capacitor.isNativePlatform()) void this.recommendDeviceLanguage();
     }
+  }
+
+  private showResumeNotice(): void {
+    if (!this.pendingResumeNotice) return;
+    this.pendingResumeNotice = false;
+    const { towerFloor, leagueId, roundIndex } = this.state;
+    const league = this.language === 'en' ? ENGLISH_LEAGUES[leagueId] : LEAGUES[leagueId].shortLabel;
+    const label = towerFloor !== null ? `${this.ui.tower} ${towerFloor}F` : `${league} R${roundIndex + 1}`;
+    this.showToast(`💾 ${this.ui.restored} (${label})`);
+  }
+
+  private async recommendDeviceLanguage(): Promise<void> {
+    try {
+      const { value } = await Device.getLanguageTag();
+      if (this.language || !this.languageDialog?.open || !value) return;
+      this.recommendedLanguage = recommendLanguage([value]);
+      this.updateLanguageRecommendation();
+    } catch {
+      // The browser recommendation is already available in the picker.
+    }
+  }
+
+  private updateLanguageRecommendation(): void {
+    const notice = this.languageDialog?.querySelector<HTMLElement>('#language-recommendation');
+    if (!notice) return;
+    notice.textContent = this.recommendedLanguage === 'ko' ? '기기 언어 추천 · 한국어' : 'Recommended for your device · English';
+    notice.lang = this.recommendedLanguage;
+    this.languageDialog?.querySelectorAll<HTMLButtonElement>('[data-app-language]').forEach(button => {
+      button.classList.toggle('is-recommended', button.dataset.appLanguage === this.recommendedLanguage);
+    });
+  }
+
+  private openLanguageDialog(): void {
+    const dialog = this.languageDialog;
+    if (!dialog || dialog.open) return;
+    const first = this.language === null;
+    const title = first ? '언어 선택 / Choose language' : `${this.ui.settings} · ${this.ui.language}`;
+    dialog.innerHTML = `
+      <h2 class="modal-title" id="language-title">${title}</h2>
+      ${first ? '<p class="modal-sub" id="language-recommendation" aria-live="polite"></p>' : ''}
+      <div class="language-choices">
+        ${(['ko', 'en'] as const).map(language => `
+          <button type="button" class="reward-btn" data-app-language="${language}" lang="${language}"${first ? '' : ` aria-pressed="${this.language === language}"`}>${LANGUAGE_LABELS[language]}</button>
+        `).join('')}
+      </div>
+      <p class="modal-sub" id="language-save-status" role="status" hidden></p>
+      ${first ? '' : `
+        <button type="button" class="icon-btn" id="btn-privacy-policy">${this.t('개인정보처리방침', 'Privacy Policy')}</button>
+        <button type="button" class="icon-btn" id="btn-close-language">${this.ui.close}</button>
+      `}
+    `;
+    if (first) this.updateLanguageRecommendation();
+    dialog.showModal();
+  }
+
+  private showPrivacyPolicy(dialog: HTMLDialogElement): void {
+    const title = this.t('개인정보처리방침', 'Privacy Policy');
+    dialog.innerHTML = `
+      <h2 class="modal-title" id="language-title">${title}</h2>
+      <iframe class="privacy-policy-frame" title="${title}" src="./privacy.html${this.language === 'en' ? '#en' : ''}"
+        sandbox="allow-popups allow-popups-to-escape-sandbox"></iframe>
+      <button type="button" class="icon-btn" id="btn-privacy-back">${this.t('설정으로 돌아가기', 'Back to Settings')}</button>
+    `;
+    dialog.querySelector<HTMLButtonElement>('#btn-privacy-back')?.focus();
+  }
+
+  private async chooseLanguage(language: GameLanguage): Promise<void> {
+    const dialog = this.languageDialog;
+    if (!dialog || this.savingLanguage) return;
+
+    this.savingLanguage = true;
+    const buttons = dialog.querySelectorAll<HTMLButtonElement>('button');
+    buttons.forEach(button => { button.disabled = true; });
+    const status = dialog.querySelector<HTMLElement>('#language-save-status');
+    if (status) status.hidden = true;
+
+    const saved = await saveAppLanguage(language);
+    this.savingLanguage = false;
+    buttons.forEach(button => { button.disabled = false; });
+
+    if (!saved) {
+      if (status) {
+        status.textContent = this.language === null
+          ? '언어를 저장하지 못했습니다. 다시 시도하세요. / Could not save language. Try again.'
+          : this.t('언어를 저장하지 못했습니다. 다시 시도하세요.', 'Could not save language. Try again.');
+        status.hidden = false;
+      }
+      return;
+    }
+
+    this.language = language;
+    dialog.close();
+    this.renderUI();
+    this.showResumeNotice();
   }
 
   private persistCurrentRun(s = this.state, meta?: GymMetaState): boolean {
@@ -604,6 +774,10 @@ class GungloveApp {
     }
     try {
       await CapApp.addListener('backButton', () => {
+        if (this.languageDialog?.open) {
+          if (this.language && !this.savingLanguage) this.languageDialog.close();
+          return;
+        }
         const s = this.state;
         if (s.showOnboarding) {
           this.dismissOnboarding();
@@ -645,7 +819,7 @@ class GungloveApp {
           void CapApp.exitApp();
         } else {
           this.lastBackPressMs = now;
-          this.showToast('한 번 더 누르면 게임이 종료됩니다');
+          this.showToast(this.ui.backExit);
         }
       });
     } catch {
@@ -779,6 +953,7 @@ class GungloveApp {
             <button class="icon-btn" id="btn-bgm" title="배경음악">${bgm.isEnabled() ? '🎵' : '🔇'}</button>
             <button class="icon-btn" id="btn-mute" title="소리">소리 ON</button>
             <button class="icon-btn" id="btn-help" title="규칙">규칙</button>
+            <button type="button" class="icon-btn" id="btn-settings" aria-haspopup="dialog">⚙</button>
           </div>
         </header>
 
@@ -819,9 +994,36 @@ class GungloveApp {
         <section class="planner" id="planner"></section>
 
         <div id="modal-slot"></div>
+        <dialog class="modal-card language-dialog" id="language-dialog" aria-labelledby="language-title"></dialog>
         <div class="native-toast" id="native-toast"></div>
       </div>
     `;
+
+    this.languageDialog = this.root.querySelector<HTMLDialogElement>('#language-dialog');
+    this.root.querySelector('#btn-settings')?.addEventListener('click', () => this.openLanguageDialog());
+    this.languageDialog?.addEventListener('cancel', (event) => {
+      if (!this.language || this.savingLanguage) event.preventDefault();
+    });
+    this.languageDialog?.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element) || this.savingLanguage) return;
+      const dialog = this.languageDialog;
+      if (dialog && event.target.closest('#btn-privacy-policy')) {
+        this.showPrivacyPolicy(dialog);
+        return;
+      }
+      if (dialog && event.target.closest('#btn-privacy-back')) {
+        dialog.close();
+        this.openLanguageDialog();
+        return;
+      }
+      if (event.target.closest('#btn-close-language')) {
+        this.languageDialog?.close();
+        return;
+      }
+      const choice = event.target.closest<HTMLButtonElement>('[data-app-language]')?.dataset.appLanguage;
+      if (choice !== 'ko' && choice !== 'en') return;
+      void this.chooseLanguage(choice);
+    });
 
     const canvas = this.root.querySelector<HTMLCanvasElement>('#ring-canvas');
     if (canvas) {
@@ -862,19 +1064,15 @@ class GungloveApp {
       bgm.setEnabled(nextOn);
       const btn = this.root.querySelector('#btn-bgm');
       if (btn) btn.textContent = nextOn ? '🎵' : '🔇';
-      const cur = bgm.getCurrentTrack();
-      this.showToast(
-        nextOn
-          ? `🎵 BGM ON${cur ? ` · ${cur.title}` : ''}`
-          : '🔇 BGM OFF (효과음 유지)',
-      );
+      const track = bgm.getCurrentTrack();
+      this.showToast(nextOn ? `🎵 ${this.ui.musicOn}${track ? ` · ${track.title}` : ''}` : `🔇 ${this.ui.musicOff}`);
     });
 
     this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
       sfx.muted = !sfx.muted;
       bgm.setMasterMuted(sfx.muted);
       const btn = this.root.querySelector('#btn-mute');
-      if (btn) btn.textContent = sfx.muted ? '소리 OFF' : '소리 ON';
+      if (btn) btn.textContent = `${this.ui.sound} ${sfx.muted ? 'OFF' : 'ON'}`;
     });
 
     this.root.querySelector('#btn-help')?.addEventListener('click', () => {
@@ -900,6 +1098,7 @@ class GungloveApp {
     };
 
     window.addEventListener('keydown', (e) => {
+      if (this.languageDialog?.open) return;
       if (
         this.state.showHelp ||
         this.state.showGym ||
@@ -1199,9 +1398,11 @@ class GungloveApp {
       feintRevealed: true,
     }));
     // Brief pre-read beat so the player can scan the 6-slot turn order before B1 fires!
-    const quote = this.state.towerFloor === ORIGIN_DUEL_FLOOR ? getOriginDuelDialogue(this.state.turnNumber) : undefined;
+    const quote = this.state.towerFloor === ORIGIN_DUEL_FLOOR
+      ? (this.language === 'en' ? ENGLISH_ORIGIN_DIALOGUE[this.state.turnNumber] : getOriginDuelDialogue(this.state.turnNumber))
+      : undefined;
     if (quote) {
-      this.state.logLine = `${ORIGIN_DUEL_NAME} · ${quote}`;
+      this.state.logLine = `${this.fighterLabel(this.state.enemy)} · ${quote}`;
       this.ringCanvas?.showOriginDialogue(quote);
     }
     this.renderUI();
@@ -1277,6 +1478,7 @@ class GungloveApp {
         await this.sleep(120);
       }
 
+      this.lastCombatEvent = ev;
       this.state.logLine = ev.summary;
       this.applyEventToSim(ev, simPlayer, simEnemy);
 
@@ -1382,7 +1584,7 @@ class GungloveApp {
         this.state.mode = 'origin_offer';
         this.state.logLine = `${ORIGIN_DUEL_NAME} · ${ORIGIN_DUEL_OFFER}`;
         this.persistCurrentRun();
-        this.ringCanvas?.showOriginDialogue(ORIGIN_DUEL_OFFER);
+        this.ringCanvas?.showOriginDialogue(this.t(ORIGIN_DUEL_OFFER, ENGLISH_ORIGIN_OFFER));
         this.renderUI();
       }
       return;
@@ -1622,7 +1824,7 @@ class GungloveApp {
           this.state.freeRerollsUsed = 0;
           const bossMsg =
             earnedPt > 0
-              ? `👑 ${clearedFloor}F 수문장 보스 격파!! 🏆 +${earnedPt} PT${bossRelic ? ` · ${RELICS[bossRelic].icon} ${RELICS[bossRelic].name} 해금!` : ''}`
+              ? `👑 ${clearedFloor}F 수문장 보스 격파!! 🏆 +${earnedPt} PT${bossRelic ? ` · ${RELICS[bossRelic].icon} ${this.relicCopy(bossRelic).name} 해금!` : ''}`
               : null;
           this.state.luckyJackpotText = bossMsg;
           this.state.mode = 'perk';
@@ -1645,7 +1847,7 @@ class GungloveApp {
           unlockedRelic: reward.unlockedRelic,
         };
         this.state.mode = 'victory';
-        this.state.logLine = `${LEAGUES[this.state.leagueId].name} 제패! 🏆 +${reward.earned} PT · ${RELICS[leagueRelic].icon} ${RELICS[leagueRelic].name} 흡수!`;
+        this.state.logLine = `${LEAGUES[this.state.leagueId].name} 제패! 🏆 +${reward.earned} PT · ${RELICS[leagueRelic].icon} ${this.relicCopy(leagueRelic).name} 흡수!`;
         bgm.duck(0.18, 1.6);
         sfx.playVictoryFanfare();
         await adService.maybeShowInterstitial(this.state.completedRuns);
@@ -1803,7 +2005,7 @@ class GungloveApp {
       const direct = applyDirectFusionWithCandidate(this.state.perks, perkId);
       if (direct) {
         this.state.perks = direct.nextPerks;
-        this.showToast(`✨ 5슬롯 즉시 신화 결합 완성! [${PERKS[direct.fusedResult].name}]`);
+        this.showToast(`✨ 5슬롯 즉시 신화 결합 완성! [${this.perkCopy(direct.fusedResult).name}]`);
         this.advanceRoundWithPerks();
         return;
       }
@@ -1835,7 +2037,7 @@ class GungloveApp {
     const nextMaxAmmo = hasPerk(this.state.perks, 'drum_mag') ? 6 : 4;
     this.state.player.maxAmmo = nextMaxAmmo;
     this.state.player.ammo = Math.min(nextMaxAmmo, this.state.player.ammo);
-    this.state.logLine = `✨ 신화 결합 완성! [${PERKS[fusionId].name}] (빈 슬롯 1칸 확보!)`;
+    this.state.logLine = `✨ 신화 결합 완성! [${this.perkCopy(fusionId).name}] (빈 슬롯 1칸 확보!)`;
     if (getAvailableFusions(this.state.perks).length === 0 && this.state.mode === 'perk') {
       this.state.showFusion = false;
     }
@@ -2072,7 +2274,7 @@ class GungloveApp {
   private startTowerRun(startFloor: number, carryOverPerks = false, researchRun?: ResearchRunSetup): void {
     const launchMeta = researchRun ? prepareResearchRun(loadGymMeta(), researchRun) : this.meta;
     if (!launchMeta) {
-      this.showToast('연구 연전 조건 또는 잔여 PT를 확인하세요.');
+      this.showToast(this.t('연구 연전 조건 또는 잔여 PT를 확인하세요.', 'Check the Research Run requirements and your remaining PT.'));
       return;
     }
 
@@ -2142,7 +2344,7 @@ class GungloveApp {
           : `🗼 초월의 탑 ${floor}F 입장! ${shortRoundTip(cfg.archetype)}`,
     };
     if (researchRun && !this.persistCurrentRun(nextState, nextMeta)) {
-      this.showToast('연구 연전을 저장할 수 없습니다. 브라우저 저장 공간을 확인하세요.');
+      this.showToast(this.t('연구 연전을 저장할 수 없습니다. 브라우저 저장 공간을 확인하세요.', 'Could not save the Research Run. Check your browser storage.'));
       return;
     }
     this.meta = nextMeta;
@@ -2185,6 +2387,44 @@ class GungloveApp {
       html += `<span class="${cls}"></span>`;
     }
     return html;
+  }
+
+  private englishBossBadge(): string {
+    const { enemy, towerFloor, player, enemyScout } = this.state;
+    const realm = getRealmForFloor(towerFloor)?.id;
+    const shield = enemy.shield > 0 ? `🛡 ${enemy.shield} shield · break with Hook | ` : '';
+    if (enemy.abyssBossOpening === 'vent') return shield + 'Boiler vented · next Steam Cannon fails';
+    if (enemy.abyssBossOpening === 'silver') return shield + 'Silver Mark · next hit cannot steal HP';
+    if (enemy.abyssBossOpening === 'core') return shield + 'Dragon core exposed · next Uppercut +4';
+    if (enemy.spriteId === 'metatron') {
+      if (enemy.finaleOpening === 'metatron') return shield + 'Halo Overload · follow up within 2 beats · Hook reaches 3 tiles';
+      if (enemy.metatronAftershock) return shield + 'Halo Overload · follow up on beat 1 · Hook reaches 3 tiles';
+      return shield + `Critical hit to finish · Seal cracks ${enemy.metatronSealStrikes ?? 0}/2`;
+    }
+    if (enemy.spriteId === 'origin') {
+      if (enemy.finaleOpening === 'origin') return 'Off balance · the first follow-up is guaranteed to hit';
+      const visible = this.state.enemyPlan.filter(beat => !beat.hidden);
+      if (visible.some(beat => beat.move === 'origin_counter_jab')) return 'Unlimited ammo · Stay 3+ tiles away from Standing Counter Jab';
+      if (enemy.originSlipCounterReady) return 'Slip pattern read · Watch for the delayed counter';
+      if (enemy.counterReady || visible.some(beat => beat.move === 'origin_counter')) return 'Unlimited ammo · Guard-piercing counter ready';
+      return 'Unlimited ammo · Advancing Jabs';
+    }
+    if (realm === 'frost') return shield + `Frost ${player.frostStacks ?? 0}/2 · Uppercut to thaw`;
+    if (realm === 'casino') return shield + `Critical tax ${enemy.casinoTax ? 'ready · break shield with Hook' : 'inactive'}`;
+    if (realm === 'abyss') {
+      const locked = enemy.abyssLockedMove ? this.moveLabel(enemy.abyssLockedMove) : 'none';
+      const insight = enemy.abyssInsight ? ' · Abyssal Insight' : '';
+      return shield + `Locked move: ${locked}${insight}`;
+    }
+    if (enemy.spriteId === 'alpha_omega') {
+      if (enemy.alphaPhase === 3) return 'Act III · 10 HP each · Final duel';
+      if (enemy.alphaPhase === 2) return 'Act II · Six Champions · One signature move revealed each turn';
+      return enemy.rangeInverted ? 'Act I · Ranges reversed' : 'Act I · Normal ranges';
+    }
+    if (enemy.tempoReversedBeat !== undefined) return shield + `Speed reversed on beat ${enemy.tempoReversedBeat + 1}`;
+    if (enemy.hackedMove) return shield + `Locked: ${this.moveLabel(enemy.hackedMove)}`;
+    const rule = ENGLISH_GATEKEEPERS[enemy.spriteId];
+    return shield + (rule?.name ?? `Scouted moves: ${enemyScout.seenMoves.size}`);
   }
 
   private getCompactBossBadge(): string {
@@ -2346,7 +2586,7 @@ class GungloveApp {
       return `${shieldPrefix}${stTxt}${e.musashiClashBroken ? ' · ⚔️기절 2배!' : ' · 천지양단=⚔️CLASH!'} · ${masteryTag}`;
     }
     if (e.spriteId === 'old_bolt') {
-      const cp = (e.copiedPerks ?? []).map((id) => PERKS[id].name).join('·');
+      const cp = (e.copiedPerks ?? []).map((id) => this.perkCopy(id).name).join('·');
       return `${shieldPrefix}🥊 시험: [${boltTrialLabel(e.boltTrial)}] · 복사:${cp || '특전'} · ${masteryTag}`;
     }
     if (e.spriteId === 'chronos') {
@@ -2400,6 +2640,12 @@ class GungloveApp {
       const idx = s.inspectedEnemyBeat;
       const beat = s.enemyPlan[idx];
       if (!beat) return null;
+      if (beat.hidden && this.language === 'en') {
+        const hint = beat.hintKind === 'fast' ? 'Speed 3–4: a fast attack, stance, or movement.'
+          : beat.hintKind === 'heavy' ? 'Speed 1–2: hit first, backstep, or slip the heavy attack.'
+            : 'Hidden beat. Dodge, bait a miss, or break a shield with Hook to scout it.';
+        return `<span class="inspect-tag enemy">Enemy B${idx + 1}</span><span class="inspect-text">${hint}</span>`;
+      }
       if (beat.hidden) {
         if (beat.hintKind === 'fast') {
           return `<span class="inspect-tag enemy">적 B${idx + 1} ⚡고속?</span><span class="inspect-text">속도 3~4 계열(잽·연타 등 빠른 공격 OR 가드·위빙·이동 혼재) — 회피·훅 파쇄로 간파!</span>`;
@@ -2412,6 +2658,11 @@ class GungloveApp {
       const shownMove =
         beat.isFeint && !beat.feintRevealed && beat.displayMove ? beat.displayMove : beat.move;
       const def = MOVES[shownMove];
+      if (this.language === 'en') {
+        const range = def.kind === 'attack' ? ` · ${def.minRange}–${def.maxRange} tiles · ${def.damage} DMG` : '';
+        const feint = beat.isFeint ? (beat.feintRevealed ? ' · Feint revealed' : ' · Possible feint') : '';
+        return `<span class="inspect-tag enemy">Enemy B${idx + 1} · ${this.moveLabel(shownMove)}</span><span class="inspect-text">Speed ${def.speed}${range} · ${englishMoveHint(def)}${feint}</span>`;
+      }
       const rng =
         def.kind === 'attack'
           ? `${def.advanceBefore ? '전진+' : ''}${def.minRange}~${def.maxRange}칸 · DMG ${def.damage}`
@@ -2427,27 +2678,29 @@ class GungloveApp {
     }
 
     if (s.inspectedPerk) {
-      const p = PERKS[s.inspectedPerk];
+      const p = this.perkCopy(s.inspectedPerk);
       return `<span class="inspect-tag perk" style="border-color:${p.accent};color:${p.accent}">${p.tag} · ${p.name}</span><span class="inspect-text">${p.desc}</span>`;
     }
 
     if (s.inspectedRelic) {
-      const r = RELICS[s.inspectedRelic];
-      return `<span class="inspect-tag perk" style="border-color:${r.accent};color:${r.accent}">${r.icon} 보스 유물 · ${r.name}</span><span class="inspect-text">${r.desc}</span>`;
+      const r = this.relicCopy(s.inspectedRelic);
+      return `<span class="inspect-tag perk" style="border-color:${r.accent};color:${r.accent}">${r.icon} ${this.t('보스 유물', 'Boss Relic')} · ${r.name}</span><span class="inspect-text">${r.desc}</span>`;
     }
 
     if (s.inspectedMutator) {
       const m = MUTATORS[s.inspectedMutator];
+      const copy = ENGLISH_MUTATORS[s.inspectedMutator];
       const desc = s.inspectedMutator === 'mut_giant_slayer' && isLateAscensionRegularFloor(s.towerFloor)
-        ? `강타의 현재 HP 비례 피해 · 한 타의 거인학살 합산 보너스 최대 +${LATE_ASCENSION_GIANT_SLAYER_CAP}`
-        : m.shortDesc;
-      return `<span class="inspect-tag perk" style="border-color:${m.accent};color:${m.accent}">${m.icon} 링 변이 · ${m.name}</span><span class="inspect-text">${desc}</span>`;
+        ? this.t(`강타의 현재 HP 비례 피해 · 한 타의 거인학살 합산 보너스 최대 +${LATE_ASCENSION_GIANT_SLAYER_CAP}`, `Heavy hits scale with current HP. Total Giant Slayer bonus is capped at +${LATE_ASCENSION_GIANT_SLAYER_CAP} per hit.`)
+        : this.t(m.shortDesc, copy.hint);
+      return `<span class="inspect-tag perk" style="border-color:${m.accent};color:${m.accent}">${m.icon} ${this.t('링 변이', 'Ring Rule')} · ${this.t(m.name, copy.name)}</span><span class="inspect-text">${desc}</span>`;
     }
 
     if (s.inspectedRealm && s.towerFloor !== ORIGIN_DUEL_FLOOR) {
       const realm = getRealmForFloor(s.towerFloor);
       if (realm) {
-        return `<span class="inspect-tag perk" style="border-color:${realm.accent};color:${realm.accent}">${realm.icon} ${realm.lawName}</span><span class="inspect-text">${realm.lawDesc} 💡 ${realm.counterHint}</span>`;
+        const copy = ENGLISH_REALM_RULES[realm.id];
+        return `<span class="inspect-tag perk" style="border-color:${realm.accent};color:${realm.accent}">${realm.icon} ${this.t(realm.lawName, copy.name)}</span><span class="inspect-text">${this.t(realm.lawDesc, copy.rule)} 💡 ${this.t(realm.counterHint, copy.hint)}</span>`;
       }
     }
 
@@ -2456,6 +2709,27 @@ class GungloveApp {
 
   private renderUI(): void {
     const s = this.state;
+    const ui = this.ui;
+    const english = this.language === 'en';
+    const orderLabel = ({ shortText, cls }: ReturnType<typeof getTurnOrderBadge>) => {
+      if (!english || cls === 'ord-unk') return shortText;
+      const label = cls === 'ord-first' ? ui.first : cls === 'ord-second' ? ui.second : ui.uncertain;
+      return shortText.startsWith('⏳') ? '⏳' + label : label;
+    };
+    document.documentElement.lang = this.language ?? 'ko';
+    const titles = { gym: ui.gym, league: ui.leagues, bgm: ui.music, mute: ui.sound, help: ui.rules, settings: ui.settings };
+    for (const [button, title] of Object.entries(titles)) {
+      const el = this.root.querySelector<HTMLButtonElement>(`#btn-${button}`);
+      if (!el) continue;
+      el.title = title;
+      if (button === 'settings') {
+        el.setAttribute('aria-label', title);
+        el.disabled = s.mode === 'resolving' || s.mode === 'ko_replay';
+      }
+      if (button === 'help') el.textContent = title;
+      if (button === 'mute') el.textContent = `${title} ${sfx.muted ? 'OFF' : 'ON'}`;
+    }
+    this.ringCanvas?.setLanguage(this.language ?? 'ko');
     this.ringCanvas?.setPlayerPerks(s.perks);
 
     const currentEnemies = this.getCurrentEnemies();
@@ -2464,7 +2738,7 @@ class GungloveApp {
     const roundPill = this.root.querySelector('#round-pill');
     if (roundPill) {
       if (s.towerFloor !== null) {
-        roundPill.textContent = `${s.researchRun ? '연구 · ' : ''}${s.towerFloor}F/${MAX_PLAYABLE_TOWER_FLOOR}F`;
+        roundPill.textContent = `${s.researchRun ? ui.research + ' · ' : ''}${s.towerFloor}F/${MAX_PLAYABLE_TOWER_FLOOR}F`;
       } else {
         const leagueIdx = LEAGUE_ORDER.indexOf(s.leagueId);
         const absRound = leagueIdx * 5 + s.roundIndex + 1;
@@ -2474,15 +2748,15 @@ class GungloveApp {
     const leagueBtn = this.root.querySelector('#btn-league');
     if (leagueBtn) {
       leagueBtn.textContent =
-        originDuel ? '200F 마지막 결투 ▾' : s.towerFloor !== null
+        originDuel ? `200F ${ui.lastDuel} ▾` : s.towerFloor !== null
           ? activeRealm
-            ? `${activeRealm.icon} ${activeRealm.name} ▾`
-            : '🗼 초월의 탑 ▾'
-          : `${LEAGUES[s.leagueId].shortLabel} ▾`;
+            ? `${activeRealm.icon} ${english ? ENGLISH_REALMS[activeRealm.id] : activeRealm.name} ▾`
+            : `🗼 ${ui.tower} ▾`
+          : `${english ? ENGLISH_LEAGUES[s.leagueId] : LEAGUES[s.leagueId].shortLabel} ▾`;
     }
     const gymBtn = this.root.querySelector('#btn-gym');
     if (gymBtn) {
-      const pureMark = this.meta.pureMode ? '·순정' : '';
+      const pureMark = this.meta.pureMode ? '·' + ui.pure : '';
       gymBtn.textContent = `🏆${this.meta.points}${pureMark}`;
     }
 
@@ -2514,12 +2788,12 @@ class GungloveApp {
       if (el) el.style.width = `${pct}%`;
     };
 
-    setText('#p-name', s.player.name);
+    setText('#p-name', english ? 'Kid Volt' : s.player.name);
     setText('#p-hp-num', `${s.player.hp}/${s.player.maxHp}`);
     setWidth('#p-hp-fill', pPct);
     setWidth('#p-hp-trail', pPct);
 
-    setText('#e-name', s.enemy.name);
+    setText('#e-name', this.fighterLabel(s.enemy));
     setText('#e-hp-num', `${s.enemy.hp}/${s.enemy.maxHp}`);
     setWidth('#e-hp-fill', ePct);
     setWidth('#e-hp-trail', ePct);
@@ -2534,7 +2808,7 @@ class GungloveApp {
     }
     const eAmmoEl = this.root.querySelector('#e-ammo');
     if (eAmmoEl) {
-      if (originDuel) eAmmoEl.textContent = '∞ 무한 탄창';
+      if (originDuel) eAmmoEl.textContent = `∞ ${ui.unlimitedAmmo}`;
       else eAmmoEl.innerHTML = this.renderAmmoIcons(s.enemy.ammo, s.enemy.maxAmmo);
     }
 
@@ -2576,7 +2850,7 @@ class GungloveApp {
                               : def.shortLabel.slice(0, 4);
                 return `
                   <div class="tl-slot side-${slot.actor} ${stateCls} ${isFeintFlip ? 'is-feint-flip' : ''}">
-                    <span class="tl-side-pill">${slot.actor === 'player' ? '나' : '적'}</span>
+                    <span class="tl-side-pill">${slot.actor === 'player' ? this.t('나', 'You') : this.t('적', 'Foe')}</span>
                     <span class="tl-icon">${moveIconSvg(shownMove, def.accent)}</span>
                     <span class="tl-badge">${badgeText}</span>
                   </div>
@@ -2595,7 +2869,7 @@ class GungloveApp {
         const curStep = s.activeTimelineIdx >= 0 ? s.activeTimelineIdx + 1 : 1;
         teleEl.innerHTML = `
           <div class="telegraph-meta-row">
-            <span class="boss-live-chip">⚡ 교전 순서 (${curStep}/6) · 파랑=나 / 빨강=적</span>
+            <span class="boss-live-chip">⚡ ${this.t(`교전 순서 (${curStep}/6) · 파랑=나 / 빨강=적`, `Action Order (${curStep}/6) · Blue: You / Red: Opponent`)}</span>
             <span class="telegraph-hint">B1→B2→B3</span>
           </div>
           <div class="timeline-6">${groupsHtml}</div>
@@ -2612,8 +2886,8 @@ class GungloveApp {
                   <button type="button" class="beat-slot hint-beat hint-${beat.hintKind} clickable ${active} ${inspected}" data-enemy-beat="${idx}">
                     <span class="beat-num">B${idx + 1}</span>
                     <span class="beat-speed ${isFast ? 'spd-3' : 'spd-1'}">${isFast ? '⚡⚡⚡+' : '⚡~⚡⚡'}</span>
-                    <span class="beat-label" style="color:${isFast ? '#38bdf8' : '#fb923c'}">${isFast ? '고속?' : '묵직?'}</span>
-                    <span class="beat-sub">${isFast ? '공격·자세 혼재' : '중·강타 계열'}</span>
+                    <span class="beat-label" style="color:${isFast ? '#38bdf8' : '#fb923c'}">${isFast ? ui.fast : ui.heavy}</span>
+                    <span class="beat-sub">${isFast ? ui.fastHint : ui.heavyHint}</span>
                   </button>
                 `;
               }
@@ -2622,7 +2896,7 @@ class GungloveApp {
                   <span class="beat-num">B${idx + 1}</span>
                   <span class="beat-speed">?</span>
                   <span class="beat-label" style="color:var(--purple)">???</span>
-                  <span class="beat-sub">미공개</span>
+                  <span class="beat-sub">${ui.hidden}</span>
                 </button>
               `;
             }
@@ -2636,19 +2910,19 @@ class GungloveApp {
               : '';
             const scoutTag = beat.isFeint
               ? beat.feintRevealed
-                ? ' · 페인트간파'
+                ? this.t(' · 페인트간파', ' · Feint read')
                 : ' ~'
               : beat.scouted
-                ? ' · 간파'
+                ? this.t(' · 간파', ' · Scouted')
                 : '';
             const barrageCls = shownMove === 'magnum_barrage' ? 'barrage-beat' : '';
             return `
               <button type="button" class="beat-slot clickable ${active} ${inspected} ${feintCls} ${barrageCls}" data-enemy-beat="${idx}">
                 <span class="beat-num">B${idx + 1}</span>
                 <span class="beat-speed bolts spd-${def.speed}">${speedBolts(def.speed)}${beat.isFeint && !beat.feintRevealed ? '~' : ''}</span>
-                <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${def.name}</span>
-                <span class="beat-sub">${def.id === 'origin_counter_jab' ? '3칸 이상 회피 · 위빙 불가' : def.id === 'judgment_ray' ? '2칸 이내 선공으로 저지' : def.unslippable ? '위빙불가·1~2칸중단!' : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}칸·${def.damage}뎀` : def.gunLabel}${scoutTag}</span>
-                ${s.towerFloor === 190 && s.enemyPlan[idx - 1]?.move === 'judgment_ray' ? '<span class="beat-sub">저지 시 두 박자 · 훅 3칸</span>' : ''}
+                <span class="beat-label" style="color:${def.accent}">${moveIconSvg(shownMove, def.accent)} ${this.moveLabel(shownMove)}</span>
+                <span class="beat-sub">${def.id === 'origin_counter_jab' ? this.t('3칸 이상 회피 · 위빙 불가', 'Stay 3+ tiles away · Cannot be slipped') : def.id === 'judgment_ray' ? this.t('2칸 이내 선공으로 저지', 'Interrupt with a faster hit within 2 tiles') : def.unslippable ? this.t('위빙불가·1~2칸중단!', 'Cannot be slipped' + (def.interruptible ? ' · Interrupt with a faster hit' : '')) : def.kind === 'attack' ? `${def.minRange}~${def.maxRange}${ui.tiles} · ${def.damage}${ui.damage}` : def.gunLabel}${scoutTag}</span>
+                ${s.towerFloor === 190 && s.enemyPlan[idx - 1]?.move === 'judgment_ray' ? `<span class="beat-sub">${this.t('저지 시 두 박자 · 훅 3칸', 'Interrupt to open two beats · Hook reaches 3 tiles')}</span>` : ''}
               </button>
             `;
           })
@@ -2656,7 +2930,7 @@ class GungloveApp {
 
         const closingPressure = originDuel ? getOriginClosingPressure(s.enemy, s.player) : 0;
         const closingBadge = closingPressure
-          ? `<span class="mutator-pill" title="첫 목숨에서 초대의 HP가 절반 이하로 시작한 턴의 일반 공격 강화">마무리 압박 +${closingPressure}</span>`
+          ? `<span class="mutator-pill" title="${this.t('첫 목숨에서 초대의 HP가 절반 이하로 시작한 턴의 일반 공격 강화', 'His basic attacks gain damage if he starts the turn at half HP or less before offering a revival.')}">${this.t('마무리 압박', 'Closing Pressure')} +${closingPressure}</span>`
           : '';
         const towerAtk = originDuel ? ORIGIN_DUEL_ATTACK_BONUS : getTowerAttackBonus(s.towerFloor);
         const towerAtkBadge =
@@ -2664,7 +2938,7 @@ class GungloveApp {
             ? `<span class="mutator-pill" style="border-color:#f97316;color:#fdba74;cursor:default">⚔️ 초월 위력 +${towerAtk}</span>`
             : '';
         const realmPillBadge = activeRealm
-          ? `<button type="button" class="mutator-pill ${s.inspectedRealm ? 'is-active' : ''}" id="btn-inspect-realm" style="border-color:${activeRealm.accent};color:${activeRealm.accent}">${activeRealm.lawName} ⓘ</button>`
+          ? `<button type="button" class="mutator-pill ${s.inspectedRealm ? 'is-active' : ''}" id="btn-inspect-realm" style="border-color:${activeRealm.accent};color:${activeRealm.accent}">${this.t(activeRealm.lawName, ENGLISH_REALM_RULES[activeRealm.id].name)} ⓘ</button>`
           : '';
         const mutRowHtml =
           s.activeMutators.length > 0 || towerAtk > 0 || activeRealm
@@ -2672,15 +2946,15 @@ class GungloveApp {
                 .map((mid) => {
                   const m = MUTATORS[mid];
                   const activeCls = s.inspectedMutator === mid ? 'is-active' : '';
-                  return `<button type="button" class="mutator-pill ${activeCls}" data-mutator="${mid}" style="border-color:${m.accent};color:${m.accent}">${m.icon} ${m.name}</button>`;
+                  return `<button type="button" class="mutator-pill ${activeCls}" data-mutator="${mid}" style="border-color:${m.accent};color:${m.accent}">${m.icon} ${this.t(m.name, ENGLISH_MUTATORS[mid].name)}</button>`;
                 })
                 .join('')}</div>`
             : '';
 
         teleEl.innerHTML = `
           <div class="telegraph-meta-row">
-            <span class="boss-live-chip">${this.getCompactBossBadge()}</span>
-            <span class="telegraph-hint">탭 = 범위</span>
+            <span class="boss-live-chip">${english ? this.englishBossBadge() : this.getCompactBossBadge()}</span>
+            <span class="telegraph-hint">${this.t('탭 = 범위', 'Tap for range')}</span>
           </div>
           ${mutRowHtml}
           <div class="beat-row">${slotsHtml}</div>
@@ -2742,10 +3016,15 @@ class GungloveApp {
               )
             : [];
         const pills = combos
-          .map((c) => `<span class="combo-pill ${c.includes('주의') || c.includes('피로') || c.includes('불가') ? 'warn' : ''}">${c}</span>`)
+          .map((combo) => {
+            const label = english ? englishEffect(combo) : combo;
+            if (!label) return '';
+            const warning = /주의|피로|불가/.test(combo);
+            return `<span class="combo-pill ${warning ? 'warn' : ''}">${label}</span>`;
+          })
           .join('');
         logEl.innerHTML = `
-          <span class="log-text">${s.logLine}</span>
+          <span class="log-text">${this.displayLog()}</span>
           ${pills ? `<div class="combo-pills">${pills}</div>` : ''}
         `;
       }
@@ -2772,7 +3051,7 @@ class GungloveApp {
               .map(
                 (c, i) => `
                   <button type="button" class="replay-tab ${i === s.replayIndex ? 'active' : ''} ${c.isKo ? 'ko' : ''}" data-clip="${i}">
-                    ${i + 1}. ${s.replayReturnTo === 'victory' ? `R${c.roundIndex + 1} ` : ''}${c.shortTab}
+                    ${i + 1}. ${s.replayReturnTo === 'victory' ? `R${c.roundIndex + 1} ` : ''}${english ? (c.isKo ? 'K.O.' : 'Highlight') : c.shortTab}
                   </button>
                 `,
               )
@@ -2780,7 +3059,9 @@ class GungloveApp {
           : '';
 
       const tagsHtml = clip.bonusTags
-        .map((t) => `<span class="combo-pill">${t}</span>`)
+        .map(tag => english ? englishEffect(tag) : tag)
+        .filter(Boolean)
+        .map(tag => `<span class="combo-pill">${tag}</span>`)
         .join('');
 
       plannerEl.innerHTML = `
@@ -2788,15 +3069,15 @@ class GungloveApp {
           ${tabsHtml}
           <div class="replay-card ${isWin ? '' : 'defeat'}">
             <div class="replay-head">
-              <span class="replay-title">${clip.title}</span>
-              <span class="replay-loop-tag">${s.replayStatusText || clip.badge}</span>
+              <span class="replay-title">${english ? (clip.isKo ? 'Knockout Replay' : 'Fight Highlight') : clip.title}</span>
+              <span class="replay-loop-tag">${english ? 'Replay' : s.replayStatusText || clip.badge}</span>
             </div>
             <div class="replay-move-row">
               <div class="replay-move-left">
                 ${moveIconSvg(clip.featuredMove, def.accent)}
                 <div style="min-width:0">
-                  <div style="font-size:12px;font-weight:900;color:${def.accent}">${def.name} (${def.gunLabel})</div>
-                  <div style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${clip.subtitle}</div>
+                  <div style="font-size:12px;font-weight:900;color:${def.accent}">${this.moveLabel(clip.featuredMove)}${english ? '' : ` (${def.gunLabel})`}</div>
+                  <div style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${english ? (clip.winner === 'player' ? 'Player victory' : clip.isKo ? 'Opponent victory' : 'Fight highlight') : clip.subtitle}</div>
                 </div>
               </div>
               <span class="replay-dmg">${clip.totalDamage > 0 ? `-${clip.totalDamage} HP` : 'K.O.'}</span>
@@ -2804,8 +3085,8 @@ class GungloveApp {
             ${tagsHtml ? `<div class="replay-tags">${tagsHtml}</div>` : ''}
           </div>
           <div class="replay-actions">
-            <button class="replay-again-btn" id="btn-replay-again">현재 장면 다시</button>
-            <button class="fight-btn" id="btn-replay-next">${nextLabel}</button>
+            <button class="replay-again-btn" id="btn-replay-again">${this.t('현재 장면 다시', 'Replay Clip')}</button>
+            <button class="fight-btn" id="btn-replay-next">${this.t(nextLabel, 'Continue')}</button>
           </div>
         </div>
       `;
@@ -2848,8 +3129,8 @@ class GungloveApp {
             return `
               <div class="beat-slot ${active} ${isNextSlot ? 'next-slot' : ''}">
                 <span class="beat-num">B${idx + 1}</span>
-                <span class="beat-label" style="color:${isNextSlot ? '#fde047' : '#5c4d62'}">${isNextSlot ? '선택 중' : '빈 슬롯'}</span>
-                <span class="beat-sub">기술 선택</span>
+                <span class="beat-label" style="color:${isNextSlot ? '#fde047' : '#5c4d62'}">${isNextSlot ? ui.choosing : ui.emptySlot}</span>
+                <span class="beat-sub">${ui.chooseMove}</span>
               </div>
             `;
           }
@@ -2863,12 +3144,12 @@ class GungloveApp {
             s.enemy.tempoReversedBeat === idx;
           const ord = getTurnOrderBadge(sp.speed, s.enemyPlan[idx], isRevSlot);
           const arkRepeat = s.towerFloor === 181 && s.playerPlan.indexOf(moveId) < idx;
-          const ammoOrWarning = arkRepeat ? '⚖️ 신벌 · 기술 무효 · HP -5' : '잔탄 ' + ammoAfter;
+          const ammoOrWarning = arkRepeat ? '⚖️ ' + ui.repeatWarning : `${ui.ammoLeft} ${ammoAfter}`;
           return `
             <div class="beat-slot clickable ${active}" data-slot="${idx}">
-              <span class="beat-num">B${idx + 1} <span class="ord-inline ${ord.cls}">${ord.shortText}</span></span>
+              <span class="beat-num">B${idx + 1} <span class="ord-inline ${ord.cls}">${orderLabel(ord)}</span></span>
               <span class="beat-speed bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span>
-              <span class="beat-label" style="color:${def.accent}">${moveIconSvg(moveId, def.accent)} ${def.name}</span>
+              <span class="beat-label" style="color:${def.accent}">${moveIconSvg(moveId, def.accent)} ${this.moveLabel(moveId)}</span>
               <span class="beat-sub">${ammoOrWarning}</span>
             </div>
           `;
@@ -2906,7 +3187,7 @@ class GungloveApp {
           s.playerPlan.length < 3 &&
           canAffordMoveAt(s.player.ammo, s.player.maxAmmo, s.playerPlan, moveId, s.enemyPlan, effGym, odActive, readyResearch);
         const maxRange = st.maxRange + (moveId === 'hook' ? hookReach : 0);
-        const rangeText = `${st.advanceBefore ? '전진+' : ''}${st.minRange}~${maxRange}칸${s.enemy.rangeInverted ? '🔄' : ''}`;
+        const rangeText = `${st.advanceBefore ? (english ? 'Step+' : '전진+') : ''}${st.minRange}~${maxRange}${ui.tiles}${s.enemy.rangeInverted ? '🔄' : ''}`;
         const adaptLv = s.enemy.spriteId === 'philosopher' ? (s.enemy.adaptedMoves[moveId] ?? 0) : 0;
         const distAfterAdv = Math.max(1, simPlanDist - st.advanceBefore);
         const accPreview =
@@ -2992,15 +3273,15 @@ class GungloveApp {
             <div class="move-top">
               <div class="move-title-wrap">
                 ${moveIconSvg(moveId, st.accent)}
-                <div class="move-name" style="color:${st.accent}">${st.name}</div>
+                <div class="move-name" style="color:${st.accent}">${this.moveLabel(moveId)}</div>
               </div>
               <div class="move-badges">
                 ${isEmpLocked ? `<span class="move-cost emp-badge">🔒봉인</span>` : `<span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span><span class="move-cost">${odActive ? '0탄!' : `-${st.ammoCost}탄`}</span>`}
               </div>
             </div>
             <div class="move-chips">
-              ${!isEmpLocked && ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : ''}
-              <span class="stat-chip dmg">${st.damage + getGymAttackDamageBonus(moveId, effGym)}뎀</span>
+              ${!isEmpLocked && ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${orderLabel(ord)}</span>` : ''}
+              <span class="stat-chip dmg">${st.damage + getGymAttackDamageBonus(moveId, effGym)}${ui.damage}</span>
               <span class="stat-chip acc ${accCls}">${accPct}%</span>
               <span class="stat-chip ${comboHint || isKageWeak || isValkyrieAntiAir || isZeroDayScan ? 'combo-hot-chip' : isEmpLocked ? 'emp-chip' : ''}" style="${adaptLv > 0 && !comboHint && !isEmpLocked ? 'color:#f87171;border-color:#991b1b' : ''}">${trait}</span>
             </div>
@@ -3014,12 +3295,12 @@ class GungloveApp {
         const affordable = !locked && s.mode === 'playing' && s.playerPlan.length < 3;
         const sub =
           moveId === 'slip'
-            ? '회피'
+            ? ui.dodge
             : moveId === 'step_in'
-              ? '앞1칸'
+              ? ui.advance
               : hasPerk(s.perks, 'phantom_backstep')
-                ? '뒤1·잔상'
-                : '뒤1칸';
+                ? ui.phantomRetreat
+                : ui.retreat;
         const backstepBonusNow =
           moveId === 'backstep' && effGym.backstep >= 3 && !s.playerPlan.includes('backstep');
         const gainBadge = moveId === 'slip' ? '+2탄' : `+${st.ammoGain + (backstepBonusNow ? 1 : 0)}`;
@@ -3030,13 +3311,13 @@ class GungloveApp {
             <div class="move-top">
               <div class="move-title-wrap">
                 ${moveIconSvg(moveId, st.accent)}
-                <span class="move-name" style="color:${st.accent}">${st.name}</span>
+                <span class="move-name" style="color:${st.accent}">${this.moveLabel(moveId)}</span>
               </div>
-              <span class="move-cost gain">${locked ? '🔒봉인' : gainBadge}</span>
+              <span class="move-cost gain">${locked ? '🔒 ' + ui.locked : gainBadge}</span>
             </div>
             <div class="move-chips">
               <span class="bolts spd-${st.speed}">${speedBolts(st.speed)}</span>
-              ${ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${ord.shortText}</span>` : `<span class="stat-chip">${sub}</span>`}
+              ${ord && ord.cls !== 'ord-unk' ? `<span class="stat-chip ord-chip ${ord.cls}">${orderLabel(ord)}</span>` : `<span class="stat-chip">${sub}</span>`}
             </div>
           </button>
         `;
@@ -3046,7 +3327,7 @@ class GungloveApp {
       const relicsHtml = s.relics
         .map(
           (id) =>
-            `<button type="button" class="perk-chip mythic ${s.inspectedRelic === id ? 'active' : ''}" data-owned-relic="${id}" style="border-color:${RELICS[id].accent}">${RELICS[id].icon}${RELICS[id].name}</button>`,
+            `<button type="button" class="perk-chip mythic ${s.inspectedRelic === id ? 'active' : ''}" data-owned-relic="${id}" style="border-color:${RELICS[id].accent}">${RELICS[id].icon}${this.relicCopy(id).name}</button>`,
         )
         .join('');
       const ownedHtml =
@@ -3057,7 +3338,7 @@ class GungloveApp {
               ${s.perks
                 .map(
                   (id) =>
-                    `<button type="button" class="perk-chip ${PERKS[id].isFusion ? 'mythic' : ''} ${s.inspectedPerk === id ? 'active' : ''}" data-owned-perk="${id}" style="border-color:${PERKS[id].accent}">${PERKS[id].name}</button>`,
+                    `<button type="button" class="perk-chip ${PERKS[id].isFusion ? 'mythic' : ''} ${s.inspectedPerk === id ? 'active' : ''}" data-owned-perk="${id}" style="border-color:${PERKS[id].accent}">${this.perkCopy(id).name}</button>`,
                 )
                 .join('')}
               ${
@@ -3075,9 +3356,9 @@ class GungloveApp {
 
       plannerEl.innerHTML = `
         <div class="planner-head">
-          <span>내 3박자 · <strong style="color:#fde047">⚡선공</strong></span>
+          <span>${ui.playerPlan} · <strong style="color:#fde047">⚡${ui.priority}</strong></span>
           ${odBtnHtml}
-          <span>탄 ${s.player.ammo}→<strong style="color:var(--brass)">${projectedEndAmmo}</strong></span>
+          <span>${ui.ammo} ${s.player.ammo}→<strong style="color:var(--brass)">${projectedEndAmmo}</strong></span>
         </div>
         <div class="beat-row">${playerSlotsHtml}</div>
         ${ownedHtml}
@@ -3088,9 +3369,9 @@ class GungloveApp {
           ${PLAYER_FOOTWORK_MOVES.map((m) => renderFootworkBtn(m)).join('')}
         </div>
         <div class="action-bar">
-          <button class="clear-btn" id="btn-clear" ${s.mode === 'playing' && s.playerPlan.length > 0 ? '' : 'disabled'}>비우기</button>
+          <button class="clear-btn" id="btn-clear" ${s.mode === 'playing' && s.playerPlan.length > 0 ? '' : 'disabled'}>${ui.clear}</button>
           <button class="fight-btn" id="btn-fight" ${s.mode === 'playing' && s.playerPlan.length === 3 ? '' : 'disabled'}>
-            ${s.mode === 'resolving' ? '교전 중...' : s.playerPlan.length === 3 ? '격발! (FIGHT)' : `3박자 선택 (${s.playerPlan.length}/3)`}
+            ${s.mode === 'resolving' ? ui.resolving : s.playerPlan.length === 3 ? ui.fight : `${ui.selectMoves} (${s.playerPlan.length}/3)`}
           </button>
         </div>
       `;
@@ -3182,50 +3463,50 @@ class GungloveApp {
       return `
         <div class="gym-row">
           <div class="gym-row-info">
-            <strong>${PERKS[id].name}</strong>
-            <div class="gym-row-desc">${def.desc}</div>
+            <strong>${this.perkCopy(id).name}</strong>
+            <div class="gym-row-desc">${this.t(def.desc, ENGLISH_RESEARCH[id])}</div>
           </div>
           <button type="button" class="icon-btn" data-research-buy="${id}" ${canPurchasePerkResearch(meta, id) ? '' : 'disabled'}>
-            ${owned.includes(id) ? '연구 완료' : def.cost + ' PT'}
+            ${owned.includes(id) ? this.t('연구 완료', 'Researched') : def.cost + ' PT'}
           </button>
         </div>
       `;
     }).join('');
     const regularOptions = REGULAR_RESEARCH_IDS.filter((id) => owned.includes(id))
-      .map((id) => `<option value="${id}">${PERKS[id].name}</option>`).join('');
+      .map((id) => `<option value="${id}">${this.perkCopy(id).name}</option>`).join('');
     const fusionOptions = FUSION_RESEARCH_IDS.filter((id) => owned.includes(id))
-      .map((id) => `<option value="${id}">${PERKS[id].name}</option>`).join('');
+      .map((id) => `<option value="${id}">${this.perkCopy(id).name}</option>`).join('');
     const reservationOptions = getDraftableBasePerks([])
-      .map((id) => `<option value="${id}">${PERKS[id].name}</option>`).join('');
+      .map((id) => `<option value="${id}">${this.perkCopy(id).name}</option>`).join('');
     const hp = getCheckpointStarterMaxHp(RESEARCH_START_FLOOR) + getEffectiveTranscendentLevels(meta).iron_heart * 4;
     slot.innerHTML = `
       <div class="modal-backdrop">
         <div class="modal-card gym-modal">
-          <h2 class="modal-title">특전 연구 · 🏆 ${meta.points} PT</h2>
-          <div class="help-tabs" aria-label="체육관 메뉴">
-            <button type="button" class="help-tab-btn" data-gym-tab="basic">🏋️ 기본 기술</button>
-            <button type="button" class="help-tab-btn" data-gym-tab="transcendent">⚡ 초월 한계돌파</button>
-            <button type="button" class="help-tab-btn active" aria-current="page">특전 연구</button>
+          <h2 class="modal-title">${this.t('특전 연구', 'Perk Research')} · 🏆 ${meta.points} PT</h2>
+          <div class="help-tabs" aria-label="${this.t('체육관 메뉴', 'Gym menu')}">
+            <button type="button" class="help-tab-btn" data-gym-tab="basic">🏋️ ${this.t('기본 기술', 'Basic Training')}</button>
+            <button type="button" class="help-tab-btn" data-gym-tab="transcendent">⚡ ${this.t('초월 한계돌파', 'Limit Break')}</button>
+            <button type="button" class="help-tab-btn active" aria-current="page">${this.t('특전 연구', 'Perk Research')}</button>
           </div>
           <div class="gym-list">${researchRows}</div>
           <form id="research-run-form" class="research-run-form">
-            <h3>181~200층 연구 연전 · 시작 HP ${hp}</h3>
-            <p class="modal-sub">190·200층 도착 후에는 해당 보스 앞에서 재도전할 수 있습니다. 연구는 연전에서 해당 특전을 직접 획득하면 발동합니다.</p>
-            <label>일반 특전 연구
-              <select name="regular"><option value="">선택 안 함</option>${regularOptions}</select>
+            <h3>${this.t('181~200층 연구 연전 · 시작 HP', 'Research Run · Floors 181–200 · Starting HP')} ${hp}</h3>
+            <p class="modal-sub">${this.t('190·200층 도착 후에는 해당 보스 앞에서 재도전할 수 있습니다. 연구는 연전에서 해당 특전을 직접 획득하면 발동합니다.', 'You can retry the bosses on floors 190 and 200 once you reach them. Each research bonus activates when you earn its perk during the run.')}</p>
+            <label>${this.t('일반 특전 연구', 'Regular Perk Research')}
+              <select name="regular"><option value="">${this.t('선택 안 함', 'None')}</option>${regularOptions}</select>
             </label>
-            <label>합성 특성 연구
-              <select name="fusion"><option value="">선택 안 함</option>${fusionOptions}</select>
+            <label>${this.t('합성 특성 연구', 'Fusion Perk Research')}
+              <select name="fusion"><option value="">${this.t('선택 안 함', 'None')}</option>${fusionOptions}</select>
             </label>
-            <label>첫 드래프트 예약 · ${DRAFT_RESERVATION_COST} PT
+            <label>${this.t('첫 드래프트 예약', 'Reserve a First Draft Pick')} · ${DRAFT_RESERVATION_COST} PT
               <select name="reservation" ${meta.points >= DRAFT_RESERVATION_COST && !meta.pureMode ? '' : 'disabled'}>
-                <option value="">예약 안 함</option>${reservationOptions}
+                <option value="">${this.t('예약 안 함', 'No Reservation')}</option>${reservationOptions}
               </select>
             </label>
-            ${meta.pureMode ? '<p class="modal-sub">기본 또는 초월 체육관에서 순정 모드를 끄면 연구 연전에 입장할 수 있습니다.</p>' : ''}
-            <button type="submit" class="fight-btn" ${meta.pureMode ? 'disabled' : ''}>연구 연전 시작 · 0 PT</button>
+            ${meta.pureMode ? `<p class="modal-sub">${this.t('기본 또는 초월 체육관에서 순정 모드를 끄면 연구 연전에 입장할 수 있습니다.', 'Turn off Pure Mode in the gym to start a Research Run.')}</p>` : ''}
+            <button type="submit" class="fight-btn" ${meta.pureMode ? 'disabled' : ''}>${this.t('연구 연전 시작', 'Start Research Run')} · 0 PT</button>
           </form>
-          <button type="button" class="primary-btn" id="btn-close-research">링으로 돌아가기</button>
+          <button type="button" class="primary-btn" id="btn-close-research">${this.t('링으로 돌아가기', 'Return to the Ring')}</button>
         </div>
       </div>
     `;
@@ -3243,7 +3524,7 @@ class GungloveApp {
         const next = purchasePerkResearch(currentMeta, id);
         if (next === currentMeta) return;
         if (!saveGymMeta(next)) {
-          this.showToast('특전 연구를 저장할 수 없습니다.');
+          this.showToast(this.t('특전 연구를 저장할 수 없습니다.', 'Could not save perk research.'));
           return;
         }
         this.meta = next;
@@ -3255,7 +3536,7 @@ class GungloveApp {
     const reservation = form?.querySelector<HTMLSelectElement>('select[name="reservation"]');
     const start = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
     reservation?.addEventListener('change', () => {
-      if (start) start.textContent = '연구 연전 시작 · ' + (reservation.value ? DRAFT_RESERVATION_COST : 0) + ' PT';
+      if (start) start.textContent = this.t('연구 연전 시작', 'Start Research Run') + ' · ' + (reservation.value ? DRAFT_RESERVATION_COST : 0) + ' PT';
     });
     form?.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -3280,17 +3561,18 @@ class GungloveApp {
     const s = this.state;
 
     if (s.showTrueEnding) {
-      const handoff = this.originEndingStep === ORIGIN_ENDING.length - 1;
+      const lines = this.language === 'en' ? ENGLISH_ORIGIN_ENDING : ORIGIN_ENDING;
+      const handoff = this.originEndingStep === lines.length - 1;
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card true-ending">
-            <h2 class="modal-title">🌌 GUNGLOVE · 진엔딩</h2>
-            <canvas class="origin-ending-scene" id="origin-ending-scene" width="448" height="144" role="img" aria-label="빨간 머리띠의 키드 볼트와 파란 머리띠의 초대의 플레이어"></canvas>
-            <p class="modal-sub">${handoff ? '200층 정복 · 오리진 건틀릿 획득 · 효과 미정' : ORIGIN_DUEL_NAME}</p>
-            <p class="origin-ending-line" aria-live="polite">${ORIGIN_ENDING[this.originEndingStep]}</p>
+            <h2 class="modal-title">🌌 GUNGLOVE · ${this.t('진엔딩', 'True Ending')}</h2>
+            <canvas class="origin-ending-scene" id="origin-ending-scene" width="448" height="144" role="img" aria-label="${this.t('빨간 머리띠의 키드 볼트와 파란 머리띠의 초대의 플레이어', 'Kid Volt in a red headband and the First Player in a blue headband')}"></canvas>
+            <p class="modal-sub">${handoff ? this.t('200층 정복 · 오리진 건틀릿 획득 · 효과 미정', 'Floor 200 cleared · Origin Gauntlet earned · Effect TBD') : this.t(ORIGIN_DUEL_NAME, 'The First Player')}</p>
+            <p class="origin-ending-line" aria-live="polite">${lines[this.originEndingStep]}</p>
             ${handoff
-              ? '<button type="button" class="primary-btn" id="btn-close-true-ending">돌아가기</button>'
-              : '<button type="button" class="primary-btn" id="btn-next-true-ending">계속</button>'}
+              ? `<button type="button" class="primary-btn" id="btn-close-true-ending">${this.t('돌아가기', 'Back')}</button>`
+              : `<button type="button" class="primary-btn" id="btn-next-true-ending">${this.t('계속', 'Continue')}</button>`}
           </div>
         </div>`;
       const canvas = slot.querySelector<HTMLCanvasElement>('#origin-ending-scene');
@@ -3308,17 +3590,18 @@ class GungloveApp {
     }
 
     if (s.showOnboarding) {
+      const ui = this.ui;
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title" style="color:var(--brass)">🥊 GUNGLOVE · 링 입장!</h2>
-            <p class="modal-sub">7칸 픽셀 링 위에서 펼치는 3박자 총기 복싱 로그라이트</p>
+            <h2 class="modal-title" style="color:var(--brass)">🥊 GUNGLOVE · ${ui.onboardingTitle}</h2>
+            <p class="modal-sub">${ui.onboardingSubtitle}</p>
             <ul class="help-list onboarding-list">
-              <li><strong>1. 3박자 선택 → FIGHT:</strong> 턴마다 공격·이동·위빙 3개 기술을 순서대로 골라 격발합니다.</li>
-              <li><strong>2. ⚡ 많을수록 선공:</strong> <strong>⚡⚡⚡⚡ 위빙</strong> → <strong>⚡⚡⚡ 잽·스텝</strong> → <strong>⚡⚡ 훅</strong> → <strong>⚡ 라이트·어퍼</strong> (동속은 내 선공!)</li>
-              <li><strong>3. 핵심 공략:</strong> 적 방패는 <strong>훅으로 일괄 파쇄</strong>, 적 강타는 <strong>위빙(+2탄·카운터)</strong>, 연속 타격 시 <strong>3연타 피니셔</strong>!</li>
+              <li>${ui.onboardingPlan}</li>
+              <li>${ui.onboardingSpeed}</li>
+              <li>${ui.onboardingCounter}</li>
             </ul>
-            <button class="fight-btn" id="btn-start-ring" style="width:100%;padding:12px">🔔 링 입장! (START)</button>
+            <button class="fight-btn" id="btn-start-ring" style="width:100%;padding:12px">🔔 ${ui.start}</button>
           </div>
         </div>
       `;
@@ -3381,7 +3664,7 @@ class GungloveApp {
                 <div class="league-card-sub">31~100F 초월의 탑 · 101~200F 심연의 계단 · 181~200F 기계 천국 아크·공허의 성좌</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
                 ${this.meta.originUnassistedClear ? `<p class="league-card-sub" id="origin-achievement">🏆 업적 · ${ORIGIN_UNASSISTED_TITLE} · 200층 무부활 승리</p>` : ''}
-                ${isTrueEndingUnlocked(this.meta) ? '<button type="button" class="reward-btn" id="btn-league-research">181~200층 연구 연전</button><button type="button" class="reward-btn" id="btn-replay-true-ending">🌌 진엔딩 다시 보기</button>' : ''}
+                ${isTrueEndingUnlocked(this.meta) ? `<button type="button" class="reward-btn" id="btn-league-research">${this.t('181~200층 연구 연전', 'Research Run · Floors 181–200')}</button><button type="button" class="reward-btn" id="btn-replay-true-ending">🌌 ${this.t('진엔딩 다시 보기', 'Replay the True Ending')}</button>` : ''}
               </div>
             </div>
             <button class="primary-btn" id="btn-close-leagues">닫기</button>
@@ -3429,9 +3712,9 @@ class GungloveApp {
         avail.length > 0
           ? avail
               .map((r) => {
-                const res = PERKS[r.result];
-                const a = PERKS[r.ingredients[0]];
-                const b = PERKS[r.ingredients[1]];
+                const res = this.perkCopy(r.result);
+                const a = this.perkCopy(r.ingredients[0]);
+                const b = this.perkCopy(r.ingredients[1]);
                 return `
                   <div class="fusion-card ready">
                     <div class="fusion-recipe-line">${a.name} + ${b.name} → <strong style="color:#fde047">${res.name}</strong></div>
@@ -3444,7 +3727,7 @@ class GungloveApp {
           : `<p class="modal-sub">현재 보유 특전(${s.perks.length}/${MAX_PERK_SLOTS})으로 바로 결합할 수 있는 레시피가 없습니다.<br/>아래 도감에서 재료를 모아 보세요!</p>`;
 
       const bookHtml = FUSION_RECIPES.map((r) => {
-        const res = PERKS[r.result];
+        const res = this.perkCopy(r.result);
         const [idA, idB] = r.ingredients;
         const hasA = s.perks.includes(idA);
         const hasB = s.perks.includes(idB);
@@ -3454,8 +3737,8 @@ class GungloveApp {
             <div class="fusion-book-head">
               <span style="color:${ownedRes ? '#4ade80' : '#fde047'};font-weight:900">${res.name}${ownedRes ? ' (보유)' : ''}</span>
               <span class="fusion-ing-tags">
-                <span class="${hasA ? 'has-ing' : ''}">${PERKS[idA].name}</span> +
-                <span class="${hasB ? 'has-ing' : ''}">${PERKS[idB].name}</span>
+                <span class="${hasA ? 'has-ing' : ''}">${this.perkCopy(idA).name}</span> +
+                <span class="${hasB ? 'has-ing' : ''}">${this.perkCopy(idB).name}</span>
               </span>
             </div>
             <div class="fusion-book-desc">${res.desc}</div>
@@ -3506,20 +3789,21 @@ class GungloveApp {
         const pips = Array.from({ length: maxLevel }, (_, i) => i)
           .map((i) => `<span class="gym-pip ${i < lv ? 'filled' : ''}" style="${i < lv ? `background:${def.accent}` : ''}"></span>`)
           .join('');
+        const levelDescs = this.language === 'en' ? ENGLISH_BASIC_TRAINING[id] : def.levelDescs;
         const locked = lv >= maxLevel && Boolean(def.levelDescs[maxLevel]);
         const nextDesc =
           lv < maxLevel
-            ? `다음 Lv${lv + 1}: ${def.levelDescs[lv]}`
+            ? `${this.t('다음', 'Next')} Lv${lv + 1}: ${levelDescs[lv]}`
             : locked
-              ? `${ATTACK_GYM_LV4_UNLOCK_FLOOR - 1}층 격파 시 Lv4 해금 · ${def.levelDescs[maxLevel]}`
-              : `MAX 마스터리: ${def.levelDescs[maxLevel - 1]}`;
+              ? `${this.t(`${ATTACK_GYM_LV4_UNLOCK_FLOOR - 1}층 격파 시 Lv4 해금`, `Clear floor ${ATTACK_GYM_LV4_UNLOCK_FLOOR - 1} to unlock Lv4`)} · ${levelDescs[maxLevel]}`
+              : `${this.t('MAX 마스터리', 'Mastered')}: ${levelDescs[maxLevel - 1]}`;
         return `
           <div class="gym-row">
             <div class="gym-row-left">
               ${moveIconSvg(id, def.accent)}
               <div class="gym-row-info">
                 <div class="gym-row-head">
-                  <span class="gym-skill-name" style="color:${def.accent}">${def.name}</span>
+                  <span class="gym-skill-name" style="color:${def.accent}">${this.t(def.name, `${this.moveLabel(id)} Training`)}</span>
                   <span class="gym-pips">${pips}</span>
                   <span class="gym-lv-tag">Lv${lv}/${maxLevel}</span>
                 </div>
@@ -3527,7 +3811,7 @@ class GungloveApp {
               </div>
             </div>
             <button type="button" class="gym-buy-btn" data-gym-buy="${id}" ${canBuy ? '' : 'disabled'}>
-              ${locked ? '잠김' : cost === null ? 'MAX' : `${cost} PT`}
+              ${locked ? this.t('잠김', 'Locked') : cost === null ? 'MAX' : `${cost} PT`}
             </button>
           </div>
         `;
@@ -3535,6 +3819,7 @@ class GungloveApp {
 
       const transRowsHtml = ALL_TRANSCENDENT_SKILLS.map((id) => {
         const def = TRANSCENDENT_GYM_DEFS[id];
+        const copy = this.language === 'en' ? ENGLISH_LIMIT_BREAKS[id] : def;
         const lv = this.meta.transcendentUpgrades?.[id] ?? 0;
         const cost = getTranscendentUpgradeCost(id, lv);
         const lockedByFloor = (this.meta.highestTowerFloor ?? 31) < def.unlockFloor;
@@ -3543,17 +3828,17 @@ class GungloveApp {
           .map((i) => `<span class="gym-pip ${i < lv ? 'filled' : ''}" style="${i < lv ? `background:${def.accent}` : ''}"></span>`)
           .join('');
         const descLine = lockedByFloor
-          ? `🔒 ${def.unlockFloor}F 돌파 시 해금 · ${def.summary}`
+          ? `🔒 ${this.t(`${def.unlockFloor}F 돌파 시 해금`, `Reach floor ${def.unlockFloor} to unlock`)} · ${copy.summary}`
           : lv > 0
-            ? `현재: ${def.levelDesc(lv)}${lv < def.maxLevel ? ` · (${def.summary})` : ''}`
-            : def.summary;
+            ? `${this.t('현재', 'Current')}: ${copy.levelDesc(lv)}${lv < def.maxLevel ? ` · (${copy.summary})` : ''}`
+            : copy.summary;
         return `
           <div class="gym-row">
             <div class="gym-row-left">
               <span style="font-size:20px;line-height:1">${def.icon}</span>
               <div class="gym-row-info">
                 <div class="gym-row-head">
-                  <span class="gym-skill-name" style="color:${def.accent}">${def.name}</span>
+                  <span class="gym-skill-name" style="color:${def.accent}">${copy.name}</span>
                   <span class="gym-pips">${pips}</span>
                   <span class="gym-lv-tag">Lv${lv}/${def.maxLevel}</span>
                 </div>
@@ -3572,43 +3857,43 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card gym-modal">
-            <h2 class="modal-title">${gymTab === 'transcendent' ? '⚡ 초월 체육관 (한계돌파)' : '트레이닝 체육관 (GYM)'}</h2>
+            <h2 class="modal-title">${gymTab === 'transcendent' ? this.t('⚡ 초월 체육관 (한계돌파)', '⚡ Limit Break Gym') : this.t('트레이닝 체육관 (GYM)', 'Training Gym')}</h2>
             <div class="help-tabs" style="margin-bottom:6px">
-              <button type="button" class="help-tab-btn ${gymTab === 'basic' ? 'active' : ''}" data-gym-tab="basic">🏋️ 기본 기술</button>
-              <button type="button" class="help-tab-btn ${gymTab === 'transcendent' ? 'active' : ''}" data-gym-tab="transcendent" ${transUnlocked ? '' : 'disabled'}>${transUnlocked ? '⚡ 초월 한계돌파' : '🔒 초월 (100F 클리어)'}</button>
-              ${isTrueEndingUnlocked(this.meta) ? '<button type="button" class="help-tab-btn" data-gym-tab="research">특전 연구</button>' : ''}
+              <button type="button" class="help-tab-btn ${gymTab === 'basic' ? 'active' : ''}" data-gym-tab="basic">🏋️ ${this.t('기본 기술', 'Basic Training')}</button>
+              <button type="button" class="help-tab-btn ${gymTab === 'transcendent' ? 'active' : ''}" data-gym-tab="transcendent" ${transUnlocked ? '' : 'disabled'}>${transUnlocked ? this.t('⚡ 초월 한계돌파', '⚡ Limit Break') : this.t('🔒 초월 (100F 클리어)', '🔒 Limit Break (Clear Floor 100)')}</button>
+              ${isTrueEndingUnlocked(this.meta) ? `<button type="button" class="help-tab-btn" data-gym-tab="research">${this.t('특전 연구', 'Perk Research')}</button>` : ''}
             </div>
             <div class="gym-header-bar">
-              <span class="gym-pt-pill">🏆 보유 ${this.meta.points} PT</span>
-              <span class="gym-clear-meta">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, this.meta.highestTowerFloor ?? 31)}F · 유물 ${this.meta.unlockedRelics.length}/${RELIC_ORDER.length}</span>
+              <span class="gym-pt-pill">🏆 ${this.t(`보유 ${this.meta.points} PT`, `${this.meta.points} PT available`)}</span>
+              <span class="gym-clear-meta">${this.t('최고', 'Highest')} ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, this.meta.highestTowerFloor ?? 31)}F · ${this.t('유물', 'Relics')} ${this.meta.unlockedRelics.length}/${RELIC_ORDER.length}</span>
             </div>
-            <p class="modal-sub">${gymTab === 'transcendent' ? '100F 정복 특전! 🏆 PT를 투자해 101F+ 심연 계단을 돌파하세요 (순정 모드 시 자동 비활성화)' : '각 리그 5R 보스·탑 수문장 격파 시 포인트 & 유물 해금! 유물을 눌러 효과 확인 및 1종 장착'}</p>
+            <p class="modal-sub">${gymTab === 'transcendent' ? this.t('100F 정복 특전! 🏆 PT를 투자해 101F+ 심연 계단을 돌파하세요 (순정 모드 시 자동 비활성화)', 'Spend PT on upgrades for the Abyss Staircase (101F+). Pure Mode disables these bonuses.') : this.t('각 리그 5R 보스·탑 수문장 격파 시 포인트 & 유물 해금! 유물을 눌러 효과 확인 및 1종 장착', 'Defeat league bosses and tower gatekeepers to earn PT and unlock relics. Select a relic to inspect it or equip it in the gym.')}</p>
             <div class="relic-selector-row">
               ${RELIC_ORDER.map((rid) => {
-                const r = RELICS[rid];
+                const r = this.relicCopy(rid);
                 const unlocked = this.meta.unlockedRelics.includes(rid);
                 const eq = this.meta.equippedRelic === rid;
-                return `<button type="button" class="relic-pick-btn ${eq ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-inspect-gym-relic="${rid}" style="${eq ? `border-color:${r.accent}` : ''}">${r.icon} ${unlocked ? r.name.slice(0, 5) : '🔒잠김'}${eq ? '✓' : ''}</button>`;
+                return `<button type="button" class="relic-pick-btn ${eq ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-inspect-gym-relic="${rid}" title="${r.name}" style="${eq ? `border-color:${r.accent}` : ''}">${r.icon} ${unlocked ? this.t(r.name.slice(0, 5), r.name) : this.t('🔒잠김', '🔒 Locked')}${eq ? '✓' : ''}</button>`;
               }).join('')}
             </div>
             <div class="gym-tools-row">
               <button type="button" class="icon-btn ${this.meta.pureMode ? 'pure-on' : ''}" id="btn-gym-pure">
-                순정 모드(Lv0): ${this.meta.pureMode ? 'ON' : 'OFF'}
+                ${this.t('순정 모드(Lv0)', 'Pure Mode (Lv0)')}: ${this.meta.pureMode ? 'ON' : 'OFF'}
               </button>
               <button type="button" class="icon-btn" id="btn-gym-reset" ${spent > 0 ? '' : 'disabled'}>
-                ${gymTab === 'transcendent' ? '초월 초기화' : '스킬 초기화'} (+${spent} PT)
+                ${gymTab === 'transcendent' ? this.t('초월 초기화', 'Reset Limit Breaks') : this.t('스킬 초기화', 'Reset Training')} (+${spent} PT)
               </button>
               <button type="button" class="icon-btn wipe-btn ${s.confirmWipeSave ? 'armed' : ''}" id="btn-gym-wipe">
-                ${s.confirmWipeSave ? '⚠ 정말 초기화?' : '🗑 세이브 초기화'}
+                ${s.confirmWipeSave ? this.t('⚠ 정말 초기화?', '⚠ Erase all progress?') : this.t('🗑 세이브 초기화', '🗑 Erase Save')}
               </button>
             </div>
             <div class="gym-list">${rowsHtml}</div>
-            <button class="primary-btn" id="btn-close-gym">링으로 돌아가기</button>
+            <button class="primary-btn" id="btn-close-gym">${this.t('링으로 돌아가기', 'Return to the Ring')}</button>
           </div>
           ${
             s.gymPopupRelic
               ? (() => {
-                  const r = RELICS[s.gymPopupRelic];
+                  const r = this.relicCopy(s.gymPopupRelic);
                   const unlocked = this.meta.unlockedRelics.includes(r.id);
                   const eq = this.meta.equippedRelic === r.id;
                   const lgIdx = LEAGUE_ORDER.indexOf(r.leagueId) + 1;
@@ -3620,21 +3905,21 @@ class GungloveApp {
                           <span class="relic-popup-icon">${r.icon}</span>
                           <div class="relic-popup-title-wrap">
                             <div class="relic-popup-name" style="color:${r.accent}">${r.name}</div>
-                            <div class="relic-popup-source">획득처: ${lgIdx}. ${lgName} (${r.bossName})</div>
+                            <div class="relic-popup-source">${this.t(`획득처: ${lgIdx}. ${lgName} (${r.bossName})`, `Source: ${r.bossName}`)}</div>
                           </div>
-                          <span class="relic-status-pill ${eq ? 'is-eq' : unlocked ? 'is-open' : 'is-lock'}">${eq ? '장착 중' : unlocked ? '해금됨' : '미해금'}</span>
+                          <span class="relic-status-pill ${eq ? 'is-eq' : unlocked ? 'is-open' : 'is-lock'}">${eq ? this.t('장착 중', 'Equipped') : unlocked ? this.t('해금됨', 'Unlocked') : this.t('미해금', 'Locked')}</span>
                         </div>
                         <div class="relic-popup-desc">${r.desc}</div>
-                          ${r.id !== 'relic_origin' ? '<div class="relic-popup-note">※ 체육관 기본 장착은 1종이며, <strong>🏆 연전 돌파 보너스</strong>로 1리그부터 연속 클리어하며 격파한 보스 유물은 해당 런 동안 모두 누적 중첩됩니다!</div>' : ''}
+                          ${r.id !== 'relic_origin' ? `<div class="relic-popup-note">${this.t('※ 체육관 기본 장착은 1종이며, <strong>🏆 연전 돌파 보너스</strong>로 1리그부터 연속 클리어하며 격파한 보스 유물은 해당 런 동안 모두 누적 중첩됩니다!', 'Equip one relic in the gym. Boss relics earned during a run from League 1 can stack for that run.')}</div>` : ''}
                         <div class="relic-popup-actions">
                           ${
                             r.id === 'relic_origin' && unlocked
-                              ? '<span class="relic-status-pill is-open">기념 유물 · 효과 미정</span>'
+                              ? `<span class="relic-status-pill is-open">${this.t('기념 유물 · 효과 미정', 'Trophy relic · Effect TBD')}</span>`
                               : unlocked
-                              ? `<button type="button" class="fight-btn" id="btn-relic-toggle-equip" data-relic-id="${r.id}">${eq ? '장착 해제' : '⚡ 이 유물 장착'}</button>`
-                              : `<button type="button" class="clear-btn" disabled>🔒 ${r.bossName} 격파 시 해금</button>`
+                              ? `<button type="button" class="fight-btn" id="btn-relic-toggle-equip" data-relic-id="${r.id}">${eq ? this.t('장착 해제', 'Unequip') : this.t('⚡ 이 유물 장착', '⚡ Equip Relic')}</button>`
+                              : `<button type="button" class="clear-btn" disabled>🔒 ${this.t(`${r.bossName} 격파 시 해금`, `Defeat ${r.bossName} to unlock`)}</button>`
                           }
-                          <button type="button" class="clear-btn" id="btn-relic-popup-close">닫기</button>
+                          <button type="button" class="clear-btn" id="btn-relic-popup-close">${this.t('닫기', 'Close')}</button>
                         </div>
                       </div>
                     </div>
@@ -3763,8 +4048,9 @@ class GungloveApp {
 
     if (s.showHelp) {
       const tab = s.helpTab;
-      const bodyHtml =
-        tab === 'basic'
+      const bodyHtml = this.language === 'en'
+        ? `<ul class="help-list">${ENGLISH_COMBAT_GUIDE[tab].entries.map(([heading, body]) => `<li><strong>${heading}</strong> ${body}</li>`).join('')}</ul>`
+        : tab === 'basic'
           ? `
             <ul class="help-list">
               <li><strong>우선순위(⚡):</strong> <strong>⚡가 많을수록 선공</strong>(⚡⚡⚡⚡ 위빙·가드 → ⚡⚡⚡ 잽·스텝 → ⚡⚡ 훅 → ⚡ 라이트·어퍼 · 동속=나 선공). 내 슬롯·버튼에 <strong>🟢선공 / 🔴후공</strong>이 실시간 표시됩니다!</li>
@@ -3793,14 +4079,14 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title">🥊 GUNGLOVE 전투 가이드</h2>
+            <h2 class="modal-title">🥊 ${this.t('GUNGLOVE 전투 가이드', 'GUNGLOVE Combat Guide')}</h2>
             <div class="help-tabs">
-              <button type="button" class="help-tab-btn ${tab === 'basic' ? 'active' : ''}" data-help-tab="basic">기본·선공</button>
-              <button type="button" class="help-tab-btn ${tab === 'combo' ? 'active' : ''}" data-help-tab="combo">아웃복싱·OD</button>
-              <button type="button" class="help-tab-btn ${tab === 'tower' ? 'active' : ''}" data-help-tab="tower">결합·초월탑</button>
+              <button type="button" class="help-tab-btn ${tab === 'basic' ? 'active' : ''}" data-help-tab="basic">${this.t('기본·선공', ENGLISH_COMBAT_GUIDE.basic.name)}</button>
+              <button type="button" class="help-tab-btn ${tab === 'combo' ? 'active' : ''}" data-help-tab="combo">${this.t('아웃복싱·OD', ENGLISH_COMBAT_GUIDE.combo.name)}</button>
+              <button type="button" class="help-tab-btn ${tab === 'tower' ? 'active' : ''}" data-help-tab="tower">${this.t('결합·초월탑', ENGLISH_COMBAT_GUIDE.tower.name)}</button>
             </div>
             ${bodyHtml}
-            <button class="primary-btn" id="btn-close-help">링으로 돌아가기</button>
+            <button class="primary-btn" id="btn-close-help">${this.t('링으로 돌아가기', 'Return to the Ring')}</button>
           </div>
         </div>
       `;
@@ -3831,7 +4117,7 @@ class GungloveApp {
         }
       }
       const offerPerk: PerkId = altarCandidates[0] ?? s.perkChoices[0] ?? 'vamp_rounds';
-      const offerDef = PERKS[offerPerk];
+      const offerDef = this.perkCopy(offerPerk);
       const canPayBlood = s.player.hp > 5;
       slot.innerHTML = `
         <div class="modal-backdrop">
@@ -3884,10 +4170,10 @@ class GungloveApp {
     if (s.mode === 'perk') {
       const availFusions = getAvailableFusions(s.perks);
       if (s.pendingSwapPerk) {
-        const incoming = PERKS[s.pendingSwapPerk];
+        const incoming = this.perkCopy(s.pendingSwapPerk);
         const ownedButtons = s.perks
           .map((id, idx) => {
-            const p = PERKS[id];
+            const p = this.perkCopy(id);
             return `
               <button class="perk-choice swap-remove-choice" data-swap-idx="${idx}">
                 <div class="perk-choice-top">
@@ -3931,7 +4217,7 @@ class GungloveApp {
       const isFull = s.perks.length >= MAX_PERK_SLOTS;
       const choicesHtml = s.perkChoices
         .map((id) => {
-          const p = PERKS[id];
+          const p = this.perkCopy(id);
           const fHint = getFusionHintForCandidate(s.perks, id);
           return `
             <button class="perk-choice ${fHint ? 'fusion-hint-choice' : ''}" data-perk="${id}">
@@ -3942,7 +4228,7 @@ class GungloveApp {
               <div class="perk-choice-desc">${p.desc}</div>
               ${
                 fHint
-                  ? `<div class="fusion-hint-pill">${isFull ? `✨ 5슬롯 즉시 결합! (버리지 않고 합체) → ${PERKS[fHint.result].name}` : `✨ 보유 특전과 결합 가능 → ${PERKS[fHint.result].name}`}</div>`
+                  ? `<div class="fusion-hint-pill">${isFull ? this.t(`✨ 5슬롯 즉시 결합! (버리지 않고 합체) → ${this.perkCopy(fHint.result).name}`, `✨ Fuse now to free a slot: ${this.perkCopy(fHint.result).name}`) : this.t(`✨ 보유 특전과 결합 가능 → ${this.perkCopy(fHint.result).name}`, `✨ Fuses with an owned perk: ${this.perkCopy(fHint.result).name}`)}</div>`
                   : ''
               }
             </button>
@@ -3966,37 +4252,37 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title">${isStarterDraft ? `🗼 ${s.towerFloor}F 스타터 특전 드래프트 (${s.starterDraftRemaining}회 남음)` : `${s.towerFloor !== null ? `${s.towerFloor}F` : `ROUND ${LEAGUE_ORDER.indexOf(s.leagueId) * 5 + s.roundIndex + 1}`} K.O. 승리!`}</h2>
+            <h2 class="modal-title">${isStarterDraft ? this.t(`🗼 ${s.towerFloor}F 스타터 특전 드래프트 (${s.starterDraftRemaining}회 남음)`, `🗼 Floor ${s.towerFloor} Starter Draft (${s.starterDraftRemaining} left)`) : `${s.towerFloor !== null ? `${s.towerFloor}F` : `ROUND ${LEAGUE_ORDER.indexOf(s.leagueId) * 5 + s.roundIndex + 1}`} ${this.t('K.O. 승리!', 'K.O. Victory!')}`}</h2>
             ${s.luckyJackpotText ? `<div class="gym-reward-banner">${s.luckyJackpotText}</div>` : ''}
-            ${reserved ? `<div class="gym-reward-banner">예약 후보 · ${PERKS[reserved].name}</div>` : ''}
-            <p class="modal-sub">${isStarterDraft ? `고층 체크포인트 진입 보너스! 시작 특전을 고르세요 (보유 ${s.perks.length}/${MAX_PERK_SLOTS})` : `1. 코너맨 정비 → 2. 특전 선택 (보유 ${s.perks.length}/${MAX_PERK_SLOTS}${isFull ? ' · 선택 시 기존 1개 교체' : ''})`}</p>
+            ${reserved ? `<div class="gym-reward-banner">${this.t('예약 후보', 'Reserved Pick')} · ${this.perkCopy(reserved).name}</div>` : ''}
+            <p class="modal-sub">${isStarterDraft ? this.t(`고층 체크포인트 진입 보너스! 시작 특전을 고르세요 (보유 ${s.perks.length}/${MAX_PERK_SLOTS})`, `Choose a starter perk (${s.perks.length}/${MAX_PERK_SLOTS} equipped).`) : this.t(`1. 코너맨 정비 → 2. 특전 선택 (보유 ${s.perks.length}/${MAX_PERK_SLOTS}${isFull ? ' · 선택 시 기존 1개 교체' : ''})`, `Choose corner support, then a perk (${s.perks.length}/${MAX_PERK_SLOTS} equipped${isFull ? ' · new perks replace an equipped perk' : ''}).`)}</p>
             ${
               isStarterDraft
                 ? ''
                 : `
                   <div class="cornerman-row">
                     <button class="corner-opt ${s.cornerChoice === 'heal' ? 'selected' : ''}" type="button" data-corner-choice="heal" aria-pressed="${s.cornerChoice === 'heal'}">
-                      응급 처치<br/><strong>HP +${healPreview.healing} 회복 (${healPct}%)</strong>
+                      ${this.t('응급 처치', 'First Aid')}<br/><strong>${this.t(`HP +${healPreview.healing} 회복 (${healPct}%)`, `Recover ${healPreview.healing} HP (${healPct}%)`)}</strong>
                     </button>
                     <button class="corner-opt ${s.cornerChoice === 'tune' ? 'selected' : ''}" type="button" data-corner-choice="tune" aria-pressed="${s.cornerChoice === 'tune'}">
-                      글러브 튜닝<br/><strong>최대 HP +${tunePreview.maxHp - baseMaxHpPreview} · 회복 +${tunePreview.healing}</strong>
+                      ${this.t('글러브 튜닝', 'Glove Tuning')}<br/><strong>${this.t('최대 HP', 'Max HP')} +${tunePreview.maxHp - baseMaxHpPreview} · ${this.t('회복', 'Heal')} +${tunePreview.healing}</strong>
                     </button>
                     <button class="corner-opt ${s.cornerChoice === 'scout' ? 'selected' : ''}" type="button" data-corner-choice="scout" aria-pressed="${s.cornerChoice === 'scout'}">
-                      상대 분석<br/><strong>HP +${scoutPreview.healing} · 첫 턴 적 행동 1개 공개</strong>
+                      ${this.t('상대 분석', 'Opponent Analysis')}<br/><strong>HP +${scoutPreview.healing} · ${this.t('첫 턴 적 행동 1개 공개', 'Reveal one enemy move on turn one')}</strong>
                     </button>
                   </div>
-                  ${showBossHealTip ? `<p class="modal-sub">상대 분석을 고르면 다음 전투를 HP ${scoutEntryHp}/${scoutPreview.maxHp}로 시작합니다. 체력이 부족하면 응급 처치를 고르세요.</p>` : ''}
+                  ${showBossHealTip ? `<p class="modal-sub">${this.t(`상대 분석을 고르면 다음 전투를 HP ${scoutEntryHp}/${scoutPreview.maxHp}로 시작합니다. 체력이 부족하면 응급 처치를 고르세요.`, `Opponent Analysis starts the next fight at ${scoutEntryHp}/${scoutPreview.maxHp} HP. Choose First Aid if you need more HP.`)}</p>` : ''}
                 `
             }
             ${
               availFusions.length > 0
-                ? `<button class="fight-btn" id="btn-reward-fusion">✨ 지금 스킬 결합하기! (${availFusions.length}종 가능 · 슬롯 1칸 확보)</button>`
+                ? `<button class="fight-btn" id="btn-reward-fusion">✨ ${this.t(`지금 스킬 결합하기! (${availFusions.length}종 가능 · 슬롯 1칸 확보)`, `Fuse Perks (${availFusions.length} available · frees one slot)`)}</button>`
                 : ''
             }
             ${choicesHtml}
             ${
               isFull
-                ? `<button class="primary-btn" id="btn-skip-perk">현재 5특전 유지</button>`
+                ? `<button class="primary-btn" id="btn-skip-perk">${this.t('현재 5특전 유지', 'Keep Current Perks')}</button>`
                 : ''
             }
             ${
@@ -4037,11 +4323,11 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card true-ending">
-            <h2 class="modal-title">${ORIGIN_DUEL_NAME}</h2>
-            <p class="origin-ending-line">${ORIGIN_DUEL_OFFER}</p>
-            <p class="modal-sub">HP 절반과 탄창을 채우고 현재 결투를 이어갑니다. 이 기회는 1회입니다.</p>
-            <button type="button" class="primary-btn" id="btn-origin-revive">다시 일어나기</button>
-            <button type="button" class="reward-btn" id="btn-origin-decline">${s.researchBossCheckpoint ? '재도전 화면으로' : '결투 마치기'}</button>
+            <h2 class="modal-title">${this.t(ORIGIN_DUEL_NAME, 'The First Player')}</h2>
+            <p class="origin-ending-line">${this.t(ORIGIN_DUEL_OFFER, ENGLISH_ORIGIN_OFFER)}</p>
+            <p class="modal-sub">${this.t('HP 절반과 탄창을 채우고 현재 결투를 이어갑니다. 이 기회는 1회입니다.', 'Get back half your HP and a full magazine to continue the duel. You get one chance.')}</p>
+            <button type="button" class="primary-btn" id="btn-origin-revive">${this.t('다시 일어나기', 'Get Back Up')}</button>
+            <button type="button" class="reward-btn" id="btn-origin-decline">${s.researchBossCheckpoint ? this.t('재도전 화면으로', 'Go to Boss Retry') : this.t('결투 마치기', 'End the Duel')}</button>
           </div>
         </div>`;
       slot.querySelector('#btn-origin-revive')?.addEventListener('click', () => this.acceptOriginOffer());
@@ -4055,15 +4341,15 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title" style="color:#fb7185">K.O. 다운!</h2>
-            <p class="modal-sub">${curEnemy.name}에게 쓰러졌습니다.<br/>${curEnemy.styleTip}</p>
+            <h2 class="modal-title" style="color:#fb7185">${this.t('K.O. 다운!', 'Knocked Out!')}</h2>
+            <p class="modal-sub">${this.t(`${curEnemy.name}에게 쓰러졌습니다.`, `Defeated by ${this.fighterLabel(s.enemy)}.`)}<br/>${this.t(curEnemy.styleTip, this.bossHint(curEnemy))}</p>
             ${
               !s.reviveUsedThisRun && s.towerFloor !== ORIGIN_DUEL_FLOOR
-                ? `<button class="reward-btn" id="btn-revive">광고 보고 HP 절반 부활 (1회)</button>`
+                ? `<button class="reward-btn" id="btn-revive">${this.t('광고 보고 HP 절반 부활 (1회)', 'Watch an Ad to Revive at Half HP (Once)')}</button>`
                 : ''
             }
-            ${checkpoint ? `<button class="fight-btn" id="btn-research-boss-retry">${checkpoint.floor}층 보스 재도전 · HP ${getResearchBossRetryHp(checkpoint.player)}</button>` : ''}
-            <button class="${checkpoint ? 'reward-btn' : 'primary-btn'}" id="btn-restart">처음부터 다시 도전</button>
+            ${checkpoint ? `<button class="fight-btn" id="btn-research-boss-retry">${this.t(`${checkpoint.floor}층 보스 재도전`, `Retry Floor ${checkpoint.floor} Boss`)} · HP ${getResearchBossRetryHp(checkpoint.player)}</button>` : ''}
+            <button class="${checkpoint ? 'reward-btn' : 'primary-btn'}" id="btn-restart">${this.t('처음부터 다시 도전', 'Start a New Run')}</button>
           </div>
         </div>
       `;
@@ -4083,7 +4369,7 @@ class GungloveApp {
         !isTowerClear && curIdx >= 0 && curIdx < LEAGUE_ORDER.length - 1 ? LEAGUE_ORDER[curIdx + 1] : null;
       const lg = LEAGUES[s.leagueId];
       const victoryRelicId = isTowerClear ? s.lastClearReward?.unlockedRelic : getRelicForLeague(s.leagueId);
-      const victoryRelic = victoryRelicId ? RELICS[victoryRelicId] : null;
+      const victoryRelic = victoryRelicId ? this.relicCopy(victoryRelicId) : null;
       const victoryTitle = isAbyssFinaleClear
         ? `🌌 ABYSS STAIRCASE ${MAX_PLAYABLE_TOWER_FLOOR}F CONQUERED!!`
         : isTower100Clear
@@ -4092,7 +4378,9 @@ class GungloveApp {
             ? 'GOD OF GUNGLOVE (30R CLEAR!!)'
             : `${lg.shortLabel.toUpperCase()} CHAMPION!`;
       const victorySub = isAbyssFinaleClear
-        ? `${ORIGIN_DUEL_NAME} 격파 · 오리진 건틀릿 획득 · 200층 정복`
+        ? this.t(`${ORIGIN_DUEL_NAME} 격파 · 오리진 건틀릿 획득 · 200층 정복`, s.researchRun
+          ? 'Research Run complete · Floor 200 cleared'
+          : 'The First Player defeated · Origin Gauntlet earned · Floor 200 cleared')
         : isTower100Clear
           ? '창조주 알파 & 오메가 격파! ⚡ 초월 체육관(한계돌파) & 101F 🏴‍☠️ 심연의 해적선 해금!!'
           : `${lg.subtitle} — 5연전 제패!`;
@@ -4105,18 +4393,18 @@ class GungloveApp {
             <h2 class="modal-title">${victoryTitle}</h2>
             <p class="modal-sub">${victorySub}</p>
             <div class="stats-grid">
-              <div class="stat-box"><div class="stat-val">${s.stats.turns}</div><div class="stat-lbl">총 턴</div></div>
-              <div class="stat-box"><div class="stat-val">${s.stats.whiffsInduced}</div><div class="stat-lbl">헛격발 유도</div></div>
-              <div class="stat-box"><div class="stat-val">${s.stats.countersLanded}</div><div class="stat-lbl">카운터</div></div>
+              <div class="stat-box"><div class="stat-val">${s.stats.turns}</div><div class="stat-lbl">${this.t('총 턴', 'Turns')}</div></div>
+              <div class="stat-box"><div class="stat-val">${s.stats.whiffsInduced}</div><div class="stat-lbl">${this.t('헛격발 유도', 'Enemy Misfires')}</div></div>
+              <div class="stat-box"><div class="stat-val">${s.stats.countersLanded}</div><div class="stat-lbl">${this.t('카운터', 'Counters')}</div></div>
             </div>
             ${
               s.lastClearReward
-                ? `<div class="gym-reward-banner">🏆 ${s.lastClearReward.achievementPt ? '합계 ' : ''}+${s.lastClearReward.earned} PT 획득!${s.lastClearReward.isFirstClear ? ' (최초 보너스)' : ''}${victoryRelic && !isAbyssFinaleClear ? ` · ${victoryRelic.icon} 유물 [${victoryRelic.name}] 흡수!` : ''}</div>`
+                ? `<div class="gym-reward-banner">🏆 +${s.lastClearReward.earned} PT ${this.t('획득!', 'earned!')}${s.lastClearReward.isFirstClear ? this.t(' (최초 보너스)', ' (first clear bonus)') : ''}${victoryRelic && !isAbyssFinaleClear ? this.t(` · ${victoryRelic.icon} 유물 [${victoryRelic.name}] 흡수!`, ` · ${victoryRelic.icon} ${victoryRelic.name} absorbed!`) : ''}</div>`
                 : ''
             }
-            ${s.lastClearReward?.achievementPt ? `<div class="gym-reward-banner" id="origin-clear-achievement">🏆 업적 · ${ORIGIN_UNASSISTED_TITLE} · 무부활 보너스 +${s.lastClearReward.achievementPt} PT</div>` : ''}
-            ${isAbyssFinaleClear ? '<button type="button" class="reward-btn" id="btn-victory-ending">🌌 진엔딩 다시 보기</button>' : ''}
-            <button class="reward-btn" id="btn-victory-gym">${isAbyssFinaleClear ? '특전 연구' : isTowerClear ? '⚡ 초월 체육관 / 기술 강화' : '🏋️ 체육관 기술 강화하기'} (🏆 ${this.meta.points} PT)</button>
+            ${s.lastClearReward?.achievementPt ? `<div class="gym-reward-banner" id="origin-clear-achievement">🏆 ${this.t(`업적 · ${ORIGIN_UNASSISTED_TITLE} · 무부활 보너스`, `Achievement · ${ENGLISH_ORIGIN_ACHIEVEMENT} · No-Revive Bonus`)} +${s.lastClearReward.achievementPt} PT</div>` : ''}
+            ${isAbyssFinaleClear ? `<button type="button" class="reward-btn" id="btn-victory-ending">🌌 ${this.t('진엔딩 다시 보기', 'Replay the True Ending')}</button>` : ''}
+            <button class="reward-btn" id="btn-victory-gym">${isAbyssFinaleClear ? this.t('특전 연구', 'Perk Research') : isTowerClear ? this.t('⚡ 초월 체육관 / 기술 강화', '⚡ Limit Break Gym') : this.t('🏋️ 체육관 기술 강화하기', '🏋️ Upgrade Skills')} (🏆 ${this.meta.points} PT)</button>
             ${
               isTower100Clear
                 ? `<button class="fight-btn" id="btn-enter-abyss">🏴‍☠️ 심연 계단 101F (해적선) 이어서 등반 ▶</button>`
@@ -4131,7 +4419,7 @@ class GungloveApp {
                 ? `<button class="reward-btn" id="btn-tournament-reel">🏆 토너먼트 베스트 리플레이 (${bestReel.length}장면)</button>`
                 : ''
             }
-            <button class="primary-btn" id="btn-restart">${isAbyssFinaleClear ? '101F부터 다시 등반' : isTowerClear ? '31F부터 다시 등반' : '새 토너먼트 시작'}</button>
+            <button class="primary-btn" id="btn-restart">${isAbyssFinaleClear ? this.t('101F부터 다시 등반', 'Restart at Floor 101') : isTowerClear ? this.t('31F부터 다시 등반', 'Restart at Floor 31') : this.t('새 토너먼트 시작', 'Start a New Tournament')}</button>
           </div>
         </div>
       `;
@@ -4174,5 +4462,5 @@ class GungloveApp {
 
 const appRoot = document.querySelector<HTMLElement>('#app');
 if (appRoot) {
-  new GungloveApp(appRoot);
+  void loadAppLanguage().then(language => new GungloveApp(appRoot, language));
 }

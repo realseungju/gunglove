@@ -29,7 +29,7 @@ export const RUN_STORAGE_KEY = 'gunglove_active_run_v1';
 export const GYM_MAX_LEVEL = 3;
 export const GYM_LEVEL_COSTS = [1, 2, 3, 4] as const;
 export const ATTACK_GYM_LV4_UNLOCK_FLOOR = 81;
-const ATTACK_GYM_LV4_DAMAGE = 2;
+export const ATTACK_GYM_LV4_DAMAGE = 2;
 const ATTACK_GYM_LV4_DESC = `기본 피해 +${ATTACK_GYM_LV4_DAMAGE}`;
 
 export const ALL_GYM_SKILLS: GymSkillId[] = [

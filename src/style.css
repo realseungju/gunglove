@@ -113,7 +113,15 @@ body {
 
 .top-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
+}
+
+html[lang="en"] .league-toggle-btn {
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .icon-btn {
@@ -1347,6 +1355,45 @@ body {
   gap: 10px;
   max-height: 92%;
   overflow-y: auto;
+}
+
+.language-dialog {
+  width: min(340px, calc(100% - 32px));
+  color: var(--bone);
+  margin: auto;
+}
+
+.language-dialog:not([open]) {
+  display: none;
+}
+
+.language-dialog::backdrop {
+  background: rgba(10, 6, 12, 0.88);
+}
+
+.privacy-policy-frame {
+  width: 100%;
+  height: min(58dvh, 34rem);
+  border: 1px solid var(--brass);
+  border-radius: 6px;
+  background: #120c14;
+}
+
+.language-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.language-choices button {
+  text-align: center;
+  min-height: 44px;
+}
+
+.language-choices .is-recommended,
+.language-choices [aria-pressed="true"] {
+  border-color: var(--brass);
+  color: var(--brass);
 }
 
 .modal-title {

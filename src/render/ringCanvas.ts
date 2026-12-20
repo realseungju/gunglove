@@ -3,6 +3,8 @@ import { isAbyssSpecialistMove } from '../game/abyssSpecialists';
 import { isAresLavaTile, kageWeaknessLabel } from '../game/engine';
 import { MOVES, RING_TILES } from '../game/moves';
 import { ORIGIN_DUEL_ACCENT, ORIGIN_DUEL_NAME } from '../game/originDuel';
+import { englishEffect, ENGLISH_MOVE_NAMES } from '../ui/englishCombat';
+import type { GameLanguage } from '../ui/language';
 import { hasPerk as hasPerkEffect } from '../game/perks';
 import type { BeatEvent, FighterState, MoveId, PerkId, Side } from '../game/types';
 import {
@@ -189,6 +191,11 @@ interface KoProp {
 }
 
 export class RingCanvas {
+  private language: GameLanguage = 'ko';
+
+  setLanguage(language: GameLanguage): void {
+    this.language = language;
+  }
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private width = 396;
@@ -533,7 +540,7 @@ export class RingCanvas {
     }
     if (ev.cutInText) {
       this.spawnMegaCutIn(
-        ev.cutInText,
+        this.language === 'en' ? englishEffect(ev.cutInText) || ENGLISH_MOVE_NAMES[ev.move] : ev.cutInText,
         ev.isExecution ? 'EXECUTION K.O.!!' : 'SIGNATURE SKILL',
         ev.cutInColor ?? '#f5b82e',
       );
@@ -1793,11 +1800,12 @@ export class RingCanvas {
   }
 
   private spawnBanner(text: string, color: string): void {
-    this.banner = { text, color, life: 0.72, maxLife: 0.72 };
+    const label = this.language === 'en' ? englishEffect(text) : text;
+    if (label) this.banner = { text: label, color, life: 0.72, maxLife: 0.72 };
   }
 
   public showOriginDialogue(line: string): void {
-    this.spawnMegaCutIn(line, ORIGIN_DUEL_NAME, ORIGIN_DUEL_ACCENT);
+    this.spawnMegaCutIn(line, this.language === 'en' ? 'The First Player' : ORIGIN_DUEL_NAME, ORIGIN_DUEL_ACCENT);
   }
 
   private spawnMegaCutIn(text: string, subText: string, color: string): void {
@@ -2653,8 +2661,10 @@ export class RingCanvas {
   }
 
   private spawnPopup(x: number, y: number, text: string, color: string, scale: number): void {
+    const label = this.language === 'en' ? englishEffect(text) : text;
+    if (!label) return;
     const clampedX = Math.max(66, Math.min(this.width - 66, x));
-    this.popups.push({ x: clampedX, y, text, color, life: 1.05, maxLife: 1.05, scale, vy: -26 });
+    this.popups.push({ x: clampedX, y, text: label, color, life: 1.05, maxLife: 1.05, scale, vy: -26 });
   }
 
   private tileWidth(): number {
