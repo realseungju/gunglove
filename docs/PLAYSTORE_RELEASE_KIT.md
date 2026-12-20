@@ -24,8 +24,8 @@ Google Play Console에 앱을 처음 등록하고 **내부 테스트 → 비공�
 ### 앱 이름 (30자 이내)
 `GUNGLOVE — 총기 복싱 로그라이트`
 
-### 간단한 설명 (80자 이내 — 현재 49자)
-`한 손에 복싱, 한 손에 총기! 3박자 수읽기와 특전 결합으로 100층을 뚫는 턴제 로그라이트`
+### 간단한 설명 (80자 이내 — 55자)
+`한 손에 복싱, 한 손에 총기! 3박자 수읽기와 신화 결합으로 200층을 돌파하는 턴제 로그라이트`
 
 ### 자세한 설명 (4,000자 이내)
 ```text
@@ -39,14 +39,16 @@ Google Play Console에 앱을 처음 등록하고 **내부 테스트 → 비공�
 - 위빙·가드·백스텝·스텝인으로 사거리와 선공(⚡)을 지배하는 심리전
 - 상대의 페인트를 간파하고, 5대 복싱 콤비네이션과 ⚡ 오버드라이브로 전세를 뒤집으세요
 
-■ 34종 특전 + 18종 신화 결합 + 9종 보스 유물
+■ 34종 특전 + 18종 신화 결합 + 14종 보스 유물
 - 5슬롯 제한 속에서 특전을 조합하고, 재료 2개를 1슬롯 신화 특전으로 압축하는 '결합(Fusion)' 시스템
-- 각 리그 최종 보스를 격파해 영구 유물을 해금하고, 연전 돌파 시 유물 중첩 보너스로 한계를 돌파하세요
+- 각 리그·탑 수문장을 격파해 영구 유물을 해금하고, 연전 돌파 시 최대 4슬롯 유물 공명으로 한계를 돌파하세요
 
-■ 전 6개 리그(R1~30) + 초월의 탑(31~100F)
-- 리그 1 오프닝 아레나부터 서부·느와르, 복싱 전설, 고대 무술, 사이버 메카, 신화 파이널까지 30명의 개성 넘치는 보스
-- 30라운드 완주 후 열리는 초월의 탑 31~100F: 14종 링 변이, 비밀의 제단, 7인의 초월 보스
-- 체육관(GYM) 영구 강화, 런 자동 저장(이어하기), 오프라인 플레이 완벽 지원
+■ 전 6개 리그(R1~30) + 초월의 탑(31~100F) + 심연의 계단(101~200F)
+- 오프닝 아레나, 서부·느와르, 복싱 전설, 고대 무술, 사이버 메카, 신화 파이널까지 30명의 개성 넘치는 라이벌
+- 31~100F 초월의 탑: 16종 링 변이, 비밀의 제단, 7인의 초월 보스
+- 101~200F 심연의 계단: 해적선·스팀펑크·피라미드·빙하·네온 카지노·기계 천국 아크·공허의 성좌 등 10개 신규 세계관과 고유 규칙, 10인의 수문장, 200층 최종 결투와 진엔딩
+- 200층 정복 후 해금되는 특전 연구(Research Run · 181~200F) 및 초월 체육관(한계돌파)
+- 오리지널 Web Audio BGM 40곡, 한국어/영어 전환, 런 자동 저장(이어하기), 오프라인 플레이 완벽 지원
 
 지금 링에 올라 당신만의 최강 건복싱 빌드를 완성하세요!
 ```
@@ -59,7 +61,7 @@ Google Play Console에 앱을 처음 등록하고 **내부 테스트 → 비공�
 `GUNGLOVE: Gun-Boxing Roguelite`
 
 ### Short Description (≤80 chars — 74 chars)
-`1v1 turn-based gun-boxing roguelite! Plan 3-beat combos & climb 100 floors.`
+`1v1 turn-based gun-boxing roguelite! Plan 3-beat combos & climb 200 floors.`
 
 ### Full Description (≤4,000 chars)
 ```text
@@ -68,20 +70,22 @@ Google Play Console에 앱을 처음 등록하고 **내부 테스트 → 비공�
 Combine boxing footwork, distance control, and read-based mind games with firearm ammo management and explosive roguelite builds. Plan 3 beats per turn, outread feints, and unleash cinematic KO combos!
 
 ■ TACTICAL 3-BEAT GUN-BOXING COMBAT
-- 4 signature gun-gauntlet strikes: Advancing Jab (pistol), Point-Blank Uppercut (shotgun spread), Long-Range Right (sniper), and Shield-Shatter Hook (SMG)
+- 4 signature gun-gauntlet strikes: Advancing Jab (pistol), Point-Blank Uppercut (shotgun spread), Long-Range Cross (sniper), and Shield-Shatter Hook (SMG)
 - Master Slip Weaving, Guard, Backstep, and Step-In to control range and beat priority
 - Chain 5 boxing combinations and trigger Overdrive for clutch comebacks
 
-■ 34 PERKS, 18 MYTHIC FUSIONS & 9 BOSS RELICS
-- Draft builds within 5 perk slots and fuse pairs into Mythic Fusion perks
-- Defeat League champions to unlock permanent Boss Relics—and stack consecutive-run relic bonuses
+■ 34 PERKS, 18 MYTHIC FUSIONS & 14 BOSS RELICS
+- Draft builds within 5 perk slots and fuse matching pairs into 1-slot Mythic Fusion perks
+- Defeat League champions and Tower gatekeepers to unlock permanent Boss Relics—and expand up to 4-slot Relic Resonance
 
-■ 6 LEAGUES (R1–30) + ASCENSION TOWER (31–100F)
+■ 6 LEAGUES (R1–30) + ASCENSION TOWER (31–100F) + ABYSS STAIRCASE (101–200F)
 - Face 30 unique rivals across Arena, Western Noir, Boxing Legends, Ancient Martial Arts, Cyber Mecha, and Mythic Finals
-- Conquer the 100-Floor Ascension Tower featuring 14 ring mutators, Secret Altars, and 7 Transcendent Bosses
-- Permanent Gym upgrades, automatic mid-run save & resume, and full offline playability
+- Conquer the Ascension Tower (31–100F) featuring 16 ring mutators, Secret Altars, and 7 Transcendent Bosses
+- Climb the Abyss Staircase (101–200F) across 10 unique realms—from Corsair Deck and Steamworks to Mechanical Heaven and Void Constellation—culminating in the Floor 200 Final Duel and True Ending
+- Unlock Limit Break Gym upgrades and post-200F Perk Research Runs (181–200F)
+- 40 original chiptune/synth BGM tracks, Korean & English language toggle, automatic mid-run save & resume, and full offline playability
 
-Lace up your gun-gauntlets and punch your way to the top!
+Lace up your gun-gauntlets and punch your way to Floor 200!
 ```
 
 ---
@@ -132,18 +136,19 @@ Lace up your gun-gauntlets and punch your way to the top!
 
 ---
 
-## 6. 출시 로드맵 (개인 개발자 계정 기준)
+## 6. 출시 로드맵 및 현재 현황 (2026-12-20 기준)
 
-1. **계정 준비**: Google Play Console 개인 개발자 계정 등록 ($25 일회성, 신분증 인증 1~3일)
-2. **업로드 키 생성**: 로컬에서 `powershell -ExecutionPolicy Bypass -File .\tools\setup-release-keystore.ps1` 실행 (비밀번호·키스토어 백업!)
-3. **내부 테스트 (Internal Testing)**:
-   - GitHub Actions → `Build Android Release AAB` 실행 (`enable_live_ads: false`)
-   - Play Console에 `app-release.aab` 업로드 (Google Play 앱 서명 자동 활성화)
-   - 본인 이메일을 내부 테스터로 등록 → Play Store 링크로 설치/동작 확인
-4. **비공개 테스트 (Closed Testing — 14일 필수 요건)**:
+1. ✅ **계정 준비**: Google Play Console 개인 개발자 계정 등록 및 신원 확인 완료
+2. ✅ **업로드 키 생성**: 로컬 Android 폴더에 RSA 업로드 키 생성(암호는 Windows 사용자 보호 저장, Git 미커밋)
+3. ✅ **내부 테스트 (Internal Testing — 활성)**:
+   - 서명된 `1.0.0 (101)` AAB 업로드 및 내부 테스트 트랙 활성(2026-12-14, 테스터 1명·참여 링크 확인)
+   - 🔲 **남은 확인**: 등록된 Google 계정 실기기에서 Play 설치 → 첫 실행·언어 전환·강제 종료·전투 이어하기 검증
+   - 🔲 **다음 내부 빌드 (`102`)**: 영어판 누락 UI 수정(`30c4900`) 반영 및 필요 시 `build.gradle` 난독화/네이티브 심볼 경고 해소
+4. 🔲 **비공개 테스트 (Closed Testing — 14일 필수 요건)**:
    - 개인 개발자 계정은 프로덕션 신청 전 **테스터 최소 12명 옵트인 + 연속 14일 유지** 필요
-   - 지인/커뮤니티 테스터 12~15명 이메일 등록 → 옵트인 링크 공유 → 14일 동안 피드백 반영 업데이트 1~2회 배포
-5. **AdMob 승인 & 라이브 전환**:
+   - 지인/커뮤니티 테스터 12~15명 이메일 등록 → 옵트인 링크 공유 → 실기기 스크린샷 4~8장 등록 및 14일간 피드백 업데이트 1~2회 배포
+5. 🔲 **AdMob 승인 & 라이브 전환**:
    - Play Store에 비공개/프로덕션 등록 후 Google AdMob에서 앱 연결 → 라이브 App ID / 광고 단위 ID 발급
-   - `gh secret set ADMOB_APP_ID`, `ADMOB_REWARDED_ID`, `ADMOB_INTERSTITIAL_ID` 등록 + `public/app-ads.txt` 추가
-   - `Build Android Release AAB` (`enable_live_ads: true`) 재빌드 → 프로덕션 트랙 신청!
+   - EEA/영국 등 정책 대응을 위해 실광고 활성화 전 **AdMob UMP 동의 팝업** 연동 필요
+   - `gh secret set ADMOB_APP_ID`, `ADMOB_REWARDED_ID`, `ADMOB_INTERSTITIAL_ID` 및 업로드 키 Secret 등록 + `public/app-ads.txt` 추가
+   - `Build Android Release AAB` (`enable_live_ads: true`) 재빌드 → 프로덕션 트랙 신청
