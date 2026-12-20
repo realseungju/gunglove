@@ -73,6 +73,8 @@ import {
   getGymAttackDamageBonus,
   getGymSkillMaxLevel,
   GYM_SKILL_DEFS,
+  isAscensionTowerUnlocked,
+  isLeagueUnlocked,
   isTranscendentGymUnlocked,
   isTrueEndingUnlocked,
   loadActiveRun,
@@ -3635,8 +3637,10 @@ class GungloveApp {
     if (s.showLeagues) {
       const cardsHtml = LEAGUE_ORDER.map((id, idx) => {
         const lg = LEAGUES[id];
-        const isCurrent = s.leagueId === id;
+        const isCurrent = s.leagueId === id && s.towerFloor === null;
         const clears = this.meta.clearsByLeague[id] ?? 0;
+        const unlocked = isLeagueUnlocked(this.meta, id);
+        const prevId = idx > 0 ? LEAGUE_ORDER[idx - 1] : null;
         const tierBadges: Record<LeagueId, string> = {
           arena: 'R1~5 · 입문',
           western: 'R6~10 · 중급',
@@ -3647,25 +3651,32 @@ class GungloveApp {
         };
         const rel = RELICS[getRelicForLeague(id)];
         const hasRel = this.meta.unlockedRelics.includes(rel.id);
+        const lockNote = prevId
+          ? this.t(
+              `🔒 ${LEAGUES[prevId].shortLabel} 클리어 시 해금`,
+              `🔒 Clear ${ENGLISH_LEAGUES[prevId]} to unlock`,
+            )
+          : '';
         return `
-          <button type="button" class="league-card ${isCurrent ? 'is-current' : ''}" data-select-league="${id}">
+          <button type="button" class="league-card ${isCurrent ? 'is-current' : ''} ${unlocked ? '' : 'is-locked'}" data-select-league="${id}" ${unlocked ? '' : 'disabled'}>
             <div class="league-card-top">
-              <span class="league-card-name">${idx + 1}. ${this.t(lg.name, ENGLISH_LEAGUES[id])}</span>
+              <span class="league-card-name">${unlocked ? '' : '🔒 '}${idx + 1}. ${this.t(lg.name, ENGLISH_LEAGUES[id])}</span>
               <span class="league-card-pt">+${lg.clearPt}PT · ${rel.icon}${hasRel ? '✓' : ''}</span>
             </div>
             <div class="league-card-sub">${this.t(lg.subtitle, ENGLISH_LEAGUE_SUBTITLES[id])}</div>
             <div class="league-card-meta">
               <span>${this.t(tierBadges[id], ENGLISH_LEAGUE_TIERS[id])}</span>
-              <span>${this.t(`클리어 ${clears}회${isCurrent ? ' · 현재' : ''}`, `Clears: ${clears}${isCurrent ? ' · Current' : ''}`)}</span>
+              <span>${unlocked ? this.t(`클리어 ${clears}회${isCurrent ? ' · 현재' : ''}`, `Clears: ${clears}${isCurrent ? ' · Current' : ''}`) : lockNote}</span>
             </div>
           </button>
         `;
       }).join('');
 
+      const towerUnlocked = isAscensionTowerUnlocked(this.meta);
       const highestF = this.meta.highestTowerFloor ?? 31;
       const checkpointBtnsHtml = TOWER_CHECKPOINTS.filter((cp) => cp <= MAX_PLAYABLE_TOWER_FLOOR)
         .map((cp) => {
-          const unlocked = cp <= highestF;
+          const unlocked = towerUnlocked && cp <= highestF;
           const startHp = getCheckpointStarterMaxHp(cp) + getEffectiveTranscendentLevels(this.meta).iron_heart * 4;
           const label = `${getRealmForFloor(cp)?.icon ?? ''}${cp}F${cp === 91 ? ` · HP ${startHp}` : ''}`;
           return `<button type="button" class="tower-cp-btn ${s.towerFloor !== null && s.towerFloor >= cp && s.towerFloor < cp + 10 ? 'active' : ''}" data-tower-cp="${cp}" ${unlocked ? '' : 'disabled'}>${unlocked ? label : `🔒${cp}F`}</button>`;
@@ -3679,12 +3690,12 @@ class GungloveApp {
             <p class="modal-sub">${this.t(`1~6리그(R1~R30) 또는 초월의 탑(31F~100F) & 심연 계단(101F~${MAX_PLAYABLE_TOWER_FLOOR}F · 신규 세계관)을 선택하세요!`, `Choose Leagues 1–6 (R1–R30), the Ascension Tower (31F–100F), or the Abyss Staircase (101F–${MAX_PLAYABLE_TOWER_FLOOR}F).`)}</p>
             <div class="gym-list">
               ${cardsHtml}
-              <div class="league-card tower-league-card ${s.towerFloor !== null ? 'is-current' : ''}">
+              <div class="league-card tower-league-card ${s.towerFloor !== null ? 'is-current' : ''} ${towerUnlocked ? '' : 'is-locked'}">
                 <div class="league-card-top">
-                  <span class="league-card-name" style="color:#fde047">${this.t(`7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)`, `7. 🗼 Ascension & Abyss Tower (31F–${MAX_PLAYABLE_TOWER_FLOOR}F)`)}</span>
-                  <span class="league-card-pt">${this.t(`최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물`, `Best ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4 Relics`)}</span>
+                  <span class="league-card-name" style="color:#fde047">${towerUnlocked ? '' : '🔒 '}${this.t(`7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)`, `7. 🗼 Ascension & Abyss Tower (31F–${MAX_PLAYABLE_TOWER_FLOOR}F)`)}</span>
+                  <span class="league-card-pt">${towerUnlocked ? this.t(`최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물`, `Best ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4 Relics`) : this.t('🔒 미해금', '🔒 Locked')}</span>
                 </div>
-                <div class="league-card-sub">${this.t('31~100F 초월의 탑 · 101~200F 심연의 계단 · 181~200F 기계 천국 아크·공허의 성좌', '31–100F Ascension Tower · 101–200F Abyss Staircase · 181–200F Mechanical Heaven & Void Constellation')}</div>
+                <div class="league-card-sub">${towerUnlocked ? this.t('31~100F 초월의 탑 · 101~200F 심연의 계단 · 181~200F 기계 천국 아크·공허의 성좌', '31–100F Ascension Tower · 101–200F Abyss Staircase · 181–200F Mechanical Heaven & Void Constellation') : this.t('🔒 리그 6(신화 파이널) 클리어 시 초월의 탑 31F가 해금됩니다.', '🔒 Clear Mythic League (R30) to unlock Ascension Tower 31F.')}</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
                 ${this.meta.originUnassistedClear ? `<p class="league-card-sub" id="origin-achievement">${this.t(`🏆 업적 · ${ORIGIN_UNASSISTED_TITLE} · 200층 무부활 승리`, `🏆 Achievement · ${ENGLISH_ORIGIN_ACHIEVEMENT} · Floor 200 No-Revive`)}</p>` : ''}
                 ${isTrueEndingUnlocked(this.meta) ? `<button type="button" class="reward-btn" id="btn-league-research">${this.t('181~200층 연구 연전', 'Research Run · Floors 181–200')}</button><button type="button" class="reward-btn" id="btn-replay-true-ending">🌌 ${this.t('진엔딩 다시 보기', 'Replay the True Ending')}</button>` : ''}
@@ -3703,6 +3714,7 @@ class GungloveApp {
       slot.querySelectorAll<HTMLButtonElement>('[data-select-league]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.selectLeague as LeagueId;
+          if (!isLeagueUnlocked(this.meta, id)) return;
           this.state.showLeagues = false;
           if (id === this.state.leagueId && this.state.towerFloor === null) {
             sfx.playClick();
@@ -3717,7 +3729,9 @@ class GungloveApp {
       });
       slot.querySelectorAll<HTMLButtonElement>('[data-tower-cp]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          if (!isAscensionTowerUnlocked(this.meta)) return;
           const cp = Number(btn.dataset.towerCp);
+          if (cp > (this.meta.highestTowerFloor ?? 31)) return;
           this.startTowerRun(cp, false);
         });
       });

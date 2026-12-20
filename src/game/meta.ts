@@ -236,6 +236,37 @@ export function createZeroTranscendentLevels(): TranscendentGymLevels {
   };
 }
 
+const PROGRESSION_LEAGUE_ORDER: readonly LeagueId[] = [
+  'arena',
+  'western',
+  'legends',
+  'martial',
+  'cyber',
+  'mythic',
+];
+
+export function isAscensionTowerUnlocked(meta?: GymMetaState | null): boolean {
+  if (!meta) return false;
+  return (
+    (meta.clearsByLeague?.mythic ?? 0) >= 1 ||
+    (meta.highestTowerFloor ?? 31) > 31 ||
+    (meta.clearedTowerBossFloors?.length ?? 0) > 0
+  );
+}
+
+export function isLeagueUnlocked(meta: GymMetaState | null | undefined, leagueId: LeagueId): boolean {
+  const idx = PROGRESSION_LEAGUE_ORDER.indexOf(leagueId);
+  if (idx <= 0) return true;
+  if (!meta) return false;
+  if (isAscensionTowerUnlocked(meta)) return true;
+  const clears = meta.clearsByLeague;
+  if ((clears?.[PROGRESSION_LEAGUE_ORDER[idx - 1]] ?? 0) >= 1) return true;
+  for (let i = idx; i < PROGRESSION_LEAGUE_ORDER.length; i++) {
+    if ((clears?.[PROGRESSION_LEAGUE_ORDER[i]] ?? 0) >= 1) return true;
+  }
+  return false;
+}
+
 export function isTranscendentGymUnlocked(meta?: GymMetaState | null): boolean {
   return (meta?.highestTowerFloor ?? 31) >= 101;
 }

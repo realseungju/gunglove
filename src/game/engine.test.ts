@@ -52,6 +52,8 @@ import {
   getEffectiveGymLevels,
   getEffectiveMaxActiveRelics,
   getPlayerAttackAccuracy,
+  isAscensionTowerUnlocked,
+  isLeagueUnlocked,
   isTranscendentGymUnlocked,
   MAX_ACTIVE_RELICS,
   purchaseGymUpgrade,
@@ -2498,5 +2500,32 @@ describe('late Ascension regular fights and attack Lv4', () => {
       .events.find(event => event.actor === 'player' && event.type === 'attack_hit');
     expect(hit(trained)?.bonusTags).toContain('Lv4 훈련 +2');
     expect(hit(trained)?.damage).toBe((hit(unlocked)?.damage ?? 0) + 2);
+  });
+
+  it('unlocks leagues 1 through 6 and Ascension Tower 31F sequentially while preserving legacy tower saves', () => {
+    let meta = createDefaultGymMeta();
+    expect(isLeagueUnlocked(meta, 'arena')).toBe(true);
+    expect(isLeagueUnlocked(meta, 'western')).toBe(false);
+    expect(isLeagueUnlocked(meta, 'mythic')).toBe(false);
+    expect(isAscensionTowerUnlocked(meta)).toBe(false);
+
+    meta = awardLeagueClearPoints(meta, 'arena').nextMeta;
+    expect(isLeagueUnlocked(meta, 'western')).toBe(true);
+    expect(isLeagueUnlocked(meta, 'legends')).toBe(false);
+
+    meta = awardLeagueClearPoints(meta, 'western').nextMeta;
+    meta = awardLeagueClearPoints(meta, 'legends').nextMeta;
+    meta = awardLeagueClearPoints(meta, 'martial').nextMeta;
+    meta = awardLeagueClearPoints(meta, 'cyber').nextMeta;
+    expect(isLeagueUnlocked(meta, 'mythic')).toBe(true);
+    expect(isAscensionTowerUnlocked(meta)).toBe(false);
+
+    meta = awardLeagueClearPoints(meta, 'mythic').nextMeta;
+    expect(isAscensionTowerUnlocked(meta)).toBe(true);
+
+    // Existing save that already progressed past 31F stays unlocked without losing access
+    const legacyTowerSave = { ...createDefaultGymMeta(), highestTowerFloor: 61 };
+    expect(isAscensionTowerUnlocked(legacyTowerSave)).toBe(true);
+    expect(isLeagueUnlocked(legacyTowerSave, 'mythic')).toBe(true);
   });
 });

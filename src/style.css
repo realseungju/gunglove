@@ -1709,6 +1709,18 @@ html[lang="en"] .league-toggle-btn {
   background: #2f2318;
 }
 
+.league-card.is-locked,
+.league-card:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  filter: grayscale(0.35);
+}
+
+.league-card.is-locked:hover,
+.league-card:disabled:hover {
+  background: var(--panel);
+}
+
 .league-card-top {
   display: flex;
   justify-content: space-between;
