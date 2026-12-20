@@ -109,6 +109,24 @@ export const ENGLISH_LEAGUES: Record<LeagueId, string> = {
   cyber: 'Cyber', mythic: 'Mythic',
 };
 
+export const ENGLISH_LEAGUE_SUBTITLES: Record<LeagueId, string> = {
+  arena: 'Opening Arena · Fundamentals & Shields',
+  western: 'Western Noir · Quick-Draws & Ricochets',
+  legends: 'Boxing Legends · Feints & Counters',
+  martial: 'Ancient Martial Arts · Iron Body & Clones',
+  cyber: 'Cyber Mecha · Heat, EMP & Air Strikes',
+  mythic: 'Mythic Finals · Reapers, Lava & Time Stop',
+};
+
+export const ENGLISH_LEAGUE_TIERS: Record<LeagueId, string> = {
+  arena: 'R1–5 · Starter',
+  western: 'R6–10 · Intermediate',
+  legends: 'R11–15 · Advanced',
+  martial: 'R16–20 · Advanced+',
+  cyber: 'R21–25 · Expert',
+  mythic: 'R26–30 · Mythic Final',
+};
+
 export const ENGLISH_REALMS: Record<RealmId, string> = {
   corsair: 'Corsair Deck', steampunk: 'Steamworks', gothic: 'Blood Moon', pharaoh: 'Pyramid',
   dragon: 'Dragon Caldera', frost: 'Glacier Kingdom', casino: 'Neon Casino', abyss: 'Deep Temple',

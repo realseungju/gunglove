@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_BOT_STYLES } from '../game/bot';
+import { LEAGUE_ORDER } from '../game/enemies';
 import { MOVES } from '../game/moves';
 import { PERKS } from '../game/perks';
 import { RELICS } from '../game/relics';
@@ -7,7 +8,10 @@ import { getTowerFloorConfig } from '../game/tower';
 import { ENGLISH_MOVE_NAMES, englishBattleLog, englishMoveHint } from './englishCombat';
 import { ENGLISH_PERKS, ENGLISH_RELICS } from './englishEquipment';
 import { simulateTowerRun, type TowerRunOptions } from '../game/towerRun';
-import { loadAppLanguage, loadLanguage, recommendLanguage, saveAppLanguage, saveLanguage } from './language';
+import {
+  ENGLISH_LEAGUES, ENGLISH_LEAGUE_SUBTITLES, ENGLISH_LEAGUE_TIERS, UI_TEXT,
+  loadAppLanguage, loadLanguage, recommendLanguage, saveAppLanguage, saveLanguage,
+} from './language';
 
 const native = vi.hoisted(() => ({
   getPlatform: vi.fn(() => 'web'),
@@ -40,6 +44,14 @@ describe('English combat copy', () => {
     for (const relic of Object.values(RELICS)) {
       expect(ENGLISH_RELICS[relic.id].name).toMatch(/^[^가-힣]+$/);
       expect(ENGLISH_RELICS[relic.id].desc).toMatch(/^[^가-힣]+$/);
+    }
+    for (const leagueId of LEAGUE_ORDER) {
+      expect(ENGLISH_LEAGUES[leagueId]).toMatch(/^[^가-힣]+$/);
+      expect(ENGLISH_LEAGUE_SUBTITLES[leagueId]).toMatch(/^[^가-힣]+$/);
+      expect(ENGLISH_LEAGUE_TIERS[leagueId]).toMatch(/^[^가-힣]+$/);
+    }
+    for (const text of Object.values(UI_TEXT.en)) {
+      expect(text).toMatch(/^[^가-힣]+$/);
     }
   });
 });

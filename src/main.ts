@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { Device } from '@capacitor/device';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
-  ENGLISH_LEAGUES, ENGLISH_REALMS, LANGUAGE_LABELS, UI_TEXT,
+  ENGLISH_LEAGUES, ENGLISH_LEAGUE_SUBTITLES, ENGLISH_LEAGUE_TIERS, ENGLISH_REALMS, LANGUAGE_LABELS, UI_TEXT,
   loadAppLanguage, recommendLanguage, saveAppLanguage, type GameLanguage,
 } from './ui/language';
 import { ENGLISH_MOVE_NAMES, englishBattleLog, englishEffect, englishFighterName, englishMoveHint } from './ui/englishCombat';
@@ -444,6 +444,9 @@ class GungloveApp {
     const scouted = s.logLine.match(/적 정보 (\d+)칸 추가 공개/);
     if (scouted) return `Turn ${s.turnNumber} · Scouted enemy beats: ${scouted[1]}`;
     if (s.logLine.includes('상대 분석')) return 'Opponent Analysis · One enemy move revealed on turn one.';
+    if (s.logLine.includes('안전한 정비')) return 'Safe Recovery complete · Full HP restored + 1 PT earned.';
+    if (s.logLine.includes('신화 결합 완성')) return 'Mythic Fusion complete · One perk slot freed.';
+    if (s.logLine.includes('세이브 초기화')) return 'Save data reset to a fresh start.';
     if (s.logLine.includes('이어하기 복원')) return `Run restored · ${this.bossHint(this.getCurrentArchetype())}`;
     return `Turn ${s.turnNumber} · ${this.bossHint(this.getCurrentArchetype())}`;
   }
@@ -1797,7 +1800,12 @@ class GungloveApp {
               totalEarned: this.meta.totalEarned + 1,
             };
             if (!researchRun) saveGymMeta(this.meta);
-            this.showToast(`✨ 유물 ${maxRelicCap}슬롯 공명 교체! 초과 보너스 HP +${overflowHeal} · 🏆 +1 PT!`);
+            this.showToast(
+        this.t(
+          `✨ 유물 ${maxRelicCap}슬롯 공명 교체! 초과 보너스 HP +${overflowHeal} · 🏆 +1 PT!`,
+          `✨ ${maxRelicCap}-slot Relic Resonance swap! Overflow bonus: +${overflowHeal} HP · 🏆 +1 PT!`,
+        ),
+      );
           }
         }
         if (clearedFloor === 100) {
@@ -1868,7 +1876,10 @@ class GungloveApp {
             0.15,
             4,
           );
-          this.state.luckyJackpotText = `🎰 럭키 잭팟 발동!! 보너스 🏆 +1 PT & 추가 HP +${jackpotHeal}(15%) 회복!`;
+          this.state.luckyJackpotText = this.t(
+        `🎰 럭키 잭팟 발동!! 보너스 🏆 +1 PT & 추가 HP +${jackpotHeal}(15%) 회복!`,
+        `🎰 Lucky Jackpot! Bonus 🏆 +1 PT & extra +${jackpotHeal} HP (15%) recovered!`,
+      );
         } else {
           this.state.luckyJackpotText = null;
         }
@@ -1928,7 +1939,8 @@ class GungloveApp {
     const restoredBaseMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
     const recovery = getCornermanRecovery(this.state.cornerChoice, restoredBaseMaxHp, tl.iron_heart);
     const nextMaxHp = recovery.maxHp;
-    const luckyBonusHeal = this.state.luckyJackpotText?.includes('럭키 잭팟')
+    const luckyBonusHeal =
+      this.state.luckyJackpotText?.includes('럭키 잭팟') || this.state.luckyJackpotText?.includes('Lucky Jackpot')
       ? calcScaledHeal(nextMaxHp, 0.15, 4)
       : 0;
     this.state.luckyJackpotText = null;
@@ -2005,7 +2017,12 @@ class GungloveApp {
       const direct = applyDirectFusionWithCandidate(this.state.perks, perkId);
       if (direct) {
         this.state.perks = direct.nextPerks;
-        this.showToast(`✨ 5슬롯 즉시 신화 결합 완성! [${this.perkCopy(direct.fusedResult).name}]`);
+        this.showToast(
+        this.t(
+          `✨ 5슬롯 즉시 신화 결합 완성! [${this.perkCopy(direct.fusedResult).name}]`,
+          `✨ Instant 5-slot Mythic Fusion! [${this.perkCopy(direct.fusedResult).name}]`,
+        ),
+      );
         this.advanceRoundWithPerks();
         return;
       }
@@ -2128,7 +2145,7 @@ class GungloveApp {
       logLine: checkpoint.floor + '층 재도전 · 시작 HP ' + player.hp,
     };
     if (!this.persistCurrentRun(next, meta)) {
-      this.showToast('재도전을 저장할 수 없습니다.');
+      this.showToast(this.t('재도전을 저장할 수 없습니다.', 'Could not save boss retry.'));
       return;
     }
     this.meta = meta;
@@ -2215,7 +2232,12 @@ class GungloveApp {
           totalEarned: this.meta.totalEarned + 1,
         };
         saveGymMeta(this.meta);
-        this.showToast(`✨ 유물 ${maxRelicCap}슬롯 공명 교체! 초과 보너스 🏆 +1 PT!`);
+        this.showToast(
+        this.t(
+          `✨ 유물 ${maxRelicCap}슬롯 공명 교체! 초과 보너스 🏆 +1 PT!`,
+          `✨ ${maxRelicCap}-slot Relic Resonance swap! Overflow bonus: 🏆 +1 PT!`,
+        ),
+      );
       }
       const nextMaxAmmo = hasPerk(perks, 'drum_mag') ? 6 : 4;
       const restoredMaxHp = this.state.player.maxHp + (this.state.player.reaperMaxHpEroded ?? 0);
@@ -2833,21 +2855,22 @@ class GungloveApp {
                     : slot.outcome === 'pending'
                       ? 'is-pending'
                       : `is-done outcome-${slot.outcome}`;
+                const shortMoveLabel = english ? this.moveLabel(shownMove).slice(0, 6) : def.shortLabel.slice(0, 4);
                 const badgeText = isFeintFlip
-                  ? '페인트!'
+                  ? this.t('페인트!', 'Feint!')
                   : isActive
-                    ? def.shortLabel.slice(0, 4)
+                    ? shortMoveLabel
                     : slot.outcome === 'hit'
-                      ? '적중'
+                      ? this.t('적중', 'Hit')
                       : slot.outcome === 'dodge'
-                        ? '회피'
+                        ? this.t('회피', 'Dodge')
                         : slot.outcome === 'whiff'
-                          ? '헛침'
+                          ? this.t('헛침', 'Miss')
                           : slot.outcome === 'done'
-                            ? '완료'
+                            ? this.t('완료', 'Done')
                             : slot.outcome === 'skipped'
                               ? '—'
-                              : def.shortLabel.slice(0, 4);
+                              : shortMoveLabel;
                 return `
                   <div class="tl-slot side-${slot.actor} ${stateCls} ${isFeintFlip ? 'is-feint-flip' : ''}">
                     <span class="tl-side-pill">${slot.actor === 'player' ? this.t('나', 'You') : this.t('적', 'Foe')}</span>
@@ -2935,7 +2958,7 @@ class GungloveApp {
         const towerAtk = originDuel ? ORIGIN_DUEL_ATTACK_BONUS : getTowerAttackBonus(s.towerFloor);
         const towerAtkBadge =
           towerAtk > 0
-            ? `<span class="mutator-pill" style="border-color:#f97316;color:#fdba74;cursor:default">⚔️ 초월 위력 +${towerAtk}</span>`
+            ? `<span class="mutator-pill" style="border-color:#f97316;color:#fdba74;cursor:default">${this.t(`⚔️ 초월 위력 +${towerAtk}`, `⚔️ Tower Power +${towerAtk}`)}</span>`
             : '';
         const realmPillBadge = activeRealm
           ? `<button type="button" class="mutator-pill ${s.inspectedRealm ? 'is-active' : ''}" id="btn-inspect-realm" style="border-color:${activeRealm.accent};color:${activeRealm.accent}">${this.t(activeRealm.lawName, ENGLISH_REALM_RULES[activeRealm.id].name)} ⓘ</button>`
@@ -3224,35 +3247,35 @@ class GungloveApp {
             (s.enemy.musashiStance === 'earth' && (moveId === 'jab' || moveId === 'cross')));
         const comboHint =
           plannedAttackStreak >= 2
-            ? '🔥3타!'
+            ? this.t('🔥3타!', '🔥3-Hit!')
             : prevQueued === 'jab' && moveId === 'cross'
-              ? '원투+3'
+              ? this.t('원투+3', '1-2 +3')
               : prevQueued === 'jab' && moveId === 'upper'
-                ? '셋업↑'
+                ? this.t('셋업↑', 'Setup↑')
                 : prevQueued === 'jab' && moveId === 'hook'
-                  ? '+1탄↑'
+                  ? this.t('+1탄↑', '+1 Ammo↑')
                   : prevQueued === 'hook' && moveId === 'upper'
-                    ? '바디+2'
+                    ? this.t('바디+2', 'Body +2')
                     : null;
         const trait = isEmpLocked
-          ? '🔒기술 봉인'
+          ? this.t('🔒기술 봉인', '🔒Locked')
           : moveId === 'hook' && hookReach > 0
             ? rangeText
             : isZeroDayScan
-              ? '🔍스캔+3!'
+              ? this.t('🔍스캔+3!', '🔍Scan +3!')
               : isKageWeak
-                ? '🎯분신약점!'
+                ? this.t('🎯분신약점!', '🎯Clone Weak!')
                 : isValkyrieAntiAir
-                  ? '🚀격추+2!'
+                  ? this.t('🚀격추+2!', '🚀Anti-Air +2!')
                   : isMusashiBreak
                     ? s.enemy.musashiStance === 'heaven'
-                      ? '☀️천파훼+2!'
-                      : '🌙지파훼+2!'
+                      ? this.t('☀️천파훼+2!', '☀️Break +2!')
+                      : this.t('🌙지파훼+2!', '🌙Break +2!')
                     : comboHint ??
                       (adaptLv > 0
-                        ? `학습Lv${adaptLv}`
+                        ? this.t(`학습Lv${adaptLv}`, `Adapt Lv${adaptLv}`)
                         : moveId === 'hook' && s.enemy.shield > 0
-                          ? `실드x${s.enemy.shield}파쇄!`
+                          ? this.t(`실드x${s.enemy.shield}파쇄!`, `Break x${s.enemy.shield}!`)
                           : rangeText);
         const hookHotCls = isEmpLocked
           ? 'emp-locked'
@@ -3276,7 +3299,7 @@ class GungloveApp {
                 <div class="move-name" style="color:${st.accent}">${this.moveLabel(moveId)}</div>
               </div>
               <div class="move-badges">
-                ${isEmpLocked ? `<span class="move-cost emp-badge">🔒봉인</span>` : `<span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span><span class="move-cost">${odActive ? '0탄!' : `-${st.ammoCost}탄`}</span>`}
+                ${isEmpLocked ? `<span class="move-cost emp-badge">🔒${ui.locked}</span>` : `<span class="bolts spd-${sp.speed}${sp.boosted ? ' spd-boost-txt' : ''}">${speedBolts(sp.speed)}${sp.boosted ? '↑' : ''}</span><span class="move-cost">${odActive ? this.t('0탄!', '0 ammo!') : this.t(`-${st.ammoCost}탄`, `-${st.ammoCost} ammo`)}</span>`}
               </div>
             </div>
             <div class="move-chips">
@@ -3303,7 +3326,7 @@ class GungloveApp {
                 : ui.retreat;
         const backstepBonusNow =
           moveId === 'backstep' && effGym.backstep >= 3 && !s.playerPlan.includes('backstep');
-        const gainBadge = moveId === 'slip' ? '+2탄' : `+${st.ammoGain + (backstepBonusNow ? 1 : 0)}`;
+        const gainBadge = moveId === 'slip' ? this.t('+2탄', '+2 ammo') : `+${st.ammoGain + (backstepBonusNow ? 1 : 0)}`;
         const ord = nextSlotIdx < 3 ? getTurnOrderBadge(st.speed, nextEnemyBeat, nextIsRev) : null;
 
         return `
@@ -3343,16 +3366,16 @@ class GungloveApp {
                 .join('')}
               ${
                 availFusions.length > 0
-                  ? `<button type="button" class="fusion-trigger-btn" id="btn-open-fusion">✨ 결합 (${availFusions.length})</button>`
-                  : `<button type="button" class="fusion-book-btn" id="btn-open-fusion" title="신화 결합 도감">✨도감</button>`
+                  ? `<button type="button" class="fusion-trigger-btn" id="btn-open-fusion">${this.t(`✨ 결합 (${availFusions.length})`, `✨ Fuse (${availFusions.length})`)}</button>`
+                  : `<button type="button" class="fusion-book-btn" id="btn-open-fusion" title="${this.t('신화 결합 도감', 'Mythic Fusion Book')}">${this.t('✨도감', '✨Book')}</button>`
               }
             </div>`
           : '';
 
       const odPct = Math.min(100, s.player.overdrive ?? 0);
       const odBtnHtml = odReady
-        ? `<button type="button" class="overdrive-btn ${odActive ? 'is-on' : 'is-ready'}" id="btn-overdrive">🔥 OVERDRIVE ${odActive ? 'ON!' : '발동!'}</button>`
-        : `<span class="overdrive-pill" title="적중+15 / 회피·파쇄+25 / 피격+15 → 100% 시 0탄·필중·막타+3!">⚡OD ${odPct}%</span>`;
+        ? `<button type="button" class="overdrive-btn ${odActive ? 'is-on' : 'is-ready'}" id="btn-overdrive">🔥 OVERDRIVE ${odActive ? 'ON!' : this.t('발동!', 'READY!')}</button>`
+        : `<span class="overdrive-pill" title="${this.t('적중+15 / 회피·파쇄+25 / 피격+15 → 100% 시 0탄·필중·막타+3!', 'Hit +15 / Slip or Shield Break +25 / Hit Taken +15 → At 100%: 0 ammo, guaranteed hits & +3 finisher!')}">⚡OD ${odPct}%</span>`;
 
       plannerEl.innerHTML = `
         <div class="planner-head">
@@ -3627,13 +3650,13 @@ class GungloveApp {
         return `
           <button type="button" class="league-card ${isCurrent ? 'is-current' : ''}" data-select-league="${id}">
             <div class="league-card-top">
-              <span class="league-card-name">${idx + 1}. ${lg.name}</span>
+              <span class="league-card-name">${idx + 1}. ${this.t(lg.name, ENGLISH_LEAGUES[id])}</span>
               <span class="league-card-pt">+${lg.clearPt}PT · ${rel.icon}${hasRel ? '✓' : ''}</span>
             </div>
-            <div class="league-card-sub">${lg.subtitle}</div>
+            <div class="league-card-sub">${this.t(lg.subtitle, ENGLISH_LEAGUE_SUBTITLES[id])}</div>
             <div class="league-card-meta">
-              <span>${tierBadges[id]}</span>
-              <span>클리어 ${clears}회${isCurrent ? ' · 현재' : ''}</span>
+              <span>${this.t(tierBadges[id], ENGLISH_LEAGUE_TIERS[id])}</span>
+              <span>${this.t(`클리어 ${clears}회${isCurrent ? ' · 현재' : ''}`, `Clears: ${clears}${isCurrent ? ' · Current' : ''}`)}</span>
             </div>
           </button>
         `;
@@ -3652,22 +3675,22 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card gym-modal">
-            <h2 class="modal-title">🏆 토너먼트 & 초월·심연의 탑</h2>
-            <p class="modal-sub">1~6리그(R1~R30) 또는 초월의 탑(31F~100F) & 심연 계단(101F~${MAX_PLAYABLE_TOWER_FLOOR}F · 신규 세계관)을 선택하세요!</p>
+            <h2 class="modal-title">${this.t('🏆 토너먼트 & 초월·심연의 탑', '🏆 Leagues & Ascension / Abyss Tower')}</h2>
+            <p class="modal-sub">${this.t(`1~6리그(R1~R30) 또는 초월의 탑(31F~100F) & 심연 계단(101F~${MAX_PLAYABLE_TOWER_FLOOR}F · 신규 세계관)을 선택하세요!`, `Choose Leagues 1–6 (R1–R30), the Ascension Tower (31F–100F), or the Abyss Staircase (101F–${MAX_PLAYABLE_TOWER_FLOOR}F).`)}</p>
             <div class="gym-list">
               ${cardsHtml}
               <div class="league-card tower-league-card ${s.towerFloor !== null ? 'is-current' : ''}">
                 <div class="league-card-top">
-                  <span class="league-card-name" style="color:#fde047">7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)</span>
-                  <span class="league-card-pt">최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물</span>
+                  <span class="league-card-name" style="color:#fde047">${this.t(`7. 🗼 초월·심연의 탑 (31F~${MAX_PLAYABLE_TOWER_FLOOR}F)`, `7. 🗼 Ascension & Abyss Tower (31F–${MAX_PLAYABLE_TOWER_FLOOR}F)`)}</span>
+                  <span class="league-card-pt">${this.t(`최고 ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4유물`, `Best ${Math.min(MAX_PLAYABLE_TOWER_FLOOR, highestF)}F · 👑4 Relics`)}</span>
                 </div>
-                <div class="league-card-sub">31~100F 초월의 탑 · 101~200F 심연의 계단 · 181~200F 기계 천국 아크·공허의 성좌</div>
+                <div class="league-card-sub">${this.t('31~100F 초월의 탑 · 101~200F 심연의 계단 · 181~200F 기계 천국 아크·공허의 성좌', '31–100F Ascension Tower · 101–200F Abyss Staircase · 181–200F Mechanical Heaven & Void Constellation')}</div>
                 <div class="tower-cp-row">${checkpointBtnsHtml}</div>
-                ${this.meta.originUnassistedClear ? `<p class="league-card-sub" id="origin-achievement">🏆 업적 · ${ORIGIN_UNASSISTED_TITLE} · 200층 무부활 승리</p>` : ''}
+                ${this.meta.originUnassistedClear ? `<p class="league-card-sub" id="origin-achievement">${this.t(`🏆 업적 · ${ORIGIN_UNASSISTED_TITLE} · 200층 무부활 승리`, `🏆 Achievement · ${ENGLISH_ORIGIN_ACHIEVEMENT} · Floor 200 No-Revive`)}</p>` : ''}
                 ${isTrueEndingUnlocked(this.meta) ? `<button type="button" class="reward-btn" id="btn-league-research">${this.t('181~200층 연구 연전', 'Research Run · Floors 181–200')}</button><button type="button" class="reward-btn" id="btn-replay-true-ending">🌌 ${this.t('진엔딩 다시 보기', 'Replay the True Ending')}</button>` : ''}
               </div>
             </div>
-            <button class="primary-btn" id="btn-close-leagues">닫기</button>
+            <button class="primary-btn" id="btn-close-leagues">${this.ui.close}</button>
           </div>
         </div>
       `;
@@ -3719,12 +3742,12 @@ class GungloveApp {
                   <div class="fusion-card ready">
                     <div class="fusion-recipe-line">${a.name} + ${b.name} → <strong style="color:#fde047">${res.name}</strong></div>
                     <div class="perk-choice-desc">${res.desc}</div>
-                    <button type="button" class="fight-btn fusion-do-btn" data-fuse="${r.result}">✨ 지금 결합! (2슬롯 → 1슬롯 압축)</button>
+                    <button type="button" class="fight-btn fusion-do-btn" data-fuse="${r.result}">${this.t('✨ 지금 결합! (2슬롯 → 1슬롯 압축)', '✨ Fuse Now! (2 slots → 1 slot)')}</button>
                   </div>
                 `;
               })
               .join('')
-          : `<p class="modal-sub">현재 보유 특전(${s.perks.length}/${MAX_PERK_SLOTS})으로 바로 결합할 수 있는 레시피가 없습니다.<br/>아래 도감에서 재료를 모아 보세요!</p>`;
+          : `<p class="modal-sub">${this.t(`현재 보유 특전(${s.perks.length}/${MAX_PERK_SLOTS})으로 바로 결합할 수 있는 레시피가 없습니다.<br/>아래 도감에서 재료를 모아 보세요!`, `No fusion recipe is ready with your current perks (${s.perks.length}/${MAX_PERK_SLOTS}).<br/>Collect matching ingredients from the book below.`)}</p>`;
 
       const bookHtml = FUSION_RECIPES.map((r) => {
         const res = this.perkCopy(r.result);
@@ -3735,7 +3758,7 @@ class GungloveApp {
         return `
           <div class="fusion-book-row ${ownedRes ? 'owned' : hasA || hasB ? 'partial' : ''}">
             <div class="fusion-book-head">
-              <span style="color:${ownedRes ? '#4ade80' : '#fde047'};font-weight:900">${res.name}${ownedRes ? ' (보유)' : ''}</span>
+              <span style="color:${ownedRes ? '#4ade80' : '#fde047'};font-weight:900">${res.name}${ownedRes ? this.t(' (보유)', ' (Owned)') : ''}</span>
               <span class="fusion-ing-tags">
                 <span class="${hasA ? 'has-ing' : ''}">${this.perkCopy(idA).name}</span> +
                 <span class="${hasB ? 'has-ing' : ''}">${this.perkCopy(idB).name}</span>
@@ -3749,12 +3772,12 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card gym-modal">
-            <h2 class="modal-title">✨ 신화 스킬 결합 (FUSION)</h2>
-            <p class="modal-sub">재료 특전 2개를 1개의 신화 특전으로 합체! 두 효과를 계승하고 빈 슬롯 1칸이 열립니다.</p>
+            <h2 class="modal-title">${this.t('✨ 신화 스킬 결합 (FUSION)', '✨ Mythic Fusion')}</h2>
+            <p class="modal-sub">${this.t('재료 특전 2개를 1개의 신화 특전으로 합체! 두 효과를 계승하고 빈 슬롯 1칸이 열립니다.', 'Merge two matching perks into one Mythic perk, keeping both effects and freeing one slot.')}</p>
             ${readyHtml}
-            <div class="fusion-book-title">신화 결합 도감 (${FUSION_RECIPES.length}종)</div>
+            <div class="fusion-book-title">${this.t(`신화 결합 도감 (${FUSION_RECIPES.length}종)`, `Mythic Fusion Book (${FUSION_RECIPES.length})`)}</div>
             <div class="gym-list">${bookHtml}</div>
-            <button class="primary-btn" id="btn-close-fusion">닫기</button>
+            <button class="primary-btn" id="btn-close-fusion">${this.ui.close}</button>
           </div>
         </div>
       `;
@@ -4122,21 +4145,21 @@ class GungloveApp {
       slot.innerHTML = `
         <div class="modal-backdrop">
           <div class="modal-card">
-            <h2 class="modal-title" style="color:#c084fc">⛩️ ${s.towerFloor}F 비밀의 제단</h2>
-            <p class="modal-sub">초월의 탑 중간 쉼터에서 고대의 제단을 발견했습니다. 선택은 하나뿐!</p>
+            <h2 class="modal-title" style="color:#c084fc">${this.t(`⛩️ ${s.towerFloor}F 비밀의 제단`, `⛩️ Floor ${s.towerFloor} Secret Altar`)}</h2>
+            <p class="modal-sub">${this.t('초월의 탑 중간 쉼터에서 고대의 제단을 발견했습니다. 선택은 하나뿐!', 'An ancient altar stands in the tower sanctuary. Choose one blessing.')}</p>
             <button type="button" class="perk-choice fusion-hint-choice" id="btn-altar-blood" ${canPayBlood ? '' : 'disabled'}>
               <div class="perk-choice-top">
-                <span class="perk-choice-name" style="color:#fb7185">🩸 피의 제단 (HP -4)</span>
-                <span class="perk-choice-tag" style="color:#fde047">신화 재료 지정</span>
+                <span class="perk-choice-name" style="color:#fb7185">${this.t('🩸 피의 제단 (HP -4)', '🩸 Blood Altar (-4 HP)')}</span>
+                <span class="perk-choice-tag" style="color:#fde047">${this.t('신화 재료 지정', 'Fusion Ingredient')}</span>
               </div>
-              <div class="perk-choice-desc">HP 4를 바치고 <strong style="color:${offerDef.accent}">[${offerDef.name}]</strong> 즉시 획득! (${offerDef.desc})</div>
+              <div class="perk-choice-desc">${this.t(`HP 4를 바치고 <strong style="color:${offerDef.accent}">[${offerDef.name}]</strong> 즉시 획득! (${offerDef.desc})`, `Sacrifice 4 HP to claim <strong style="color:${offerDef.accent}">[${offerDef.name}]</strong> immediately. (${offerDef.desc})`)}</div>
             </button>
             <button type="button" class="perk-choice" id="btn-altar-rest">
               <div class="perk-choice-top">
-                <span class="perk-choice-name" style="color:#4ade80">✨ 안전한 정비</span>
-                <span class="perk-choice-tag" style="color:#4ade80">풀회복 + 1 PT</span>
+                <span class="perk-choice-name" style="color:#4ade80">${this.t('✨ 안전한 정비', '✨ Safe Recovery')}</span>
+                <span class="perk-choice-tag" style="color:#4ade80">${this.t('풀회복 + 1 PT', 'Full HP + 1 PT')}</span>
               </div>
-              <div class="perk-choice-desc">HP 완전 회복 + 체육관 포인트 🏆 +1 PT 획득 후 일반 특전 선택!</div>
+              <div class="perk-choice-desc">${this.t('HP 완전 회복 + 체육관 포인트 🏆 +1 PT 획득 후 일반 특전 선택!', 'Restore full HP, earn 🏆 +1 PT, and proceed to the normal perk draft.')}</div>
             </button>
           </div>
         </div>
@@ -4178,7 +4201,7 @@ class GungloveApp {
               <button class="perk-choice swap-remove-choice" data-swap-idx="${idx}">
                 <div class="perk-choice-top">
                   <span class="perk-choice-name" style="color:${p.accent}">${p.name}</span>
-                  <span class="perk-choice-tag" style="color:#fb7185">제거 후 교체</span>
+                  <span class="perk-choice-tag" style="color:#fb7185">${this.t('제거 후 교체', 'Remove & Replace')}</span>
                 </div>
                 <div class="perk-choice-desc">${p.desc}</div>
               </button>
@@ -4188,8 +4211,8 @@ class GungloveApp {
         slot.innerHTML = `
           <div class="modal-backdrop">
             <div class="modal-card">
-              <h2 class="modal-title">보유 특전 가득 참 (${MAX_PERK_SLOTS}/${MAX_PERK_SLOTS})</h2>
-              <p class="modal-sub">새 특전을 장착하려면 기존 특전 1개를 제거하세요!</p>
+              <h2 class="modal-title">${this.t(`보유 특전 가득 참 (${MAX_PERK_SLOTS}/${MAX_PERK_SLOTS})`, `Perks Full (${MAX_PERK_SLOTS}/${MAX_PERK_SLOTS})`)}</h2>
+              <p class="modal-sub">${this.t('새 특전을 장착하려면 기존 특전 1개를 제거하세요!', 'Remove one equipped perk to make room for the new perk.')}</p>
               <div class="fusion-card ready">
                 <div class="perk-choice-top">
                   <span class="perk-choice-name" style="color:${incoming.accent}">NEW · ${incoming.name}</span>
@@ -4198,7 +4221,7 @@ class GungloveApp {
                 <div class="perk-choice-desc">${incoming.desc}</div>
               </div>
               ${ownedButtons}
-              <button class="primary-btn" id="btn-cancel-swap">← 다른 특전 고르기</button>
+              <button class="primary-btn" id="btn-cancel-swap">${this.t('← 다른 특전 고르기', '← Choose Another Perk')}</button>
             </div>
           </div>
         `;
@@ -4287,9 +4310,9 @@ class GungloveApp {
             }
             ${
               freeRerollsLeft > 0
-                ? `<button class="reward-btn" id="btn-reroll">🎰 무료 탄종 리롤 (남은 ${freeRerollsLeft}회 · 운명의 건슬링거)</button>`
+                ? `<button class="reward-btn" id="btn-reroll">${this.t(`🎰 무료 탄종 리롤 (남은 ${freeRerollsLeft}회 · 운명의 건슬링거)`, `🎰 Free Perk Reroll (${freeRerollsLeft} left · Lucky Gunslinger)`)}</button>`
                 : !s.perkRerolledThisRound
-                  ? `<button class="reward-btn" id="btn-reroll">광고 보고 탄종 리롤 (${adService.isNative ? 'AdMob' : '웹 테스트'})</button>`
+                  ? `<button class="reward-btn" id="btn-reroll">${this.t(`광고 보고 탄종 리롤 (${adService.isNative ? 'AdMob' : '웹 테스트'})`, `Watch Ad to Reroll Perks (${adService.isNative ? 'AdMob' : 'Web Test'})`)}</button>`
                   : ''
             }
           </div>
@@ -4382,10 +4405,16 @@ class GungloveApp {
           ? 'Research Run complete · Floor 200 cleared'
           : 'The First Player defeated · Origin Gauntlet earned · Floor 200 cleared')
         : isTower100Clear
-          ? '창조주 알파 & 오메가 격파! ⚡ 초월 체육관(한계돌파) & 101F 🏴‍☠️ 심연의 해적선 해금!!'
-          : `${lg.subtitle} — 5연전 제패!`;
+          ? this.t(
+              '창조주 알파 & 오메가 격파! ⚡ 초월 체육관(한계돌파) & 101F 🏴‍☠️ 심연의 해적선 해금!!',
+              'Alpha & Omega defeated! ⚡ Limit Break Gym & 101F 🏴‍☠️ Abyss Staircase unlocked!',
+            )
+          : this.t(`${lg.subtitle} — 5연전 제패!`, `${ENGLISH_LEAGUE_SUBTITLES[s.leagueId]} — 5-Round Clear!`);
       const nextLeagueLabel = nextLeagueId
-        ? `🔥 다음 리그 이어서 도전: ${LEAGUES[nextLeagueId].name} ▶`
+        ? this.t(
+            `🔥 다음 리그 이어서 도전: ${LEAGUES[nextLeagueId].name} ▶`,
+            `🔥 Next League: ${ENGLISH_LEAGUES[nextLeagueId]} ▶`,
+          )
         : '';
       slot.innerHTML = `
         <div class="modal-backdrop">
@@ -4407,16 +4436,16 @@ class GungloveApp {
             <button class="reward-btn" id="btn-victory-gym">${isAbyssFinaleClear ? this.t('특전 연구', 'Perk Research') : isTowerClear ? this.t('⚡ 초월 체육관 / 기술 강화', '⚡ Limit Break Gym') : this.t('🏋️ 체육관 기술 강화하기', '🏋️ Upgrade Skills')} (🏆 ${this.meta.points} PT)</button>
             ${
               isTower100Clear
-                ? `<button class="fight-btn" id="btn-enter-abyss">🏴‍☠️ 심연 계단 101F (해적선) 이어서 등반 ▶</button>`
+                ? `<button class="fight-btn" id="btn-enter-abyss">${this.t('🏴‍☠️ 심연 계단 101F (해적선) 이어서 등반 ▶', '🏴‍☠️ Continue to Abyss Staircase 101F ▶')}</button>`
                 : nextLeagueId
                   ? `<button class="fight-btn" id="btn-next-league">${nextLeagueLabel}</button>`
                   : !isTowerClear && s.leagueId === 'mythic'
-                    ? `<button class="fight-btn" id="btn-enter-tower">🗼 초월의 탑 도전 (31F~100F) 이어하기 ▶</button>`
+                    ? `<button class="fight-btn" id="btn-enter-tower">${this.t('🗼 초월의 탑 도전 (31F~100F) 이어하기 ▶', '🗼 Continue to Ascension Tower (31F–100F) ▶')}</button>`
                     : ''
             }
             ${
               bestReel.length > 0
-                ? `<button class="reward-btn" id="btn-tournament-reel">🏆 토너먼트 베스트 리플레이 (${bestReel.length}장면)</button>`
+                ? `<button class="reward-btn" id="btn-tournament-reel">${this.t(`🏆 토너먼트 베스트 리플레이 (${bestReel.length}장면)`, `🏆 Tournament Best Replay (${bestReel.length} clips)`)}</button>`
                 : ''
             }
             <button class="primary-btn" id="btn-restart">${isAbyssFinaleClear ? this.t('101F부터 다시 등반', 'Restart at Floor 101') : isTowerClear ? this.t('31F부터 다시 등반', 'Restart at Floor 31') : this.t('새 토너먼트 시작', 'Start a New Tournament')}</button>
