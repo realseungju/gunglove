@@ -103,12 +103,14 @@ h1 {
 .button.primary:hover { background: #f5c488; }
 .button.secondary { border-color: #4b4b49; color: var(--text); }
 .button.secondary:hover { border-color: #888884; }
-.hero-art img {
+.hero-art img, .hero-art video {
+  display: block;
   width: 100%;
   height: auto;
   border: 1px solid #49403b;
   border-radius: 3px;
 }
+.hero-art video { aspect-ratio: 792 / 556; background: var(--background); }
 .hero-art figcaption {
   color: var(--muted);
   font-size: 12px;
@@ -154,6 +156,24 @@ h3, dt { font-size: 15px; font-weight: 700; line-height: 1.45; }
 .test-help { color: var(--muted); font-size: 12px; line-height: 1.65; }
 .features { margin-top: 14px; }
 .features div + div { margin-top: 17px; padding-top: 17px; border-top: 1px solid var(--line); }
+.boss-section { border-top: 1px solid var(--line); padding-block: 30px 36px; }
+.boss-gallery {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.boss-gallery figure { min-width: 0; text-align: center; }
+.boss-gallery img {
+  width: 100%;
+  max-width: 176px;
+  height: auto;
+  margin-inline: auto;
+  image-rendering: pixelated;
+}
+.boss-gallery figcaption { margin-top: 8px; }
+.boss-gallery small { display: block; font-size: 12px; color: var(--muted); }
+.boss-gallery strong { display: block; margin-top: 2px; font-size: 14px; font-weight: 650; line-height: 1.35; }
 .site-footer {
   display: flex;
   justify-content: space-between;
@@ -172,6 +192,7 @@ h3, dt { font-size: 15px; font-weight: 700; line-height: 1.45; }
   .about { padding-left: 24px; }
   .steps li { grid-template-columns: 19px minmax(0, 1fr); }
   .step-button { grid-column: 2; justify-self: start; }
+  .boss-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 20px; }
 }
 @media (max-width: 700px) {
   .wrap { width: min(100% - 36px, 520px); }
@@ -186,6 +207,8 @@ h3, dt { font-size: 15px; font-weight: 700; line-height: 1.45; }
   .details { display: flex; flex-direction: column; gap: 29px; padding-block: 25px 27px; }
   .details section { width: 100%; }
   .about { padding: 23px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .boss-section { padding-block: 23px 30px; }
+  .boss-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .steps li { padding-block: 14px; gap: 8px; }
   .step-button { width: 100%; }
   h2 { font-size: 21px; }
