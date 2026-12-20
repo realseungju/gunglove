@@ -1,5 +1,6 @@
-import { Capacitor } from '@capacitor/core';
-import { AdMob, RewardAdPluginEvents } from '@capacitor-community/admob';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import { AdMob, InterstitialAdPluginEvents, RewardAdPluginEvents } from '@capacitor-community/admob';
+import { bgm } from '../audio/bgm';
 
 /**
  * Ad monetization abstraction.
@@ -63,9 +64,10 @@ class WebMockAdService implements AdService {
   }
 }
 
-class CapacitorAdMobService implements AdService {
+export class CapacitorAdMobService implements AdService {
   public readonly isNative = true;
   private initialized = false;
+  private lifecycleBound = false;
 
   public async init(): Promise<void> {
     if (this.initialized) return;
@@ -74,46 +76,101 @@ class CapacitorAdMobService implements AdService {
         initializeForTesting: IS_TESTING_ADS,
       });
       this.initialized = true;
+      await this.bindAudioLifecycle();
     } catch {
       // Offline or AdMob init failed: keep game playable without crashing
     }
   }
 
+  private async bindAudioLifecycle(): Promise<void> {
+    if (this.lifecycleBound) return;
+    this.lifecycleBound = true;
+    try {
+      await AdMob.addListener(RewardAdPluginEvents.Showed, () => bgm.setAdPaused(true));
+      await AdMob.addListener(RewardAdPluginEvents.Dismissed, () => bgm.setAdPaused(false));
+      await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => bgm.setAdPaused(false));
+      await AdMob.addListener(InterstitialAdPluginEvents.Showed, () => bgm.setAdPaused(true));
+      await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => bgm.setAdPaused(false));
+      await AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => bgm.setAdPaused(false));
+    } catch {
+      // Ignore listener setup failures in non-native mocks
+    }
+  }
+
   public async showRewarded(_placement: RewardPlacement): Promise<boolean> {
+    const handles: PluginListenerHandle[] = [];
     try {
       await this.init();
       let rewarded = false;
-      const listener = await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
-        rewarded = true;
+      let resolveClosed!: () => void;
+      const closedPromise = new Promise<void>((resolve) => {
+        resolveClosed = resolve;
       });
-      try {
-        await AdMob.prepareRewardVideoAd({
-          adId: ANDROID_REWARDED_AD_ID,
-          isTesting: IS_TESTING_ADS,
-        });
-        await AdMob.showRewardVideoAd();
-      } finally {
-        await listener.remove();
-      }
+
+      handles.push(
+        await AdMob.addListener(RewardAdPluginEvents.Rewarded, () => {
+          rewarded = true;
+        }),
+        await AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
+          resolveClosed();
+        }),
+        await AdMob.addListener(RewardAdPluginEvents.FailedToShow, () => {
+          resolveClosed();
+        }),
+      );
+
+      await AdMob.prepareRewardVideoAd({
+        adId: ANDROID_REWARDED_AD_ID,
+        isTesting: IS_TESTING_ADS,
+      });
+      bgm.setAdPaused(true);
+      await AdMob.showRewardVideoAd();
+      // RewardedAdShowCallback resolves on reward earn BEFORE the ad end-card is closed;
+      // keep BGM paused until the fullscreen ad is actually dismissed.
+      await closedPromise;
       return rewarded;
     } catch {
       // Offline / no-fill fallback: grant reward gracefully during testing builds only
       return IS_TESTING_ADS;
+    } finally {
+      bgm.setAdPaused(false);
+      await Promise.all(handles.map((h) => h.remove().catch(() => undefined)));
     }
   }
 
   public async maybeShowInterstitial(completedRuns: number): Promise<void> {
     // Policy: 0 interstitials for first 2 runs; every 2 runs afterwards
     if (completedRuns < 2 || completedRuns % 2 !== 0) return;
+    const handles: PluginListenerHandle[] = [];
     try {
       await this.init();
+      let resolveClosed!: () => void;
+      const closedPromise = new Promise<void>((resolve) => {
+        resolveClosed = resolve;
+      });
+
+      handles.push(
+        await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
+          resolveClosed();
+        }),
+        await AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => {
+          resolveClosed();
+        }),
+      );
+
       await AdMob.prepareInterstitial({
         adId: ANDROID_INTERSTITIAL_AD_ID,
         isTesting: IS_TESTING_ADS,
       });
+      bgm.setAdPaused(true);
       await AdMob.showInterstitial();
+      // AdInterstitialExecutor resolves immediately on show(); wait for dismissal before resuming BGM.
+      await closedPromise;
     } catch {
       // Ignore offline/no-fill errors so gameplay never stalls
+    } finally {
+      bgm.setAdPaused(false);
+      await Promise.all(handles.map((h) => h.remove().catch(() => undefined)));
     }
   }
 }

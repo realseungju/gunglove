@@ -1469,6 +1469,7 @@ class BgmEngine {
   private enabled = true;
   private masterMuted = false;
   private backgroundPaused = false;
+  private adPaused = false;
 
   private currentTrackId: BgmTrackId | null = null;
   private compiledCache = new Map<BgmTrackId, CompiledTrack>();
@@ -1529,14 +1530,46 @@ class BgmEngine {
     }
   }
 
-  public setBackgroundPaused(paused: boolean): void {
-    this.backgroundPaused = paused;
-    if (paused) {
+  private isSuspended(): boolean {
+    return this.backgroundPaused || this.adPaused;
+  }
+
+  private applySuspendState(): void {
+    const ctx = this.boundCtx ?? sfx.getSharedContext();
+    if (this.isSuspended()) {
       this.stopScheduler();
-      this.fadeMaster(0.0001, 0.06);
+      this.fadeMaster(0.0001, 0.03);
+      if (ctx && ctx.state === 'running') {
+        try {
+          void ctx.suspend();
+        } catch {
+          // Ignore suspend errors on unsupported WebViews
+        }
+      }
     } else {
+      if (ctx && ctx.state === 'suspended') {
+        try {
+          void ctx.resume();
+        } catch {
+          // Ignore resume errors
+        }
+      }
       this.tryStartIfReady();
     }
+  }
+
+  public setBackgroundPaused(paused: boolean): void {
+    this.backgroundPaused = paused;
+    this.applySuspendState();
+  }
+
+  public setAdPaused(paused: boolean): void {
+    this.adPaused = paused;
+    this.applySuspendState();
+  }
+
+  public isAdPaused(): boolean {
+    return this.adPaused;
   }
 
   public setIntensity(level: 1 | 2): void {
@@ -1588,7 +1621,7 @@ class BgmEngine {
   }
 
   private ensureAudioGraph(): AudioContext | null {
-    if (!this.enabled || this.masterMuted || this.backgroundPaused) return null;
+    if (!this.enabled || this.masterMuted || this.isSuspended()) return null;
     const ctx = sfx.getSharedContext();
     if (!ctx) return null;
 
@@ -1670,7 +1703,7 @@ class BgmEngine {
   }
 
   private tryStartIfReady(restartPhrase = false): void {
-    if (!this.currentTrackId || !this.enabled || this.masterMuted || this.backgroundPaused) {
+    if (!this.currentTrackId || !this.enabled || this.masterMuted || this.isSuspended()) {
       return;
     }
     const ctx = this.ensureAudioGraph();
@@ -1701,7 +1734,7 @@ class BgmEngine {
   }
 
   private schedulerTick(): void {
-    if (!this.currentTrackId || !this.enabled || this.masterMuted || this.backgroundPaused) {
+    if (!this.currentTrackId || !this.enabled || this.masterMuted || this.isSuspended()) {
       this.stopScheduler();
       return;
     }
