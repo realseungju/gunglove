@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#110e15">
+    <meta name="theme-color" content="#151515">
     <title>GUNGLOVE — Gun-Boxing Roguelite</title>
-    <meta name="description" content="Enter the pixel ring. Play GUNGLOVE in your browser, or join the Android closed test and help shape the game.">
+    <meta name="description" content="GUNGLOVE is a turn-based gun-boxing roguelite. Play in your browser or join the Android closed test.">
     <meta property="og:type" content="website">
     <meta property="og:title" content="GUNGLOVE — Gun-Boxing Roguelite">
-    <meta property="og:description" content="Plan three beats, read your opponent, and climb 200 floors. Play on the web or join the Android closed test.">
+    <meta property="og:description" content="Plan three actions per turn and fight your way to Floor 200. Play on the web or join the Android closed test.">
     <meta property="og:url" content="https://realseungju.github.io/gunglove/test/">
-    <meta property="og:image" content="https://realseungju.github.io/gunglove/test/cover.png">
-    <meta property="og:image:width" content="1024">
-    <meta property="og:image:height" content="500">
+    <meta property="og:image" content="https://realseungju.github.io/gunglove/test/battle.png">
+    <meta property="og:image:width" content="792">
+    <meta property="og:image:height" content="390">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="canonical" href="https://realseungju.github.io/gunglove/test/">
     <link rel="icon" type="image/png" href="../favicon.png">
@@ -21,9 +21,9 @@
   </head>
   <body>
     <header class="site-header wrap">
-      <a class="brand" href="./">
-        <img width="38" height="38" src="../favicon.png" alt="">
-        <span>GUN<span>GLOVE</span></span>
+      <a class="brand" href="./" aria-label="GUNGLOVE">
+        <img width="32" height="32" src="../favicon.png" alt="">
+        <span>GUNGLOVE</span>
       </a>
       <nav class="header-links" aria-label="Navigation" data-ko-label="페이지 탐색">
         <a href="#game" data-ko="게임 소개">About</a>
@@ -35,84 +35,71 @@
       </div>
     </header>
 
-    <main>
-      <section class="hero wrap" aria-labelledby="hero-title">
+    <main class="wrap">
+      <section class="hero" aria-labelledby="hero-title">
         <div class="hero-copy">
-          <p class="kicker" data-ko="1대1 턴제 총기 복싱 로그라이트">1V1 TURN-BASED GUN-BOXING ROGUELITE</p>
-          <h1 id="hero-title">
-            <span data-ko="한 박자를 읽고">READ THE RING.</span>
-            <span class="accent" data-ko="KO를 꽂아라.">LAND THE KO.</span>
-          </h1>
-          <p class="hero-description" data-ko="복싱의 거리 싸움과 총기의 화력이 만나는 픽셀 링. 매 턴 세 박자를 설계하고, 상대를 읽어 당신만의 빌드로 200층에 도전하세요.">Boxing footwork meets firepower in a pixel-art ring. Plan three beats per turn, outread your opponent, and build your way to Floor 200.</p>
+          <h1 id="hero-title">GUNGLOVE</h1>
+          <p class="genre" data-ko="1대1 턴제 총기 복싱 로그라이트">A turn-based gun-boxing roguelite</p>
+          <p class="hero-description" data-ko="매 턴 세 가지 행동을 선택해 상대의 패턴과 거리를 공략합니다. 특전과 보스 유물을 조합해 200층에 도전하세요.">Plan three actions each turn. Read your opponent, manage range and ammo, and collect perks and relics as you climb to Floor 200.</p>
           <div class="hero-actions">
-            <a class="button primary" href="../" data-ko="웹에서 바로 플레이">Play in browser</a>
-            <a class="button secondary" href="#closed-test" data-ko="Android 테스트 참여">Join Android test</a>
+            <a class="button primary" href="../" data-ko="웹에서 플레이">Play in browser</a>
+            <a class="button secondary" href="#closed-test" data-ko="Android 테스트">Android test</a>
           </div>
-          <p class="hero-note" data-ko="웹 플레이는 별도 설치 없이 바로 즐길 수 있습니다.">Play on the web without installing the app.</p>
         </div>
         <figure class="hero-art">
-          <img src="./cover.png" width="1024" height="500" alt="Pixel-art gun-gauntlet boxer firing in a ring against a gunslinger and armored fighter" data-ko-alt="픽셀 아트 링에서 건틀릿으로 사격하는 복서, 총잡이와 기계 격투가">
+          <img src="./battle.png" width="792" height="390" alt="In-game battle against Bahamut, with a shield shatter attack and pixel-art fighters" data-ko-alt="실제 게임의 바하무트 전투에서 훅으로 방패를 파쇄하는 도트 캐릭터">
+          <figcaption data-ko="인게임 전투 · 150층 바하무트">In-game combat · Floor 150, Bahamut</figcaption>
         </figure>
       </section>
 
-      <section class="facts wrap" aria-label="Game at a glance" data-ko-label="게임 주요 요소">
-        <div><strong>3</strong><span data-ko="턴마다 설계하는 박자">Beats per turn</span></div>
-        <div><strong>6</strong><span data-ko="개성 넘치는 리그">Unique leagues</span></div>
-        <div><strong>200</strong><span data-ko="도전할 층">Floors to conquer</span></div>
-      </section>
+      <div class="details">
+        <section id="closed-test" class="test-section" aria-labelledby="test-title">
+          <h2 id="test-title" data-ko="Android 비공개 테스트">Android closed test</h2>
+          <p class="section-intro" data-ko="같은 Google 계정으로 아래 순서대로 참여해 주세요.">Use the same Google account for the group and Google Play.</p>
+          <ol class="steps">
+            <li>
+              <div class="step-copy">
+                <h3 data-ko="Google 그룹 가입">Join the Google Group</h3>
+                <p data-ko="Play 스토어 계정으로 그룹에 가입합니다.">Join with your Google Play account.</p>
+              </div>
+              <a class="button secondary step-button" href="https://groups.google.com/g/gunglove" target="_blank" rel="noopener noreferrer" data-ko="그룹 가입">Join group</a>
+            </li>
+            <li>
+              <div class="step-copy">
+                <h3 data-ko="테스트 참여 및 설치">Opt in and install</h3>
+                <p data-ko="테스터 참여를 누른 뒤 게임을 설치합니다.">Accept the test invitation and install the game.</p>
+              </div>
+              <a class="button primary step-button" href="https://play.google.com/apps/testing/com.realseungju.gunglove" target="_blank" rel="noopener noreferrer" data-ko="Play 테스트 참여">Join Play test</a>
+            </li>
+            <li>
+              <div class="step-copy">
+                <h3 data-ko="14일 동안 테스트">Test for 14 days</h3>
+                <p data-ko="14일 연속 참여 상태를 유지하며 플레이하고 난이도, 조작, 언어, 저장 이어하기에 대한 의견을 남겨 주세요.">Stay opted in for 14 consecutive days, play during the test, and share feedback on difficulty, controls, language, and saves.</p>
+              </div>
+              <a class="button secondary step-button" href="https://groups.google.com/g/gunglove" target="_blank" rel="noopener noreferrer" data-ko="의견 및 버그 제보">Send feedback</a>
+            </li>
+          </ol>
+          <p class="test-help" data-ko="Play 링크가 열리지 않으면 계정이 일치하는지 확인하고 잠시 후 다시 시도해 주세요. 내부 테스트 참가자는 먼저 내부 테스트에서 나와야 합니다.">If the Play link is unavailable, check your account and try again later. Leave the internal test first if you previously joined it.</p>
+        </section>
 
-      <section class="about wrap" id="game" aria-labelledby="game-title">
-        <div class="section-heading">
-          <h2 id="game-title" data-ko="링 위에서 벌어지는 수읽기">Every fight is a mind game.</h2>
-          <p data-ko="건틀릿 무기, 풋워크, 특전 조합이 한 번의 선택을 바꿉니다.">Gun-gauntlets, footwork, and perks change the outcome of every decision.</p>
-        </div>
-        <div class="features">
-          <article>
-            <h3 data-ko="거리를 지배하라">Control the distance</h3>
-            <p data-ko="전진 잽, 산탄 어퍼컷, 장거리 라이트, 실드 파쇄 훅을 위빙·가드·백스텝과 조합하세요. 상대의 사거리와 행동을 읽는 순간이 승부처입니다.">Combine advancing jabs, shotgun uppercuts, long-range crosses, and shield-shattering hooks with slips, guards, and backsteps. Read the opponent before committing your combo.</p>
-          </article>
-          <article>
-            <h3 data-ko="나만의 전투 빌드">Build your fighting style</h3>
-            <p data-ko="한정된 특전 슬롯에서 신화 결합과 보스 유물의 시너지를 찾으세요. 트로피로 체육관을 성장시키며 더 높은 층에 도전할 수 있습니다.">Draft perks, discover mythic fusions, and equip boss relics. Spend trophies on gym upgrades and bring a new build into your next run.</p>
-          </article>
-          <article>
-            <h3 data-ko="200층을 향한 여정">Climb to Floor 200</h3>
-            <p data-ko="복싱 리그를 지나 초월의 탑과 심연의 계단으로. 테마별 적과 기믹을 가진 수문장을 공략하고, 진엔딩과 연구 연전을 해금하세요.">Fight through the leagues, the Ascension Tower, and the Abyss Staircase. Master unique boss mechanics, discover the true ending, and unlock Research Runs.</p>
-          </article>
-        </div>
-      </section>
-
-      <section class="test-section wrap" id="closed-test" aria-labelledby="test-title">
-        <div class="test-heading">
-          <p class="kicker" data-ko="GOOGLE PLAY · 비공개 테스트">GOOGLE PLAY · CLOSED TEST</p>
-          <h2 id="test-title" data-ko="정식 출시 전 테스터에 참여하세요.">Help us get GUNGLOVE ready for launch.</h2>
-          <p data-ko="Android 기기에서 게임을 플레이하고 의견을 남겨 주세요. 아래 두 링크를 같은 Google 계정으로 열면 됩니다.">Play on your Android device and share feedback. Use the same Google account for both links below.</p>
-        </div>
-        <ol class="steps">
-          <li>
-            <div class="step-copy">
-              <h3 data-ko="Google 그룹 가입">Join the Google Group</h3>
-              <p data-ko="Play 스토어에서 사용하는 계정으로 그룹에 들어오세요. 누구나 가입할 수 있습니다.">Join with the account you use on Google Play. The group is open to new testers.</p>
+        <section id="game" class="about" aria-labelledby="game-title">
+          <h2 id="game-title" data-ko="게임 소개">About the game</h2>
+          <dl class="features">
+            <div>
+              <dt data-ko="3박자 전투">Three-beat combat</dt>
+              <dd data-ko="잽·어퍼·라이트·훅을 위빙, 가드, 거리 조절과 조합합니다.">Combine jabs, uppercuts, crosses and hooks with weaving, guards and movement.</dd>
             </div>
-            <a class="button step-button" href="https://groups.google.com/g/gunglove" target="_blank" rel="noopener noreferrer" data-ko="그룹 가입">Join group</a>
-          </li>
-          <li>
-            <div class="step-copy">
-              <h3 data-ko="Play 테스트 참여 및 설치">Opt in on Google Play</h3>
-              <p data-ko="테스터 참여 버튼을 누른 뒤 Play 스토어에서 GUNGLOVE를 설치하세요. 그룹 가입 후 권한 반영에 시간이 걸릴 수 있습니다.">Accept the test invitation, then install GUNGLOVE from the Play Store. Access may take a little time to update after joining the group.</p>
+            <div>
+              <dt data-ko="성장과 특전 조합">Perks and progression</dt>
+              <dd data-ko="특전, 신화 결합, 보스 유물을 조합하고 트로피로 체육관을 강화합니다.">Draft perks, discover mythic fusions, equip boss relics and upgrade the gym with trophies.</dd>
             </div>
-            <a class="button primary step-button" href="https://play.google.com/apps/testing/com.realseungju.gunglove" target="_blank" rel="noopener noreferrer" data-ko="테스트 참여 및 설치">Become a tester</a>
-          </li>
-          <li>
-            <div class="step-copy">
-              <h3 data-ko="14일간 플레이하고 의견 남기기">Play and share feedback over 14 days</h3>
-              <p data-ko="14일 연속 테스트 참여 상태를 유지하고 틈틈이 플레이해 주세요. 조작, 난이도, 한영 전환, 저장 이어하기에 관한 의견과 버그 제보를 환영합니다.">Stay opted in for 14 consecutive days and play throughout the test. We'd love feedback on controls, difficulty, language switching, save and resume, and any bugs you find.</p>
+            <div>
+              <dt data-ko="6개 리그와 200층">Six leagues, 200 floors</dt>
+              <dd data-ko="고유 패턴의 보스를 공략하고 초월의 탑과 심연의 계단을 올라 진엔딩과 연구 연전을 해금합니다.">Defeat bosses with unique mechanics, climb the Ascension Tower and Abyss Staircase, and unlock the true ending and Research Runs.</dd>
             </div>
-            <a class="button step-button" href="https://groups.google.com/g/gunglove" target="_blank" rel="noopener noreferrer" data-ko="의견 및 버그 제보">Share feedback</a>
-          </li>
-        </ol>
-        <p class="test-help" data-ko="테스트 링크가 열리지 않으면 두 서비스의 Google 계정이 일치하는지 확인해 주세요. 기존 내부 테스트 참여자는 내부 테스트에서 나온 후 비공개 테스트에 참여할 수 있습니다.">If test access is unavailable, check that both services use the same Google account. Existing internal testers should leave the internal test before opting in to the closed test.</p>
-      </section>
+          </dl>
+        </section>
+      </div>
     </main>
 
     <footer class="site-footer wrap">
