@@ -1931,7 +1931,7 @@ export function resolveExchange(
       let isEmperorSixth = false;
       if (!isPlayer && (move === 'golden_cylinder' || move === 'emperor_decree')) {
         const curChamber = actor.cylinderChamber ?? 1;
-        if (curChamber >= 6 || move === 'emperor_decree') {
+        if (curChamber >= 6) {
           isEmperorSixth = true;
           actor.cylinderChamber = 1;
         } else {
@@ -2091,13 +2091,20 @@ export function resolveExchange(
         actor.lastMove = move;
         if (isPlayer) playerComboHits = 0;
 
+        const isTidalBlindspot = !isPlayer && move === 'tidal_wave' && dist < stats.minRange;
+        if (isTidalBlindspot && target.side === 'player') {
+          target.counterReady = true;
+        }
+
         const whiffTags = isBombLocked
           ? ['🎯 폭격 회피!', '안전 칸 탈출!']
-          : (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
-            ? [move === 'splash_missile' ? '미사일 사각지대!' : '저격 사각지대!', '빈틈']
-            : cornerRecoil
-              ? ['WHIFF!', '코너 반동·빈틈']
-              : ['WHIFF!', '빈틈'];
+          : isTidalBlindspot
+            ? ['🌊 대해일 사각지대!', '카운터 장전', '빈틈']
+            : (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
+              ? [move === 'splash_missile' ? '미사일 사각지대!' : '저격 사각지대!', '빈틈']
+              : cornerRecoil
+                ? ['WHIFF!', '코너 반동·빈틈']
+                : ['WHIFF!', '빈틈'];
         // Boss Relic: Ricochet Revolver — 50% lucky chance a missed/whiffed player shot bounces off the wall for 2 dmg!
         let relicRicochetHit = false;
         if (isPlayer && hasRelic(playerRelics, 'relic_ricochet') && rng() < 0.5) {
@@ -2162,11 +2169,13 @@ export function resolveExchange(
           airborneAfter: move === 'splash_missile' ? false : undefined,
           summary: isBombLocked
             ? `${actor.name} 융단 폭격 빗나감! (안전 칸 탈출 성공!)`
-            : (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
-              ? `${actor.name} ${stats.shortLabel} 불가! (1칸 초근접 사각지대 · 빈틈)`
-              : relicRicochetHit
-                ? `${actor.name} 헛격발 → 🤠 유물 도탄 반사 2뎀 명중!`
-                : `${actor.name} ${stats.shortLabel} 헛격발! (사거리 밖)`,
+            : isTidalBlindspot
+              ? `${actor.name} ${stats.shortLabel} 불가! (1칸 초근접 잠수 회피 · 카운터 장전!)`
+              : (move === 'deadeye_snipe' || move === 'splash_missile') && dist < stats.minRange
+                ? `${actor.name} ${stats.shortLabel} 불가! (1칸 초근접 사각지대 · 빈틈)`
+                : relicRicochetHit
+                  ? `${actor.name} 헛격발 → 🤠 유물 도탄 반사 2뎀 명중!`
+                  : `${actor.name} ${stats.shortLabel} 헛격발! (사거리 밖)`,
         });
         if (relicRicochetHit && target.hp <= 0) {
           winner = actor.side;
@@ -2945,7 +2954,7 @@ export function resolveExchange(
       }
       let damage = stats.damage;
       let knockback = stats.knockback;
-      let pierceGuard = stats.guardPierce || isRelicGoldenBullet;
+      let pierceGuard = stats.guardPierce || isRelicGoldenBullet || (!isPlayer && isEmperorSixth);
       if (!isPlayer && originDuel && move === 'origin_counter_jab') actor.counterReady = true;
       const wasCounter = actor.counterReady;
       const finalePunish = isPlayer ? punishOpening : undefined;
@@ -2994,6 +3003,17 @@ export function resolveExchange(
       }
 
       // === JAB & CROSS OUTBOXING UPGRADE ===
+      // 0) R70 Asura: fast Jab beating an enemy attack counts as blue-aura counterplay even without Counter-Jab perk!
+      if (
+        isPlayer &&
+        move === 'jab' &&
+        beatFirstActor === 'player' &&
+        MOVES[eMove].kind === 'attack' &&
+        target.spriteId === 'asura'
+      ) {
+        asuraCounterplays += 1;
+        bonusTags.push('🔵 잽 선공 파훼!');
+      }
       // 1) Perk Counter-Jab / Fusion Stopper-Jab: fast Jab beating an enemy attack cancels enemy attack (halved on fatigued 2nd+ jab!)
       if (
         isPlayer &&
@@ -3007,7 +3027,6 @@ export function resolveExchange(
         const stunChance = isFatiguedJab ? baseStunChance * 0.5 : baseStunChance;
         if (rng() < stunChance) {
           enemyCounterJabStunned = true;
-          if (target.spriteId === 'asura') asuraCounterplays += 1;
           if (isStopper) {
             actor.ammo = Math.min(actor.maxAmmo, actor.ammo + 1);
             bonusTags.push('⚡ 스톱퍼 잽 스턴! (+1탄·적 공격 무효!)');

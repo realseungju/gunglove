@@ -45,7 +45,10 @@ function isActivePlayerEvade(ev: BeatEvent, allEvents: BeatEvent[]): boolean {
   if (ev.bonusTags.includes('찰칵! 공포탄!')) return false;
 
   const isBlindspotWhiff = ev.bonusTags.some(
-    (t) => t.includes('저격 사각지대') || t.includes('미사일 사각지대'),
+    (t) =>
+      t.includes('저격 사각지대') ||
+      t.includes('미사일 사각지대') ||
+      t.includes('대해일 사각지대'),
   );
 
   // Only count an enemy whiff as a player evade if the player actively moved on this beat or the previous beat!
@@ -53,7 +56,10 @@ function isActivePlayerEvade(ev: BeatEvent, allEvents: BeatEvent[]): boolean {
     if (pe.actor !== 'player') return false;
     if (pe.beatIndex !== ev.beatIndex && pe.beatIndex !== ev.beatIndex - 1) return false;
     if (isBlindspotWhiff) {
-      return (pe.move === 'step_in' || pe.move === 'upper') && pe.actorPosAfter > pe.actorPosBefore;
+      return (
+        (pe.move === 'step_in' || pe.move === 'upper' || pe.move === 'jab') &&
+        pe.actorPosAfter > pe.actorPosBefore
+      );
     }
     return (pe.move === 'backstep' || pe.move === 'cross') && pe.actorPosAfter < pe.actorPosBefore;
   });

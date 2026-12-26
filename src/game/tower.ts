@@ -302,13 +302,13 @@ export function getTowerAttackBonus(floor: number | null | undefined): number {
 
 export const TOWER_BOSS_MUTATORS: Partial<Record<number, MutatorId[]>> = {
   70: ['mut_blood'],
-  80: ['mut_giant_slayer'],
+  80: ['mut_ammo'],
   90: ['mut_lava'],
   100: ['mut_tempo'],
   110: ['mut_blood'],
   120: ['mut_shield'],
   130: ['mut_roulette'],
-  140: ['mut_wind'],
+  140: ['mut_sniper_ring'],
   150: ['mut_blood'],
 };
 
@@ -359,8 +359,8 @@ export const TOWER_BOSSES: Record<number, EnemyArchetype> = {
     title: '60F · 심해 거대 기갑',
     maxHp: 70,
     maxAmmo: 5,
-    styleTip: '매 턴 심해 해류로 왼쪽 1칸 밀림! 위빙불가 대해일(2~5칸)은 1칸 초근접 잠수(스텝인)로 사각지대 회피!',
-    passiveDesc: '🌊 심해 해류(매 턴 왼쪽 1칸 밀림) + 위빙불가 대해일(2~5칸 · 1칸 초근접 완전 회피!) · 페인트 45%',
+    styleTip: '매 턴 심해 해류로 왼쪽 1칸 밀림! 위빙불가 대해일(2~5칸)은 1칸 초근접 잠수(스텝인)로 사각지대 회피 + 카운터 장전!',
+    passiveDesc: '🌊 심해 해류(매 턴 왼쪽 1칸 밀림) + 위빙불가 대해일(2~5칸 · 1칸 초근접 회피 시 카운터 장전!) · 페인트 45%',
     hideOneBeat: true,
     feintChance: 0.45,
     patterns: [

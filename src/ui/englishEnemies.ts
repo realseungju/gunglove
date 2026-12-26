@@ -33,7 +33,7 @@ export const ENGLISH_ENEMIES = {
   chronos: { name: "Chronos", hint: "Watch the reversed beat in phase one, the echo tiles in phase two and the final-beat time stop in phase three." },
   phantom_joker: { name: "Phantom Joker", hint: "Slip or move on the Joker Trap beat. An attack there drains your magazine. Evading the trap exposes him." },
   magnum_emperor: { name: "True Magnum Emperor", hint: "The sixth shot is an unslippable Golden Round. At 1–2 tiles, hit first with Hook or Uppercut to stop it." },
-  leviathan: { name: "Leviathan MK-Z", hint: "The current pushes left after every turn. At 1 tile you are inside Tidal Wave's blind spot." },
+  leviathan: { name: "Leviathan MK-Z", hint: "The current pushes left after every turn. At 1 tile you are inside Tidal Wave's blind spot and ready a counter." },
   asura: { name: "Asura", hint: "Perform two counters in a turn by slipping, interrupting with Jab or breaking guard with Hook to seal an arm." },
   zero_day: { name: "Zero Day", hint: "He hides and locks your most-used attack. Hit with Jab or Cross to scan him, crash the hack and unlock that move." },
   prometheus: { name: "Prometheus", hint: "His attacks build solar heat and burn at four stacks. Backstep or Slip to cool down and ready a +3 solar round." },

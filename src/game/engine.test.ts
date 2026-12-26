@@ -1800,15 +1800,92 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     const backfire = resJTrap.events.find((ev) => ev.beatIndex === 1 && ev.bonusTags.includes('🃏 조커 역폭발 -3!'));
     expect(backfire?.damage).toBe(3);
 
-    // 2. R50 Magnum Emperor: close-range Hook interrupts emperor_decree for -6 backfire & 0 ammo!
+    // 2. R50 Magnum Emperor: close-range Hook (speed 2) reliably interrupts emperor_decree (speed 1) even with high rng,
+    // and emperor_decree on chamber 1 does NOT trigger 6th-chamber golden bullet (only chamber 6 does)!
     const pE = createPlayer();
     const emp = createEnemy(TOWER_BOSSES[50]);
     pE.pos = 3;
     emp.pos = 4;
-    const resEmp = resolveExchange(pE, emp, ['hook', 'backstep', 'backstep'], ['emperor_decree', 'guard', 'guard'], [], undefined, () => 0.1);
+    const resEmp = resolveExchange(
+      pE,
+      emp,
+      ['hook', 'backstep', 'backstep'],
+      ['emperor_decree', 'guard', 'guard'],
+      [],
+      undefined,
+      () => 0.99,
+      { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 },
+    );
     const empBackfire = resEmp.events.find((ev) => ev.type === 'barrage_broken' && ev.move === 'emperor_decree');
     expect(empBackfire?.damage).toBe(6);
     expect(empBackfire?.actorAmmoAfter).toBe(0);
+
+    const pE2 = createPlayer();
+    const emp2 = createEnemy(TOWER_BOSSES[50]);
+    pE2.pos = 1;
+    emp2.pos = 4;
+    const resEmpChamber1 = resolveExchange(pE2, emp2, ['step_in', 'backstep', 'backstep'], ['golden_cylinder', 'emperor_decree', 'guard'], [], undefined, () => 0.1);
+    const gcHit = resEmpChamber1.events.find((ev) => ev.beatIndex === 0 && ev.move === 'golden_cylinder');
+    expect(gcHit?.targetPosAfter).toBe(2); // golden_cylinder does not knock player back out of approach
+    const decreeCh2 = resEmpChamber1.events.find((ev) => ev.beatIndex === 1 && ev.move === 'emperor_decree');
+    expect(decreeCh2?.bonusTags.some((t) => t.includes('6발째 황금탄'))).toBe(false);
+    expect(resEmpChamber1.enemy.cylinderChamber).toBe(3);
+
+    // 2.5. R60 Leviathan: harpoon_pull pulls player to 1-tile without knocking them back out, and 1-tile tidal_wave blind spot readies counter!
+    const pLevPull = createPlayer();
+    const levPull = createEnemy(TOWER_BOSSES[60]);
+    pLevPull.pos = 3; // dist 2
+    levPull.pos = 5;
+    const resLevPull = resolveExchange(
+      pLevPull,
+      levPull,
+      ['step_in', 'step_in', 'step_in'],
+      ['harpoon_pull', 'tidal_wave', 'guard'],
+      [],
+      undefined,
+      () => 0.1,
+      undefined,
+      [],
+      [],
+      60,
+    );
+    const harpoonHit = resLevPull.events.find((ev) => ev.beatIndex === 0 && ev.actor === 'enemy' && ev.move === 'harpoon_pull');
+    expect(harpoonHit?.type).toBe('attack_hit');
+    expect(harpoonHit?.targetPosAfter).toBe(4); // stays at dist 1, not knocked back to 3!
+    const tidalWhiff = resLevPull.events.find((ev) => ev.beatIndex === 1 && ev.actor === 'enemy' && ev.move === 'tidal_wave');
+    expect(tidalWhiff?.type).toBe('attack_whiff');
+    expect(tidalWhiff?.bonusTags).toContain('🌊 대해일 사각지대!');
+    expect(tidalWhiff?.bonusTags).toContain('카운터 장전');
+    expect(resLevPull.player.counterReady).toBe(true);
+    // Deep-sea current pushes player left 1 tile at end of turn (4 -> 3)
+    expect(resLevPull.player.pos).toBe(3);
+
+    // 2.7. R70 Asura: fast Jab hitting first counts toward arm seal even WITHOUT counter_jab perk!
+    const pAsura = createPlayer();
+    const asura = createEnemy(TOWER_BOSSES[70]);
+    pAsura.pos = 3;
+    asura.pos = 5;
+    const resAsura = resolveExchange(
+      pAsura,
+      asura,
+      ['jab', 'hook', 'backstep'],
+      ['asura_wrath', 'guard', 'guard'],
+      [], // NO counter_jab perk!
+      undefined,
+      () => 0.1,
+      { jab: 3, cross: 3, upper: 3, hook: 3, step_in: 3, backstep: 3, slip: 3 },
+      [],
+      [],
+      70,
+    );
+    expect(resAsura.enemy.asuraSealedArms).toBe(1);
+
+    // 2.8. R80 Zero-Day & R140 Ramses & R150 Bahamut config / knockback sanity
+    expect(getTowerFloorConfig(80).mutators).not.toContain('mut_giant_slayer');
+    expect(getTowerFloorConfig(140).mutators).not.toContain('mut_wind');
+    expect(MOVES.solar_obelisk.knockback).toBe(0);
+    expect(MOVES.dragon_breath.knockback).toBe(0);
+    expect(MOVES.tail_whip.knockback).toBe(1);
 
     // 3. R80 Zero-Day Ghost Hacker: stealth_hack hides into 3 glitch tiles -> Jab scans & clears stealth + unlocks weapon + +3 dmg!
     const pZ = createPlayer();
@@ -2113,7 +2190,7 @@ describe('GUNGLOVE 3-beat combat engine & 5 genre bosses', () => {
     expect(TOWER_BOSSES[70].maxHp).toBe(78);
     expect(TOWER_BOSSES[100].maxHp).toBe(108);
     expect(getTowerFloorConfig(70).mutators).toEqual(['mut_blood']);
-    expect(getTowerFloorConfig(80).mutators).toEqual(['mut_giant_slayer']);
+    expect(getTowerFloorConfig(80).mutators).toEqual(['mut_ammo']);
     expect(getTowerFloorConfig(90).mutators).toEqual(['mut_lava']);
     expect(getTowerFloorConfig(100).mutators).toEqual(['mut_tempo']);
 

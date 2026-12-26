@@ -353,7 +353,7 @@ function shortRoundTip(arch: EnemyArchetype): string {
     case 'magnum_emperor':
       return '50F 진·매그넘 엠퍼러 · 6발째 황금탄(위빙불가 7뎀)! 1~2칸 초근접 훅/어퍼 선공 시 역폭발(-6·탄0)!';
     case 'leviathan':
-      return '60F 레비아탄 MK-Z · 매 턴 심해 해류(좌측 1칸)! 위빙불가 대해일(2~5칸)은 1칸 초근접으로 완전 회피!';
+      return '60F 레비아탄 MK-Z · 매 턴 심해 해류(좌측 1칸)! 위빙불가 대해일(2~5칸)은 1칸 초근접 회피 + 카운터 장전!';
     case 'asura':
       return '70F 아수라 · 한 턴 2회 이상 정석 파훼(위빙/카운터잽/훅파쇄) 시 여섯 팔 영구 봉인(-1뎀)!';
     case 'zero_day':
